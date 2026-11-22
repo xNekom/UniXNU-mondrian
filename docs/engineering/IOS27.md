@@ -307,6 +307,12 @@ python3 scripts/xnu-symbolize.py 0xfffffff00ad9d6b4
 python3 scripts/xnu-symbolize.py --find d51be228
 ```
 
+The panel scans the 1440x3200 framebuffer rotated, so console text runs down
+the left edge when the phone is held upright: rotate the phone or the photo 90
+degrees clockwise before reading it. A column count that does not match the
+panel width (60 cells of 24 px at `k60_fontscale=3`) is the symptom of a
+framebuffer geometry change, not of a broken font.
+
 
 Two facts that look like details and are not:
 
@@ -351,6 +357,15 @@ K60 initrd/ramoops/config deltas are in `uefi-mondrian`'s vendored
 `Platforms/Xiaomi/UniXNUPkg`, which resolves ahead of the framework's copy.
 
 ## Traps
+
+- **Never print from `vc_initialize()`.** It runs from `gc_initialize()`
+  after `initialize_screen()` has assigned the new `vinfo` but before
+  `v_rows`/`v_columns` are computed, so `printf` reaches `vc_putc()` with a
+  zero row count: the newline path computes `scrreg_bottom = 0 - 1` and the
+  scroll writes past the framebuffer mapping. The panel goes black and the
+  kernel hangs without resetting, which reads exactly like a dead kernel and
+  cost a boot on 2026-11-21. The console's own text after `PE_init_platform()`
+  is the evidence to use instead.
 
 - **The prelink is bound to two hashes** (kernelcache and native kernel) and the
   map also records the reference kernel's hash. Every kernel rebuild regenerates
