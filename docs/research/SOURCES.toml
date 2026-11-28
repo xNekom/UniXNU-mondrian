@@ -420,3 +420,9 @@ path = "docs/research/ios-mondrian-traps.md"
 why = "cont_splash_region sits outside the kernel window on this phone and the early console needs a VA alias, not a VA=PA map"
 examined = "2026-11-18"
 finding = """cont_splash_region is 0xb8000000, 0x2b00000 (43 MiB), 1440x3200, and it is outside the 9 GiB window: a VA=PA early console map only works while the framebuffer falls inside the window, which it does not here, so the port installs an explicit kernel VA alias in arm_vm_init. The other measured number is the boot-args ceiling: iOS userland reads kern.bootargs with a 608-byte buffer, so one byte over 607 is ENOMEM for every reader and watchdogd enters a respawn loop (about 28 aborts in ten minutes)."""
+
+[[subsystem.storage.required]]
+path = "docs/research/storage/IOS16-UFS-DELTA.md"
+why = "the 506-patch device series of ios-mondrian, scanned into the precedent ledger on 2026-11-28; its UFS sequence is the F3 reference"
+examined = "2026-11-28"
+finding = """The 27 transport in drivers/NativeUfs already carries the UFS 3.1 host bring-up measured by the 16 line: GCC clock validation, DMA and SMMU bank selection, NOP OUT, power-mode query, START STOP UNIT wake, TEST UNIT READY retries, READ CAPACITY, and WRITE(10) with FUA behind pong_ufs_readwrite. Two sequences are absent: DME_LINK_STARTUP (UIC command 0x16 at register 0x90) and QUERY FLAG fDeviceInit; they are re-cut only if NOP OUT or TUR fails at F3. The 16 line's spin-counted waits must not be copied because our timebase works after 0541, and its HFS volume growth has no role in an APFS root. The repository has no LICENSE, so only register facts and measurements were taken, never code."""

@@ -1,7 +1,7 @@
 # Precedent parity ledger
 
-Status date: 2026-11-23. Manifest: `docs/research/ios27/PRECEDENT-MANIFEST.toml`
-(1522 items across nine reference repositories).
+Status date: 2026-11-28. Manifest: `docs/research/ios27/PRECEDENT-MANIFEST.toml`
+(2033 items across ten reference repositories).
 
 Every item carries one of `have`, `copied` or `not-applicable`; no item is
 unjudged and no item carries the retired gap label. The manifest was rewritten with an explicit
@@ -9,6 +9,9 @@ TOML writer: `tomllib` load, dict mutation, JSON-quoted string emission,
 `tomllib.loads` round-trip, then `os.replace`. The pre-write backup is kept
 outside the repository at
 `/mnt/e/iOS Port/Work/scratch/PRECEDENT-MANIFEST.toml.bak-20261123-104024`.
+The 2026-11-28 addition used `scripts/scan-precedents.py --only mondrian16`,
+which preserves the other nine blocks verbatim; its backup is under
+`/home/pedrojuuu/ios27-scratch/PRECEDENT-MANIFEST.toml.bak-mondrian16-*`.
 
 ## Counts per repository
 
@@ -16,14 +19,18 @@ outside the repository at
 |---|---:|---:|---:|---:|
 | asteroids | 180 | 85 | 1 | 94 |
 | uke | 230 | 88 | 3 | 139 |
-| cupid | 66 | 51 | 0 | 15 |
+| cupid | 67 | 51 | 0 | 16 |
 | vermeer | 52 | 40 | 1 | 11 |
 | sheng | 188 | 83 | 0 | 105 |
 | UniXNU-t970 | 278 | 87 | 0 | 191 |
-| UniXNU-zizhan | 126 | 78 | 1 | 47 |
+| UniXNU-zizhan | 130 | 78 | 1 | 51 |
 | UniXNU-pong | 126 | 78 | 0 | 48 |
 | iOS 16 line (`patches/xnu`) | 276 | 261 | 15 | 0 |
-| **Total** | **1522** | **851** | **21** | **650** |
+| ios-mondrian (`xnu/patches-mondrian`) | 506 | 73 | 53 | 380 |
+| **Total** | **2033** | **924** | **74** | **1035** |
+
+The cupid and zizhan rows follow the current manifest, not the older prose
+below; their item counts changed when those exports were refreshed.
 
 `python3 scripts/check-goal-constraints.py --parity-only` exits 0:
 `OK goal constraints: precedent parity is complete and every active item has
@@ -40,6 +47,43 @@ The six items reported by the 2026-11-22 ledger are no longer missing:
 - `uke/native-4k-stack-shift.patch` and `vermeer/vermeer-kernel-stack-shift.patch`
   are both `0561-k60-4k-stack-shift.patch`; the separate 0563 file was removed as
   a duplicate.
+
+## The second mondrian port: ios-mondrian
+
+`xNekom/ios-mondrian` is the other port of this phone: xnu-8796, a bare-metal
+shim, 506 device patches and a userland that reaches SpringBoard. It was not in
+this ledger until 2026-11-28; the 2026-11-18 audit of it contributed only
+`docs/research/ios-mondrian-traps.md`. It is the only line still active on the
+device, so its patch series is the hardware reference for F3 and F4.
+
+The source was scanned from commit `d64a16a`, exported to
+`/home/pedrojuuu/ios27-references/mondrian16` with a `.reference-commit`
+marker, not from its dirty working checkout. `scripts/scan-precedents.py --only
+mondrian16` rescans one block and preserves the other nine verbatim: a full
+scan on a host without the `/mnt/e` reference mounts would drop them. The
+verdicts come from `scripts/classify-mondrian16.py`, a written table whose
+reasons name the counterpart in this tree or the phase that re-judges the
+item.
+
+Of 506 patches, 73 are `have`, 53 `copied` and 380 `not-applicable`:
+
+- `copied`: the panel console (`0543`–`0577`), Bluetooth (`0500`–`0527`), the
+  UFS transport in `drivers/NativeUfs`, the virtual-timer guard (`0541`) and
+  the Darwin 26 boot-args ABI.
+- `have`: compiler and 4 KiB arithmetic decisions already in `patches/xnu/`
+  and the 27 machine config, plus the interrupt map in `0580`.
+- `not-applicable`: stage 0 stops at `bsd_init`, so there is no dyld, HID,
+  GPU, Wi-Fi or audio client yet. Each reason names where to re-judge it —
+  F3 storage, F4 panel and touch, or the driver components after SpringBoard.
+
+The concrete code delta is in
+`docs/research/storage/IOS16-UFS-DELTA.md`: our UFS transport never sends
+`DME_LINK_STARTUP` and never sends QUERY FLAG `fDeviceInit`. Those two are the
+first things to try if F3's NOP OUT or TEST UNIT READY fails. Its spin-counted
+waits are deliberately *not* copied: our clock works after `0541`.
+
+That repository has no `LICENSE` file. Only hardware facts, register sequences
+and measurements were taken from it; no code, patch or script was copied.
 
 ## 同 SoC 与 16 线来源
 

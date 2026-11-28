@@ -9617,3 +9617,3551 @@ measured_items = 276
   sha256 = "58d382e83cd12d3434f391c9ef319ff914b28dd7b932812a104f0b46e6e118aa"
   verdict = "have"
   reason = "present in our iOS 16 tree at patches/xnu/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-pong-ufs-data.patch"
+
+[[repo]]
+name = "mondrian16"
+path = "/home/pedrojuuu/ios27-references/mondrian16"
+commit = "d64a16ad88f47b5387f8e4fcf2089e2600043fad\nbranch: chore/spec-kit"
+measured_items = 506
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0001-mondrian-machine-config.patch"
+  sha256 = "850b755429a5d82431f5e83ee5b89d9a59a380d289fb7697f7a6b8f368699aa4"
+  verdict = "have"
+  reason = "Compiler, config and 4 KiB arithmetic decisions are already in patches/xnu/series and the 27 machine config; see docs/engineering/IOS27.md (\"The two series are not one series\")."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0002-mondrian-master-config.patch"
+  sha256 = "47a6fcabf922c2b0ebf7d929cd8122889168df00ffe46e01fd1f11284463615d"
+  verdict = "have"
+  reason = "Compiler, config and 4 KiB arithmetic decisions are already in patches/xnu/series and the 27 machine config; see docs/engineering/IOS27.md (\"The two series are not one series\")."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0003-new-clang-drop-removed-auto-var-init-flag.patch"
+  sha256 = "c057dea49d5bcccbc7d317d60f91cc8062689fd26d3d739f709e279bddb56a1c"
+  verdict = "have"
+  reason = "Compiler, config and 4 KiB arithmetic decisions are already in patches/xnu/series and the 27 machine config; see docs/engineering/IOS27.md (\"The two series are not one series\")."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0004-new-clang-backport-UIO_STACKBUF.patch"
+  sha256 = "19f7571eb90608ef66f1d8cf9dee5333d4fbbccbfeee9ea244b90cb4a4240727"
+  verdict = "have"
+  reason = "Compiler, config and 4 KiB arithmetic decisions are already in patches/xnu/series and the 27 machine config; see docs/engineering/IOS27.md (\"The two series are not one series\")."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0005-mondrian-framebuffer-serial-console.patch"
+  sha256 = "2fcd0015fe869afd3a5126a5a4a7da696462909136e50022093420f0658715bd"
+  verdict = "copied"
+  reason = "Console behaviour carried by patches/xnu-12377/0543-0577 (panel text, ramoops mirror, usblog export) and scripts/capture-k60-usblog.ps1. Re-judge the previous-boot ring at step 3 of the ios-mondrian import."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0006-non-pac-build-fixes.patch"
+  sha256 = "b84deb9b9e5b8426aca7b713c3c5b5829e4e22354dd86d64329f14b15704d58c"
+  verdict = "not-applicable"
+  reason = "This line builds arm64e with pointer auth enabled; the arm64 no-PAC compile fixes have no call site in the 27 series."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0007-mondrian-stub-apple-internal-headers.patch"
+  sha256 = "b483bb91d4b7bb6f53ca23d01e500e64596138ec834cb8ce76d3cda2aac9ffea"
+  verdict = "have"
+  reason = "Compiler, config and 4 KiB arithmetic decisions are already in patches/xnu/series and the 27 machine config; see docs/engineering/IOS27.md (\"The two series are not one series\")."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0008-mondrian-fill-closed-lib-gaps-kpc-stub.patch"
+  sha256 = "2628e5449fc0d64df3a1815f26ef1bfb1b4d8928c15d1099991f23fa824febe7"
+  verdict = "have"
+  reason = "Compiler, config and 4 KiB arithmetic decisions are already in patches/xnu/series and the 27 machine config; see docs/engineering/IOS27.md (\"The two series are not one series\")."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0009-mondrian-drop-apple-soc-only-exports.patch"
+  sha256 = "ceaf652cc3d66a2aa2f18df30bb215ece75cd29b6e46297b718eddb93d83e110"
+  verdict = "have"
+  reason = "Compiler, config and 4 KiB arithmetic decisions are already in patches/xnu/series and the 27 machine config; see docs/engineering/IOS27.md (\"The two series are not one series\")."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0010-mondrian-early-framebuffer-debug.patch"
+  sha256 = "dbf7ed64ad916f665317058b4048bd03c48d810ef7018d002a4d0b000ce34cea"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0011-mondrian-physmap-alignment-padding.patch"
+  sha256 = "959576743dd57f7ceb803df0f6311532983b737e78f9b29200269344cdc959f5"
+  verdict = "have"
+  reason = "Compiler, config and 4 KiB arithmetic decisions are already in patches/xnu/series and the 27 machine config; see docs/engineering/IOS27.md (\"The two series are not one series\")."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0012-mondrian-keep-debug-console-after-ttbr0.patch"
+  sha256 = "0d5f279264ee4deb433ab58ac8e3b0c05ff61c65934ddbcb6dcb2e7ad92a2cb0"
+  verdict = "copied"
+  reason = "Console behaviour carried by patches/xnu-12377/0543-0577 (panel text, ramoops mirror, usblog export) and scripts/capture-k60-usblog.ps1. Re-judge the previous-boot ring at step 3 of the ios-mondrian import."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0013-mondrian-kmem-rng-without-corecrypto.patch"
+  sha256 = "afbbd66834aa60d33c61db8a548d001d341df9ca9c831cff7f79f61e7af90dba"
+  verdict = "have"
+  reason = "Compiler, config and 4 KiB arithmetic decisions are already in patches/xnu/series and the 27 machine config; see docs/engineering/IOS27.md (\"The two series are not one series\")."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0014-mondrian-kernel-hmac-prng.patch"
+  sha256 = "eaeabbb92c02e5292cca36bf658e2ec473e581f2952a954a87a47de2f4244668"
+  verdict = "have"
+  reason = "Compiler, config and 4 KiB arithmetic decisions are already in patches/xnu/series and the 27 machine config; see docs/engineering/IOS27.md (\"The two series are not one series\")."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0015-mondrian-unavailable-trust-cache-runtime.patch"
+  sha256 = "a5bd99467f1609708dbbd97ac0e912a0cba92d1cb183c85ded3b7181905bcc48"
+  verdict = "have"
+  reason = "Compiler, config and 4 KiB arithmetic decisions are already in patches/xnu/series and the 27 machine config; see docs/engineering/IOS27.md (\"The two series are not one series\")."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0016-mondrian-device-tree-platform-expert.patch"
+  sha256 = "cbb88e8bd326a7fbe4ff4f1d141ad24fcafadca16c98f5419e676c9a374b6157"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0017-mondrian-device-tree-virtual-timer-irq.patch"
+  sha256 = "93148f1c5e1ce8520bce3091fb0f0a1bc36cc8aae4772f1e675cdeb2f7a11c18"
+  verdict = "have"
+  reason = "board.toml [payload.adt] declares the timer resources and patches/xnu-12377/0580-k60-pong-interrupt-map.patch maps them; the shim DT edit itself has no counterpart in the UEFI path."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0018-mondrian-boot-cpu-driver.patch"
+  sha256 = "f4977a15e8871085ac65d163cc9dd7bbb298457fa2c52ebaaa812161311d4200"
+  verdict = "have"
+  reason = "Compiler, config and 4 KiB arithmetic decisions are already in patches/xnu/series and the 27 machine config; see docs/engineering/IOS27.md (\"The two series are not one series\")."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0019-mondrian-builtin-pthread.patch"
+  sha256 = "c210a9572b6bc0f49c0ca3cf4a02fa87578b97d0a3e3e18ae57e0afbc754ae2b"
+  verdict = "have"
+  reason = "Compiler, config and 4 KiB arithmetic decisions are already in patches/xnu/series and the 27 machine config; see docs/engineering/IOS27.md (\"The two series are not one series\")."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0020-mondrian-portable-aes-cbc.patch"
+  sha256 = "67afaac3864d948ff19c014fc9235ea46107aacc01d844c5e4434d8b121ca963"
+  verdict = "have"
+  reason = "Compiler, config and 4 KiB arithmetic decisions are already in patches/xnu/series and the 27 machine config; see docs/engineering/IOS27.md (\"The two series are not one series\")."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0021-mondrian-mockfs-ramdisk-root.patch"
+  sha256 = "8c0061b0dded91ae323945211adef8b57b49116c93ca2d64499e9d4e2d9b73a4"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0022-mondrian-ramdisk-root-without-iomedia.patch"
+  sha256 = "ba0a8e9f5c00992ef5f38a2b77649288da88135c1234fc5df8f48140492aa99c"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0023-mondrian-builtin-sha256-for-libkern.patch"
+  sha256 = "458d4dab2718431bb281243323ad0b6ef9f2345b35252247be2d95bfaeaaf6fc"
+  verdict = "have"
+  reason = "Compiler, config and 4 KiB arithmetic decisions are already in patches/xnu/series and the 27 machine config; see docs/engineering/IOS27.md (\"The two series are not one series\")."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0024-mondrian-mockfs-virtual-ramdisk-io.patch"
+  sha256 = "20d0a830ed4128141b3b211fd50cfed090bc490597c4f8b36256cc93f003dc76"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0025-mondrian-builtin-amfi-no-entitlements.patch"
+  sha256 = "eb20236e4882650160c101f6a2dc41ca09c128719af9f4782febd6e57d23274b"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0026-mondrian-builtin-hfs.patch"
+  sha256 = "aaca349ff0790ba6b8a5693847d1956cb36139a35d3078c0220bf53c05e188a1"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0027-mondrian-bearssl-md5.patch"
+  sha256 = "3e09f5b58dc640e9cb598a8a7890f8b6f04b9e663f248fe678066fccc37efb20"
+  verdict = "have"
+  reason = "Compiler, config and 4 KiB arithmetic decisions are already in patches/xnu/series and the 27 machine config; see docs/engineering/IOS27.md (\"The two series are not one series\")."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0028-mondrian-bearssl-sha1.patch"
+  sha256 = "51e800b8718a6f2ec4ce1ce784f5dec80dd96039023e6e5c88922ec5a183fb5f"
+  verdict = "have"
+  reason = "Compiler, config and 4 KiB arithmetic decisions are already in patches/xnu/series and the 27 machine config; see docs/engineering/IOS27.md (\"The two series are not one series\")."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0029-mondrian-bearssl-sha384-sha512.patch"
+  sha256 = "19cd601670ed1b336078d2e80c9e7d3a6d665ac49a63aeb46c7b2e7327576e7c"
+  verdict = "have"
+  reason = "Compiler, config and 4 KiB arithmetic decisions are already in patches/xnu/series and the 27 machine config; see docs/engineering/IOS27.md (\"The two series are not one series\")."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0030-mondrian-amfi-entitlements-platform-binaries.patch"
+  sha256 = "28daae74ccdd6601926b2b03b6740d2ae51b60b4b95e162d511a550226b21129"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0031-mondrian-amfi-cs-signed.patch"
+  sha256 = "658843a2aa4cf48d27bd21cbc4ac12a899b2c1f4098d1d7de2305f63bd19444b"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0032-mondrian-config-bindfs.patch"
+  sha256 = "f5333c79bed7bbd68fddc24943a2593a39832ebece9f6d52cb2bc25b8b236f5e"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0033-mondrian-applekeystore.patch"
+  sha256 = "77a1719f1ee0324b27ce255dd22ecdc758432cea55d8451be05983ea3e2d4d9f"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0034-mondrian-coredump-default-off.patch"
+  sha256 = "fd41874e9adf765b7fa7ef99ef3167ff4d8d4ce1d7cf143c67e99df7372d25ad"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0035-mondrian-iowatchdog.patch"
+  sha256 = "e72b5ba0b586d5d912ac457a66cdc88b8b095f29fef5d23007409e0635643552"
+  verdict = "not-applicable"
+  reason = "8796 boot-path or identity fix with no call site in the UEFI/Darwin 26 loader; re-judge only if the same symptom appears at F2/F3."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0036-mondrian-hfs-link-notes.patch"
+  sha256 = "a68388b58dfa32439e6a55ecbf5f8c14ec22ac4370c3a29dccb302b4141bd621"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0037-mondrian-short-exec-log.patch"
+  sha256 = "b19c051a7d7f5e7c701c7d4f700dac51bacb92860f14a0143ab09558b6a2bb08"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0038-mondrian-console-crash-log.patch"
+  sha256 = "cd60e49fcdae566eb67446771f3b5db9c65531365163d4f4c02bf3ca6e9d9e3a"
+  verdict = "copied"
+  reason = "Console behaviour carried by patches/xnu-12377/0543-0577 (panel text, ramoops mirror, usblog export) and scripts/capture-k60-usblog.ps1. Re-judge the previous-boot ring at step 3 of the ios-mondrian import."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0039-mondrian-crash-log-reason.patch"
+  sha256 = "e7c8a49071c886db3e48064b671ee28fba8660fb5fd29a342e992aa9638e0a7f"
+  verdict = "copied"
+  reason = "Console behaviour carried by patches/xnu-12377/0543-0577 (panel text, ramoops mirror, usblog export) and scripts/capture-k60-usblog.ps1. Re-judge the previous-boot ring at step 3 of the ios-mondrian import."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0040-mondrian-iowatchdog-pmu-primary.patch"
+  sha256 = "4cb3a1dde0dc8687c275cc9b644258fe2338796c7b28c79950c001c1a203bc5e"
+  verdict = "not-applicable"
+  reason = "8796 boot-path or identity fix with no call site in the UEFI/Darwin 26 loader; re-judge only if the same symptom appears at F2/F3."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0041-mondrian-devnull-tee.patch"
+  sha256 = "19d93ad8364cc2a91d96da5b0a3f9c6d1df5acba1ba1d0aab68c9c50e02d05b1"
+  verdict = "not-applicable"
+  reason = "8796 boot-path or identity fix with no call site in the UEFI/Darwin 26 loader; re-judge only if the same symptom appears at F2/F3."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0042-mondrian-iokit-trace.patch"
+  sha256 = "c32d8b59cefb963e3564ca57ea0dc6516e4f52046c223566745b44d2f4adc0ff"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0043-mondrian-sandbox-policy.patch"
+  sha256 = "17c80dc7cb59331c2319ec5479f6bbadbd487aeaea4dae516f9aba7aa760c7cc"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0044-mondrian-crash-heap-strings.patch"
+  sha256 = "1742845f489b3e22b37d899a100a2dd2eeef6d8658b9edd29f26fea32fbc6ad2"
+  verdict = "copied"
+  reason = "Console behaviour carried by patches/xnu-12377/0543-0577 (panel text, ramoops mirror, usblog export) and scripts/capture-k60-usblog.ps1. Re-judge the previous-boot ring at step 3 of the ios-mondrian import."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0045-mondrian-hfs-rename-swap.patch"
+  sha256 = "0bc91ab9049546754ba7ab172a06c91ab8f6205dd89f928919b53c6338e96b51"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0046-mondrian-crash-scan-springboard.patch"
+  sha256 = "9a63321fee19a308ea65e323eb52f040774fde8d90d4975a97d568f59453aae2"
+  verdict = "copied"
+  reason = "Console behaviour carried by patches/xnu-12377/0543-0577 (panel text, ramoops mirror, usblog export) and scripts/capture-k60-usblog.ps1. Re-judge the previous-boot ring at step 3 of the ios-mondrian import."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0047-mondrian-no-ext-resolver.patch"
+  sha256 = "f73c34be24c9130b5f55da6c7c0a8db2a00f55acbf91a249703e8746258e3075"
+  verdict = "not-applicable"
+  reason = "8796 boot-path or identity fix with no call site in the UEFI/Darwin 26 loader; re-judge only if the same symptom appears at F2/F3."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0048-mondrian-hid-event-services.patch"
+  sha256 = "f718d8c6a48facac50197e3f253b81deeaf36cb6d7a820f87100de7fe85d162c"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0049-mondrian-iphone-identity.patch"
+  sha256 = "eed7a71ce97047c498f9d6ec898de963a87ec626eff28ca3e686dcd806c138f9"
+  verdict = "not-applicable"
+  reason = "8796 boot-path or identity fix with no call site in the UEFI/Darwin 26 loader; re-judge only if the same symptom appears at F2/F3."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0050-mondrian-priv-work-interval.patch"
+  sha256 = "4485855d6f6a33a3bea9413575caaa0fe30dd553e245e7a7024c8e95ee88fcb4"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0051-mondrian-smp-psci.patch"
+  sha256 = "9a1ed83bf5e3df2a21019ac49c101e326099de07fc294d886bfcd043a4f92f0a"
+  verdict = "have"
+  reason = "Compiler, config and 4 KiB arithmetic decisions are already in patches/xnu/series and the 27 machine config; see docs/engineering/IOS27.md (\"The two series are not one series\")."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0052-mondrian-crash-fault-region.patch"
+  sha256 = "562c5c9b77f1e4e2bd33bb1a9ccd69654211d038855fff1a68abfbac9c215dab"
+  verdict = "copied"
+  reason = "Console behaviour carried by patches/xnu-12377/0543-0577 (panel text, ramoops mirror, usblog export) and scripts/capture-k60-usblog.ps1. Re-judge the previous-boot ring at step 3 of the ios-mondrian import."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0053-mondrian-pid-hibernate.patch"
+  sha256 = "cfd9d08d5209beb8547123e935684532d8d1c7c6419b302528f7e4b9a209f5f3"
+  verdict = "not-applicable"
+  reason = "8796 boot-path or identity fix with no call site in the UEFI/Darwin 26 loader; re-judge only if the same symptom appears at F2/F3."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0054-mondrian-smp-8-cores.patch"
+  sha256 = "31eb750131de6c91319ab2a73fff4e4b9d612057950f70a339dd9a770f81ad2a"
+  verdict = "have"
+  reason = "Compiler, config and 4 KiB arithmetic decisions are already in patches/xnu/series and the 27 machine config; see docs/engineering/IOS27.md (\"The two series are not one series\")."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0055-mondrian-net-trace.patch"
+  sha256 = "d8e7bf5039d1ed133e9d0f93e05eafafe5a1dbaf93289036429cffd13fef8dad"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0056-mondrian-comm-page-4k-pages.patch"
+  sha256 = "f9abb831ff5f923402fcc2ee4fb1df84debf07abf95745fb0b11a225a763ccf2"
+  verdict = "have"
+  reason = "Compiler, config and 4 KiB arithmetic decisions are already in patches/xnu/series and the 27 machine config; see docs/engineering/IOS27.md (\"The two series are not one series\")."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0057-mondrian-zone-map-va.patch"
+  sha256 = "a8fab29dfa7da94cf9c3bc370a1f782a8ffe4dddda23d2c8535de9c7e2fe9117"
+  verdict = "have"
+  reason = "Compiler, config and 4 KiB arithmetic decisions are already in patches/xnu/series and the 27 machine config; see docs/engineering/IOS27.md (\"The two series are not one series\")."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0059-mondrian-ufs-root-device.patch"
+  sha256 = "50756d46c09ba3b554b46231394834e1e6570a2a81fcada170c696e54fcbb85d"
+  verdict = "copied"
+  reason = "UFS 3.1 register sequence adapted into drivers/NativeUfs (PongUfsTransport.cpp, RootLayout.h, verified_root.c). Per-patch verdicts are in docs/research/storage/IOS16-UFS-DELTA.md; re-judge at F3 when CONFIG_XNU_NATIVE_UFS returns."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0060-mondrian-4k-bootstrap-va-zone.patch"
+  sha256 = "935ed04e465163b015de54e50e9c7ce4e41b7a5ffa7031574ca983b7251ac28c"
+  verdict = "have"
+  reason = "Compiler, config and 4 KiB arithmetic decisions are already in patches/xnu/series and the 27 machine config; see docs/engineering/IOS27.md (\"The two series are not one series\")."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0061-mondrian-no-physical-timer.patch"
+  sha256 = "2f4f10cac827f564a74e3e30d8df1380b32966ddc331a7d74ea7baaec2935ae3"
+  verdict = "copied"
+  reason = "patches/xnu-12377/0541-k60-virtual-timer-guard.patch drops the same CNTP_CTL_EL0 write with a documented #define; our F2 panic at _fiq_context_init was the same fault."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0062-mondrian-reserve-early-fb-alias.patch"
+  sha256 = "1011a6a02f0652231e6e7320c750390fed7f9ce03ecfa473fac02632cc595bd1"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0063-mondrian-bsd-init-trail.patch"
+  sha256 = "054611cc2e8c13b6326e84e378b1e0b90a043a2a81fefa8e319905110bdcf704"
+  verdict = "not-applicable"
+  reason = "8796 boot-path or identity fix with no call site in the UEFI/Darwin 26 loader; re-judge only if the same symptom appears at F2/F3."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0064-mondrian-fb-alias-and-beacon.patch"
+  sha256 = "2738d81d119f8f08acb28408c1717de0f8f33e9bb8186064314d12edf56d8f29"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0065-mondrian-fbcon-alias-console.patch"
+  sha256 = "7e0198f03f14449e50988d4d26ade7072f49abcb07a082e52c3e3f7606732ed4"
+  verdict = "copied"
+  reason = "Console behaviour carried by patches/xnu-12377/0543-0577 (panel text, ramoops mirror, usblog export) and scripts/capture-k60-usblog.ps1. Re-judge the previous-boot ring at step 3 of the ios-mondrian import."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0066-mondrian-fb-alias-install.patch"
+  sha256 = "62be75a91d72624240b842c1ec4a098fb94d2b05fd76321588f71bc12ddad4c0"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0067-mondrian-fbcon-beacon.patch"
+  sha256 = "977cb1fab401d29691ec57b18ff1e19c83a3fd3b17d087a28cf64cc8bac307e5"
+  verdict = "copied"
+  reason = "Console behaviour carried by patches/xnu-12377/0543-0577 (panel text, ramoops mirror, usblog export) and scripts/capture-k60-usblog.ps1. Re-judge the previous-boot ring at step 3 of the ios-mondrian import."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0068-mondrian-beacon-every-four-interrupts.patch"
+  sha256 = "f8dec65fcc4c7ad80d3a5704e55a19d74b82c11df061d5dbf8901f86f13f3067"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0069-mondrian-el1-timer-interrupt.patch"
+  sha256 = "ab5df76efabe19e3710485ad86ec96abe1114525db2605a3bf71e1732ed0629a"
+  verdict = "have"
+  reason = "patches/xnu-12377/0541 and 0580 cover the virtual-timer write and the interrupt map; the 8796 diagnostics themselves are not rebuilt."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0070-mondrian-ufs-trail.patch"
+  sha256 = "94b6bc2d95b6e6f94fcfc64d99f85035e981ed461aea6fcaa4bdd86b58064368"
+  verdict = "copied"
+  reason = "UFS 3.1 register sequence adapted into drivers/NativeUfs (PongUfsTransport.cpp, RootLayout.h, verified_root.c). Per-patch verdicts are in docs/research/storage/IOS16-UFS-DELTA.md; re-judge at F3 when CONFIG_XNU_NATIVE_UFS returns."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0071-mondrian-ufs-memory-probe.patch"
+  sha256 = "52b3a8621b57b977516cbe592fa5ee326ff94d37fecfa2c3ba743a2dbe2039ce"
+  verdict = "copied"
+  reason = "UFS 3.1 register sequence adapted into drivers/NativeUfs (PongUfsTransport.cpp, RootLayout.h, verified_root.c). Per-patch verdicts are in docs/research/storage/IOS16-UFS-DELTA.md; re-judge at F3 when CONFIG_XNU_NATIVE_UFS returns."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0072-mondrian-ufs-smaller-bounce-buffer.patch"
+  sha256 = "f1658f7667c8121d9f8873c21d8f6c299284080a4752d5e080ff20300dc0bf9c"
+  verdict = "copied"
+  reason = "UFS 3.1 register sequence adapted into drivers/NativeUfs (PongUfsTransport.cpp, RootLayout.h, verified_root.c). Per-patch verdicts are in docs/research/storage/IOS16-UFS-DELTA.md; re-judge at F3 when CONFIG_XNU_NATIVE_UFS returns."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0073-mondrian-ufs-host-dump.patch"
+  sha256 = "02ec59696141e2dcc9468c2d63f1b2f3f51ec086bbf450096f32fdf07d116fbe"
+  verdict = "copied"
+  reason = "UFS 3.1 register sequence adapted into drivers/NativeUfs (PongUfsTransport.cpp, RootLayout.h, verified_root.c). Per-patch verdicts are in docs/research/storage/IOS16-UFS-DELTA.md; re-judge at F3 when CONFIG_XNU_NATIVE_UFS returns."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0074-mondrian-ufs-enable-host.patch"
+  sha256 = "11e96bc027d86ccc1122bf37b57b135f861e4dbee460e0288fbc17b8307e8d93"
+  verdict = "copied"
+  reason = "UFS 3.1 register sequence adapted into drivers/NativeUfs (PongUfsTransport.cpp, RootLayout.h, verified_root.c). Per-patch verdicts are in docs/research/storage/IOS16-UFS-DELTA.md; re-judge at F3 when CONFIG_XNU_NATIVE_UFS returns."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0075-mondrian-panic-reason-last.patch"
+  sha256 = "827330fc6cf45b0ef4991b901b08d9adefccc9593b430a282b91efba887ff596"
+  verdict = "copied"
+  reason = "UFS 3.1 register sequence adapted into drivers/NativeUfs (PongUfsTransport.cpp, RootLayout.h, verified_root.c). Per-patch verdicts are in docs/research/storage/IOS16-UFS-DELTA.md; re-judge at F3 when CONFIG_XNU_NATIVE_UFS returns."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0076-mondrian-ufs-enable-gcc-branch.patch"
+  sha256 = "c51034467dfd20422035f77daae803c6558c4003b0a2490cd737102061bb2b00"
+  verdict = "copied"
+  reason = "UFS 3.1 register sequence adapted into drivers/NativeUfs (PongUfsTransport.cpp, RootLayout.h, verified_root.c). Per-patch verdicts are in docs/research/storage/IOS16-UFS-DELTA.md; re-judge at F3 when CONFIG_XNU_NATIVE_UFS returns."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0077-mondrian-ufs-sense-dump.patch"
+  sha256 = "b13d34e79bb8210f8a5c8ba3248595e56c4b30d688a7be66ff3bb7a12fd96610"
+  verdict = "copied"
+  reason = "UFS 3.1 register sequence adapted into drivers/NativeUfs (PongUfsTransport.cpp, RootLayout.h, verified_root.c). Per-patch verdicts are in docs/research/storage/IOS16-UFS-DELTA.md; re-judge at F3 when CONFIG_XNU_NATIVE_UFS returns."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0078-mondrian-ufs-start-initializing-unit.patch"
+  sha256 = "7f23884f090d3129d21a7e85bfa412aff8a18913f5f1b97ce5b9fef1d4d2024a"
+  verdict = "copied"
+  reason = "UFS 3.1 register sequence adapted into drivers/NativeUfs (PongUfsTransport.cpp, RootLayout.h, verified_root.c). Per-patch verdicts are in docs/research/storage/IOS16-UFS-DELTA.md; re-judge at F3 when CONFIG_XNU_NATIVE_UFS returns."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0079-mondrian-ufs-fdeviceinit-query.patch"
+  sha256 = "02579905426f95c2933c269fc9cc1bcd7ac11a324f5a5d4dc6384351faabd251"
+  verdict = "copied"
+  reason = "UFS 3.1 register sequence adapted into drivers/NativeUfs (PongUfsTransport.cpp, RootLayout.h, verified_root.c). Per-patch verdicts are in docs/research/storage/IOS16-UFS-DELTA.md; re-judge at F3 when CONFIG_XNU_NATIVE_UFS returns."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0080-mondrian-ufs-query-device-wlun.patch"
+  sha256 = "54c0a5a77dca0e47c1145f1a65ec3537686e28f0fc757e8ad34580e2a09a47ea"
+  verdict = "copied"
+  reason = "UFS 3.1 register sequence adapted into drivers/NativeUfs (PongUfsTransport.cpp, RootLayout.h, verified_root.c). Per-patch verdicts are in docs/research/storage/IOS16-UFS-DELTA.md; re-judge at F3 when CONFIG_XNU_NATIVE_UFS returns."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0081-mondrian-ufs-uic-link-startup.patch"
+  sha256 = "36b02a0860e69829ed6aa78deca4805367409adc1ec78098d4228e0eb1d59e53"
+  verdict = "copied"
+  reason = "UFS 3.1 register sequence adapted into drivers/NativeUfs (PongUfsTransport.cpp, RootLayout.h, verified_root.c). Per-patch verdicts are in docs/research/storage/IOS16-UFS-DELTA.md; re-judge at F3 when CONFIG_XNU_NATIVE_UFS returns."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0082-mondrian-ufs-device-power-mode-wake.patch"
+  sha256 = "6e34b0d3a0d0042ca5d463a5e1094b8aee836347f9f5516a193ca2ec2b8be95f"
+  verdict = "copied"
+  reason = "UFS 3.1 register sequence adapted into drivers/NativeUfs (PongUfsTransport.cpp, RootLayout.h, verified_root.c). Per-patch verdicts are in docs/research/storage/IOS16-UFS-DELTA.md; re-judge at F3 when CONFIG_XNU_NATIVE_UFS returns."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0083-mondrian-fb-reserve-panel-memory.patch"
+  sha256 = "bea6d6e98451509e15799c3f32177578ec7bd13eb234941ab37918b3fe394923"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0084-mondrian-fb-colour-bars.patch"
+  sha256 = "b156fbb27d990cf0503a9cc4b1261309fd867b96aa6e36439776483c6488c958"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0085-mondrian-display-iomobileframebuffer.patch"
+  sha256 = "d81cb2c80aa17aad160d1226e8203525c64f7753a4d3dbfd468174b10ab7fcb2"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0086-mondrian-ufs-spin-waits-and-wake-retry.patch"
+  sha256 = "0e8166627b5e0fdcaecb31679b4ee08bd5ba8fb92d79702c20205a9acf34c3c7"
+  verdict = "copied"
+  reason = "UFS 3.1 register sequence adapted into drivers/NativeUfs (PongUfsTransport.cpp, RootLayout.h, verified_root.c). Per-patch verdicts are in docs/research/storage/IOS16-UFS-DELTA.md; re-judge at F3 when CONFIG_XNU_NATIVE_UFS returns."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0087-mondrian-gic-remap-after-vm.patch"
+  sha256 = "3394bf74f33bc1eca9927f6c35edec4380c3366123b239ddd03d6ca4f5154609"
+  verdict = "have"
+  reason = "The 27 tree derives the GIC mapping from the board compatible (patches/xnu-12377/0580-k60-pong-interrupt-map.patch), so the post-VM remap is already represented."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0088-mondrian-vfs-root-error.patch"
+  sha256 = "af9e96a82e825449f3abe4fa420afc74caa2eb541a7dc6dfde2da24b99d7e206"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0089-mondrian-unsealed-root-volume.patch"
+  sha256 = "bd6487db37daa336fa852c306c3a54e9a28800d281f0ec8610bc61babbbd637f"
+  verdict = "copied"
+  reason = "UFS 3.1 register sequence adapted into drivers/NativeUfs (PongUfsTransport.cpp, RootLayout.h, verified_root.c). Per-patch verdicts are in docs/research/storage/IOS16-UFS-DELTA.md; re-judge at F3 when CONFIG_XNU_NATIVE_UFS returns."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0090-mondrian-ufs-writes.patch"
+  sha256 = "7d5af3e129467d7c81debd542203aa983ec9f0469bbb911455a1214661e8aa26"
+  verdict = "copied"
+  reason = "UFS 3.1 register sequence adapted into drivers/NativeUfs (PongUfsTransport.cpp, RootLayout.h, verified_root.c). Per-patch verdicts are in docs/research/storage/IOS16-UFS-DELTA.md; re-judge at F3 when CONFIG_XNU_NATIVE_UFS returns."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0091-mondrian-abort-detail.patch"
+  sha256 = "7e0228ad4579a9ed501d993735dde0ca655186057ca2a46257d2345846ae417f"
+  verdict = "not-applicable"
+  reason = "8796 boot-path or identity fix with no call site in the UEFI/Darwin 26 loader; re-judge only if the same symptom appears at F2/F3."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0092-mondrian-console-clear.patch"
+  sha256 = "f0aeabf78c4f73884017936e9cd0b2867785542ec537d1be2c0c79f8ea498cf5"
+  verdict = "copied"
+  reason = "Console behaviour carried by patches/xnu-12377/0543-0577 (panel text, ramoops mirror, usblog export) and scripts/capture-k60-usblog.ps1. Re-judge the previous-boot ring at step 3 of the ios-mondrian import."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0093-mondrian-aks-quiet.patch"
+  sha256 = "3740040b75884b3e3b4d760be5bb68308991011702261793aa3012277c44b8df"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0094-mondrian-surface-remap.patch"
+  sha256 = "e2c92118d344a83569ec627c2427d11c201dcfb9b2298c91cfd300c05182f90a"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0095-mondrian-process-sampler.patch"
+  sha256 = "52d4dbfac76468656019f2a45f43473816626089926977d61a146e14a5f08d93"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0096-mondrian-persistent-console-log.patch"
+  sha256 = "6499f9012fb89081140268f5bce607280da5a91d433d5f46e37b6d77cde6ec23"
+  verdict = "copied"
+  reason = "Console behaviour carried by patches/xnu-12377/0543-0577 (panel text, ramoops mirror, usblog export) and scripts/capture-k60-usblog.ps1. Re-judge the previous-boot ring at step 3 of the ios-mondrian import."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0097-mondrian-start-log-after-root.patch"
+  sha256 = "07ee0b34cd994de6d9b904443e7ecdca099f2c80c1da73428ec8e42d60ed8fb8"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0098-mondrian-swap-on-the-ios-root.patch"
+  sha256 = "744068e6f96c381ea9b55946b1203df240aa10221d596ae613c5e76206e988d2"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0099-mondrian-dump-term-split.patch"
+  sha256 = "d6a9a815d5ed660ea8f606565bf990b57acf0c249d89ec91ad925f8dd380b2a3"
+  verdict = "copied"
+  reason = "Console behaviour carried by patches/xnu-12377/0543-0577 (panel text, ramoops mirror, usblog export) and scripts/capture-k60-usblog.ps1. Re-judge the previous-boot ring at step 3 of the ios-mondrian import."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0100-mondrian-log-flush-from-io.patch"
+  sha256 = "4faa5b4b66c1968f1576790d5adff6e6f62508ac5bd627fecb8256c11903cfd7"
+  verdict = "copied"
+  reason = "Console behaviour carried by patches/xnu-12377/0543-0577 (panel text, ramoops mirror, usblog export) and scripts/capture-k60-usblog.ps1. Re-judge the previous-boot ring at step 3 of the ios-mondrian import."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0101-mondrian-sampler-tick.patch"
+  sha256 = "45b85fe1302dc95513fe11c35a25707a449beef29110a4ef847af809468420cc"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0102-mondrian-sampler-detail.patch"
+  sha256 = "003bee1829d14ba6a994b8ee8ef214250582b64eeb3bbc31e1bf3f752c53fce2"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0103-mondrian-log-wakeup-from-console.patch"
+  sha256 = "3e438a8cf8c22edab508f4f341ab7b9fb5c3bbfae7dd2e29426eb87f34847b16"
+  verdict = "copied"
+  reason = "Console behaviour carried by patches/xnu-12377/0543-0577 (panel text, ramoops mirror, usblog export) and scripts/capture-k60-usblog.ps1. Re-judge the previous-boot ring at step 3 of the ios-mondrian import."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0104-mondrian-dump-tail-lines.patch"
+  sha256 = "2cf54d4462afbf4a3c949dbb85d0ba978ba257d18b3cfb02128769b98236bc94"
+  verdict = "copied"
+  reason = "Console behaviour carried by patches/xnu-12377/0543-0577 (panel text, ramoops mirror, usblog export) and scripts/capture-k60-usblog.ps1. Re-judge the previous-boot ring at step 3 of the ios-mondrian import."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0105-mondrian-tee-at-console-write.patch"
+  sha256 = "4271f04ee90c572fb3da797b4c93b0f4404826704ccf96eb181774acb5afa773"
+  verdict = "copied"
+  reason = "Console behaviour carried by patches/xnu-12377/0543-0577 (panel text, ramoops mirror, usblog export) and scripts/capture-k60-usblog.ps1. Re-judge the previous-boot ring at step 3 of the ios-mondrian import."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0106-mondrian-containermanager-personas-hook.patch"
+  sha256 = "7ec6ebd38ee93d2d1d0a72b9472179fb86fb83232e7e83c91fb7f2769ba5f4bf"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0107-mondrian-log-wakeup-and-exit-log.patch"
+  sha256 = "81cb3f1466fa993d3359e94963b4143173b8c9804620bfe1a3cc3615774058e0"
+  verdict = "copied"
+  reason = "Console behaviour carried by patches/xnu-12377/0543-0577 (panel text, ramoops mirror, usblog export) and scripts/capture-k60-usblog.ps1. Re-judge the previous-boot ring at step 3 of the ios-mondrian import."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0108-mondrian-amfi-dyld-policy.patch"
+  sha256 = "049cef6c8ba1ca0ab07fbef69a2b91edac2ffca31e1886a9c470275dcfe3156b"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0109-mondrian-sample-after-target-exists.patch"
+  sha256 = "14a451c114f49622537e208f8aa0cd0cd2a809fe8ad9e001205507e9c2aa17c4"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0110-mondrian-timer-register-diagnostics.patch"
+  sha256 = "d97630c75b30e746296908c97f990530e5f82ddf5562f3ef3aa6a4b69797fc76"
+  verdict = "have"
+  reason = "patches/xnu-12377/0541 and 0580 cover the virtual-timer write and the interrupt map; the 8796 diagnostics themselves are not rebuilt."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0111-mondrian-unmask-expired-virtual-timer.patch"
+  sha256 = "4eab2894dc0b23be430a0d090f8b54f6ac2a955b5384682b6a4bf0fa1093e4ac"
+  verdict = "have"
+  reason = "patches/xnu-12377/0541 and 0580 cover the virtual-timer write and the interrupt map; the 8796 diagnostics themselves are not rebuilt."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0112-mondrian-ui-hook-target-mask.patch"
+  sha256 = "d63b3a53283b17332ca21a627268100d35bd92262f262c00dfab501dd3634c4d"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0113-mondrian-sampler-no-console-reentry.patch"
+  sha256 = "cad12ce327cf6659d935b413a489568fbbc3fb19c09d4d7291409507d692cdfe"
+  verdict = "copied"
+  reason = "Console behaviour carried by patches/xnu-12377/0543-0577 (panel text, ramoops mirror, usblog export) and scripts/capture-k60-usblog.ps1. Re-judge the previous-boot ring at step 3 of the ios-mondrian import."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0114-mondrian-display-mode-and-accelerator.patch"
+  sha256 = "052c7b5d352814fa93470cf1c79cd4ac22ddf5f99e9753e5cdead57c0d6d57f7"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0115-mondrian-sampler-from-fb-timer.patch"
+  sha256 = "409cdf5c0ca8698c8ea0b083bd2b9426a9a4d9f788f201cdfb888db2c46a9811"
+  verdict = "have"
+  reason = "patches/xnu-12377/0541 and 0580 cover the virtual-timer write and the interrupt map; the 8796 diagnostics themselves are not rebuilt."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0116-mondrian-timer-interrupt-state.patch"
+  sha256 = "ec22164c788cdbe137aafd2942b5ca55c20c2485c094adf18035dbb6bb0ff5b1"
+  verdict = "have"
+  reason = "patches/xnu-12377/0541 and 0580 cover the virtual-timer write and the interrupt map; the 8796 diagnostics themselves are not rebuilt."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0117-mondrian-touch-pin-state.patch"
+  sha256 = "d4c1ba4565658a102771fb898fbe05b77ccda3c99451016c8974360c9d6adad5"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0118-mondrian-host-clock.patch"
+  sha256 = "1e9632c5df61ff1265269a2676b9a5fa39c2eec06546bbfca6763faeeb834887"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0119-mondrian-touch-power.patch"
+  sha256 = "1440980421a66751d3ca7761a8bc7e432b644b57bc08fb27566e31c271726650"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0120-mondrian-geni-clocks.patch"
+  sha256 = "9248fabdb962c21946a13373d3d445786a8feef31885767adadeb581f404e773"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0121-mondrian-geni-fw-register.patch"
+  sha256 = "4b3df50d6a5a5f11fdb434958f430fb86955f5ba06547fa3cfea1c999fa564dc"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0122-mondrian-touch-spi.patch"
+  sha256 = "e74259d2f8a40e17b9fead50563938a5a567ff6920850f3d7e7a993a48715cc1"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0123-mondrian-spi-cs.patch"
+  sha256 = "7a38a86c14bd65a1aed3f730b4afaa1787bab1ebaa063716729088c8c37dde96"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0124-mondrian-spi-io-init.patch"
+  sha256 = "a10c3405339698ec8138f47f88f3c9f799c8236712e17f4fecad13db775be90f"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0125-mondrian-spi-clk-sel.patch"
+  sha256 = "e8f79e0cfa76a8187aab1c010fb5954ab6abe8e13b175c58bf52e46f7c3d581a"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0126-mondrian-spi-state-dump.patch"
+  sha256 = "a7c9deb3757baa59f14533e773b52ecc89bd971d38481b2ff2e790174b232c69"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0127-mondrian-reset-to-fastboot.patch"
+  sha256 = "5bee7f3400b7a70809323acffea352564f61aa27c1472ec8a2d39df7d6a2650b"
+  verdict = "not-applicable"
+  reason = "8796 boot-path or identity fix with no call site in the UEFI/Darwin 26 loader; re-judge only if the same symptom appears at F2/F3."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0128-mondrian-spi-dma.patch"
+  sha256 = "39a3d3b94efce7583e766830878a53bf4062f3873d20809b04cb4c7468ee8e2a"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0129-mondrian-touch-bitbang.patch"
+  sha256 = "b31241cc1088f02c18b845045c229ab16098259a9646ea4bda438c157419aaf3"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0130-mondrian-reset-psci.patch"
+  sha256 = "bad85b310c7aa1b36d8663b6ff40ccde5c17a131602a1ee3c1c692a42291010b"
+  verdict = "not-applicable"
+  reason = "8796 boot-path or identity fix with no call site in the UEFI/Darwin 26 loader; re-judge only if the same symptom appears at F2/F3."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0131-mondrian-touch-bitbang-rpmh.patch"
+  sha256 = "5fe8aa10ea73e12416794bee9a1bc5c8a37a47777749926400e75a5894f00167"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0132-mondrian-touch-gx-spi.patch"
+  sha256 = "48931e0fa00df13be67027360f0d43f8b718e2f327e1970f385109a383da738c"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0133-mondrian-reset-bootonce.patch"
+  sha256 = "ecb73703f997b82674fc14f5cc7022032ad92bf16ef8b98c6ce3f81761794e64"
+  verdict = "not-applicable"
+  reason = "8796 boot-path or identity fix with no call site in the UEFI/Darwin 26 loader; re-judge only if the same symptom appears at F2/F3."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0134-mondrian-rpmh-amc.patch"
+  sha256 = "1022010f6c45e325277aa15d51eff06faf3141fe8b1b900f288ce29fc5f73300"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0135-mondrian-rpmh-read.patch"
+  sha256 = "1a39cf9984d432e1af215334947026d22a28ef79e2f3a513b8983c8efe628c1e"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0136-mondrian-rpmh-v27.patch"
+  sha256 = "2536c4fb774a7248c9b043cead2e77748945b3f3d18a5b5083c96081b5c35c63"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0137-mondrian-touch-reset-pol.patch"
+  sha256 = "6851c7d19672912ff341cf7fe542a23da00b9be4082393cf542fb1f0b330803b"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0138-mondrian-rpmh-read2.patch"
+  sha256 = "eb7eb9194590e87af4e0f292dab6c56628ed462394aac1e7490d01d55e5a7cd5"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0139-mondrian-touch-power-matrix.patch"
+  sha256 = "bc079422c907c89b5169eda3da608648ac9478169daa0ee3835f907c596bafa9"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0140-mondrian-touch-clamp.patch"
+  sha256 = "a72fbf97e289934732611c1516d676aa514a2ed217c3cfec8abc06f472404d49"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0141-mondrian-touch-real-frame.patch"
+  sha256 = "86877d4ad9a1e67c2fa59d290ba6d4103a7729f33564d602016a99377d9a91f0"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0142-mondrian-touch-pads-first.patch"
+  sha256 = "4ba83f98df9951842d4ff68afa89432bf983d473e622600521dc54fcb1c20f48"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0143-mondrian-touch-avdd-rail.patch"
+  sha256 = "f79ed5cbf84c0478fa72414a525deec4dc428eb4c71e771c3aa160263b62b11f"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0144-mondrian-rpmh-clearenable.patch"
+  sha256 = "8a478e810e0e577e9372b2d2d01490745a2fcc589aefb62eec2fe71a7e575e75"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0145-mondrian-touch-powercycle.patch"
+  sha256 = "786d6c359fbd76d50efe24e264f6cfb178a53c11ef4766cee287a3a85f4b5456"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0146-mondrian-touch-sweep2.patch"
+  sha256 = "1a2bb66ef9ee80de7af572db4940e87aaaacabfd6a48066f65e03a9aa537feef"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0147-mondrian-touch-fast.patch"
+  sha256 = "2a535ca708e97e030342de6ad4aff62fbed70639e6c0b18e99629e84904ac9c4"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0148-mondrian-touch-readid.patch"
+  sha256 = "a4f45e699aa0b4cd5e87c3845a763785b02c4bf03226452fd7f34b34974f8ae6"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0149-mondrian-touch-swap.patch"
+  sha256 = "17811fc4f81813e9f073298a85c43cb2fcbb890f61e74268f16d8ada68ab1765"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0150-mondrian-touch-padmap.patch"
+  sha256 = "6ed7fb614ad930503877136d34af6df2c776b6686a2b0484dd5a26b43cd085d6"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0151-mondrian-touch-wiring.patch"
+  sha256 = "261300e71ad263a87d1f40092d0cac49adf435513cef0d36ea515798009ff506"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0152-mondrian-touch-reports.patch"
+  sha256 = "7212fb0d43c498e61b54b0708c3cd8621a8db53ac01c27f417e06db8b8e74cc2"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0153-mondrian-touch-firmware.patch"
+  sha256 = "b0258cb52ebabc17f93b7bb2123c632f11cfc5450897a629875a236f27fb45a8"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0154-mondrian-cpufreq.patch"
+  sha256 = "600a66de243316abd626f3d66883c6d5440548652aa3325ac89ad0611c99e069"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0155-mondrian-fb-fps.patch"
+  sha256 = "421ceb193a0647dc73f2bf0228eee28f12daa2f2754c11e15b94511806cbcf03"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0156-mondrian-touch-spi-delay.patch"
+  sha256 = "9004056b8102c10eb94ac9afcd511ff26bdd216ca0fb4b23a38e6e2ab70eb0bd"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0157-mondrian-touch-spi-no-dsb.patch"
+  sha256 = "e0f6a574e78c0aa37fc659edf8e35e5a9ee0ba8d9af056e292e4b4c01bc84609"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0158-mondrian-touch-timing.patch"
+  sha256 = "d345ce6f02034c87072249b612aed7a19445f808ef501a464efe7b37b4a1358c"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0159-mondrian-gpu-probe.patch"
+  sha256 = "8137dc9a314e29ce88d8a76b020499fcb51278b50d003fa3566aee3b70296043"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0160-mondrian-fb-swap-timing.patch"
+  sha256 = "e9be4882c2ed62fc43fb20227e268cce960a69af270449b1510adba5445bbba8"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0161-mondrian-touch-vsync-tick.patch"
+  sha256 = "ae066f258e4fb3c6717adc57ac1379c553069588b4985600bdc3b3ac4c13694c"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0162-mondrian-gpu-cx-power.patch"
+  sha256 = "a918bcf44e6996d6ff030a331a29921e7c340b13cf0ae5595e4e25cc001e5ae6"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0163-mondrian-gpu-gmu-probe.patch"
+  sha256 = "a960eb663c6dfc58737add8aa1331f8c301030a9982121fe62160eeb96bcca5b"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0164-mondrian-gpu-gmu-clock.patch"
+  sha256 = "bdc677b027889f16b57389965b1b135aae416b724eb04ef86332abcc0435399a"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0165-mondrian-gpu-gmu-reset.patch"
+  sha256 = "f6728dcd264daa8dd4b851f9d3cea8f01ccf2daea331f01abea33621681321a7"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0166-mondrian-gpu-hub-clock.patch"
+  sha256 = "91dda0c31f4b8734750368e1614468a076baf5d8660ded96d243a1035a0de928"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0167-mondrian-gpu-gen7-gmu-regs.patch"
+  sha256 = "7ed0cc29617d0e32cbb542fc60724457122ca9b5c067e5259ee6be2c9889e13c"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0168-mondrian-gpu-gcc-clocks.patch"
+  sha256 = "0d64605f5147692866364b678acd916e4b477cab0761bbf1067e8ed83317c4fa"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0169-mondrian-gpu-rcg-root-en.patch"
+  sha256 = "11cef015dad6cf3ef3b4c2eb266107e0d3082efd746bd1c4ec6b7f325c532e01"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0170-mondrian-gpu-rpmh-votes.patch"
+  sha256 = "34cdb0296224502919fbe31d1c34e37e9b1e64ff275008fcfefc302bdfa723aa"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0171-mondrian-gpu-rcg-hwctrl.patch"
+  sha256 = "3d366367f2ef29a68bd984a98cf7a0e85191147a1a58d65708ed713c15d513d8"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0172-mondrian-gpu-gmu-clocks2.patch"
+  sha256 = "66c3da760a09b7752acadebfca6b5de9764c77d710dac01cfd561d05eb3d80ed"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0173-mondrian-timer-arm-before-unmask.patch"
+  sha256 = "b7551faf31e33415bd31bab7d78f89d420f5fffa98ede59e21bc4ac64f744f3a"
+  verdict = "have"
+  reason = "patches/xnu-12377/0541 and 0580 cover the virtual-timer write and the interrupt map; the 8796 diagnostics themselves are not rebuilt."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0174-mondrian-boot-bisect-and-log.patch"
+  sha256 = "8c2537eacaa87bfb517c9da855121440c2efc7547892ad5c90c46f7413d0c4aa"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0175-mondrian-gpu-arc-batch.patch"
+  sha256 = "138c63ae7e0a5e802f00aba4330345d777dfec77c79cd93359da21eb86415271"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0176-mondrian-fb-smaller-canvas.patch"
+  sha256 = "d6f711178d82d6d68c1380b29c91e46a3b69bfefc90c3669349d6c2ae7efcd3f"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0177-mondrian-gpu-gmu-hfi.patch"
+  sha256 = "abc9b9e6544d89dfa62481ac62bc2fc79ed830d76217629a11026f2bf46e8ece"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0178-mondrian-fb-canvas-types.patch"
+  sha256 = "fa266c3fe0d9042c9c0904ebe098da18d63fe48cb6b6fa0bdb445537cf7c59c7"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0179-mondrian-touch-map-once.patch"
+  sha256 = "3c111fdeeb8629a06a1a8d58458afffccbd29acfe69c992358395dbc2325c78c"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0180-mondrian-gpu-hfi-power.patch"
+  sha256 = "856c673c8c6293db8f0435aba7f0be175b4bc99f036a25fcdc8f1cc0daeed3cf"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0181-mondrian-gpu-cp-smmu.patch"
+  sha256 = "bd37fef3beb9781bde28a32b716b38abe0890a46f8f6326ad593f1f10430a909"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0182-mondrian-gpu-user-client.patch"
+  sha256 = "0e92ab9d58fc26a1e74d90bdbc4aa7d030b7738917eeeacbe247793aa60c3d74"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0183-mondrian-surface-wrap-unsupported.patch"
+  sha256 = "7b77d48e2a9d29d1b57b1b3ee0aca7ddb0db4a018f6ded62ba621b957e4b1420"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0184-mondrian-gpu-uc-fallback.patch"
+  sha256 = "514a218340f2fb87093cf19b6c0337fc87e562d9b4bd2334224c7b4849151e68"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0185-mondrian-cp-tlb-invalidate.patch"
+  sha256 = "1e03fafeb22bec525ed6ac76f216d9fb3f888c3b290de913dfc1bc5fd43323eb"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0186-mondrian-expand-draw-state.patch"
+  sha256 = "042e55b63553c68f1116eff230956404df8505ee54149ccb5e64bb759945466d"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0187-mondrian-cp-wedge-survivable.patch"
+  sha256 = "aee9fe4159b6e87a6839d3c21a4556fe1b2ba7b9544881800198d7c8fb4d8962"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0188-mondrian-no-wptr-readback.patch"
+  sha256 = "00d217a5c0d6b47586ee7e67e5c157ffd28376dacf179124dc800c5b99db254b"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0189-mondrian-gmu-keepalive-knob.patch"
+  sha256 = "2761974450677521b1b4032efbebfb05fff0a985cd5eaae8354a4f0511122d0d"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0190-mondrian-keepalive-at-cp-start.patch"
+  sha256 = "1be8b1a65beb269883869d751631065343d4d0e1894ffc4cc0fc4930ec275d8f"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0191-mondrian-gpu-stays-stopped.patch"
+  sha256 = "b5a3f7afd3cca756c7549cfad213d311bb8579472608a1b26428e5dbad396155"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0193-mondrian-expand-nested-draw-state.patch"
+  sha256 = "494a2a04160dfb175aa5f54c92e3b96675f643b9e3c267d4358b1ceb9a69f23b"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0194-mondrian-keepalive-uses-local-gmu.patch"
+  sha256 = "31b3f18d91c18135bca933b890a866e935652ee0a027b9e8e45b7ac51cff1771"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0195-mondrian-expansion-opt-in.patch"
+  sha256 = "95e9759aca1364be104aee1ee7f4c92126848006f916d26020192720f1ed5b06"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0196-mondrian-cp-doorbell-thread.patch"
+  sha256 = "e9aab47a0ba48271a0e1caa12535e7173c6c45992d18ecbee621f17b6ca0cf08"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0197-mondrian-door-thread-no-log.patch"
+  sha256 = "c81223185b56969c118f1b360695d7f5a663a6fa2c41bcaca4fffaf7101e74ad"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0198-mondrian-gpu-hw-init.patch"
+  sha256 = "d7ee75bb6bfdc3f9c2ebf9ebf41157e76197aeaabf3c958e5b37769a4a53f02e"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0199-mondrian-gpu-hang-names-address.patch"
+  sha256 = "78a6de8d026b28f8a9269a11426411ff4038c9c77739e5942f6ef1fbbbb3b6b5"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0200-mondrian-gpu-fault-is-fresh.patch"
+  sha256 = "dbddc7d069f3da1c9e336c108090d0a21628abd2b0b83dc221cb429ead2a0afc"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0201-mondrian-gpu-ifpc-markers.patch"
+  sha256 = "2d700905a86b9a42990ea50dcb32f81f96f0a762d97f9202906857299d40d251"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0202-mondrian-gpu-submit-bisect.patch"
+  sha256 = "ba8a3c276e09e47a2a97a5e2a8def89c1b4eaf0d8ae2cfe38266f790af3bbc5b"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0203-mondrian-gpu-bracket-off.patch"
+  sha256 = "d464cd91e9917cc44323d604ece4b1bc96b0170e685c39f70796536d52e10ff4"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0204-mondrian-gpu-ring-wrap.patch"
+  sha256 = "286e9de2021d7e1875946db17b9549404e94bfe8d635f5b0275805ea9cec4687"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0205-mondrian-gpu-submit-entry.patch"
+  sha256 = "b1748468b650cec0296da2b980b04e1ae167845166fbac733485296f43e014c2"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0206-mondrian-gpu-table-region.patch"
+  sha256 = "610c37bb3ffb9e4d155bf8ee4d5768a88990dcfe02e939825604fdba29e49d7e"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0207-mondrian-gpu-iova-reuse.patch"
+  sha256 = "c0ba2f2da5bcc8e6b4caca659943a1c527430c3a8e967cee6cf4a13aacb3d3de"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0208-mondrian-fb-boot-bars-off.patch"
+  sha256 = "da53890c85e6ce9980b778f4877889b7241a5e55c6b5b3d6bfc3366a5364b3ca"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0209-mondrian-touch-display-integrated.patch"
+  sha256 = "f05e6c4fbb9a6d51a25f42fdc45ac8c8d1510b3f63b7e77d89aefc304e22cfc2"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0210-mondrian-console-on-panel.patch"
+  sha256 = "ad970db095786eb55eaad4e24dc6ac2d9a8080f9cf257ed1ae94c40b77f52d1d"
+  verdict = "copied"
+  reason = "Console behaviour carried by patches/xnu-12377/0543-0577 (panel text, ramoops mirror, usblog export) and scripts/capture-k60-usblog.ps1. Re-judge the previous-boot ring at step 3 of the ios-mondrian import."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0211-mondrian-gpu-high-memory.patch"
+  sha256 = "7669d553fa1d9d03001b58f951e96355ea9686e66af91d10f7a4887c7bb17ad7"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0212-mondrian-console-fast.patch"
+  sha256 = "4f9284ea649deb8005e6e94b1701492ea46c0a8a313cd028231211798a73bb37"
+  verdict = "copied"
+  reason = "Console behaviour carried by patches/xnu-12377/0543-0577 (panel text, ramoops mirror, usblog export) and scripts/capture-k60-usblog.ps1. Re-judge the previous-boot ring at step 3 of the ios-mondrian import."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0213-mondrian-console-from-log-thread.patch"
+  sha256 = "41f2b620d1c92b3525ee94b4fe852b28180c2b89854474837275cabf18b29de5"
+  verdict = "copied"
+  reason = "Console behaviour carried by patches/xnu-12377/0543-0577 (panel text, ramoops mirror, usblog export) and scripts/capture-k60-usblog.ps1. Re-judge the previous-boot ring at step 3 of the ios-mondrian import."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0214-mondrian-console-follows-tail.patch"
+  sha256 = "3b537fa6a76d1a04e47a5654adbf10ed804809de0065bba000d1c67918077ec7"
+  verdict = "copied"
+  reason = "Console behaviour carried by patches/xnu-12377/0543-0577 (panel text, ramoops mirror, usblog export) and scripts/capture-k60-usblog.ps1. Re-judge the previous-boot ring at step 3 of the ios-mondrian import."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0215-mondrian-gpu-keepalive-bracket.patch"
+  sha256 = "ec71452084ae902a553e004c2856a4bb1f2c5d1d57675e69abf6f33d3e7c4966"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0216-mondrian-console-status.patch"
+  sha256 = "57f4d63d2a5f168e259514d4e4836bd8f3ab21163cc4ba210d89e9a83e20b073"
+  verdict = "copied"
+  reason = "Console behaviour carried by patches/xnu-12377/0543-0577 (panel text, ramoops mirror, usblog export) and scripts/capture-k60-usblog.ps1. Re-judge the previous-boot ring at step 3 of the ios-mondrian import."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0217-mondrian-gpu-table-region-4m.patch"
+  sha256 = "cdf4fb892a50c0c8fc83b4d329c2972a0bf1c19d26bfb29198601a6c3c2efa10"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0218-mondrian-console-all-lines.patch"
+  sha256 = "4b822ae9500c2c6cd53d2a4cd97b33d47b3a5c7b3c924eb8022f54a3db06a9af"
+  verdict = "copied"
+  reason = "Console behaviour carried by patches/xnu-12377/0543-0577 (panel text, ramoops mirror, usblog export) and scripts/capture-k60-usblog.ps1. Re-judge the previous-boot ring at step 3 of the ios-mondrian import."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0219-mondrian-gpu-more-bos.patch"
+  sha256 = "6610fc698cd08f740681083f7052b2d93c6eebdd43477b4e08064c1bac8e4b49"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0220-mondrian-glblob.patch"
+  sha256 = "4fd7b5c1cf21f69384c8740edce03feaf8c4c5d31682fcb50a9b00c1d2e93d8f"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0221-mondrian-gpu-dirty-buffers.patch"
+  sha256 = "6837d8414d8887a942397e1a6d1e724ac057c172b178568c414b4689e973c074"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0222-mondrian-gpu-submit-cost.patch"
+  sha256 = "090357cb90118f0167cd8ace457f6ba16ecdd3edf7e9138aaea4367000e0c542"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0223-mondrian-poster-hook.patch"
+  sha256 = "2b2839e3e139b57388f9ba4f911ad389bb78a9ed67ea93bd7d8fcdba329e5bb8"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0224-mondrian-gpu-cp-ready.patch"
+  sha256 = "f466eef20b1fea53629b4c1a030bd5af61838a9c12b54211cde267003e28bb2f"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0225-mondrian-gpu-flush-page-offset.patch"
+  sha256 = "bf49e61c606b18319101cb080bc6dfe438ea3c5d82abe920d64811f3ef7a8b20"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0226-mondrian-gpu-perf-vote.patch"
+  sha256 = "53c6ac002e9b85adc313fc4ffe73de4ec1c4a957678b12399738464100f3df4f"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0227-mondrian-dcache-real-and-fb-probe.patch"
+  sha256 = "6741499ae628ef567266cf66f8e6292248e2e5bf668a2968ae204fe0c41f3b88"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0228-mondrian-event-bit27.patch"
+  sha256 = "1e2f27e3ca5a266bf2ae67ce24f41dbe273bce6c1000308c7ba4b855dfd48e58"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0229-mondrian-sp-warmup.patch"
+  sha256 = "b795b3521dcfbf5f6a639a3d92363478a2caf18b5e5e23bbfe33fb126da174b1"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0230-mondrian-gpu-quirk-ib-offset.patch"
+  sha256 = "773dd649f18c2c34d6bafb13d45aba582448659fd49ad4b940cec07df8465a27"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0231-mondrian-gpu-rb-done.patch"
+  sha256 = "dab0cb33268f86eedaf1187b405134588dc2062c9275e556d73efebd67b10123"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0232-mondrian-gpu-rb-target.patch"
+  sha256 = "c8aa9c686a55179d6a2b022592ac73ec1ddb38182f8c868bf230e95a3cc59ae2"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0233-mondrian-gpu-surface-iova.patch"
+  sha256 = "491308de80eea11f0a710a62f6ba14b9d3928377b538bb7d0d374559cb46da5d"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0234-mondrian-fb-probe-dram.patch"
+  sha256 = "e88d87b732b4007840799e48ff4f275f51977d76b8f49f425d5b97928e04e738"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0235-mondrian-gpu-surface-pattern.patch"
+  sha256 = "bdc445280928da095ca7034879fd3ab315b49955ef6713a834bfa3593a43602c"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0236-mondrian-gpu-2d-fill.patch"
+  sha256 = "d9171a7f6e4026c3fc2c799fbf9cf2b0b4f40be0e198ba5dd3fbd4370e63ccd2"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0239-mondrian-gpu-2d-readback.patch"
+  sha256 = "f3d24e962211564f343a930e7bab6a0c12beeee609cb00380966569121a130f7"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0240-mondrian-gpu-2d-unmapped.patch"
+  sha256 = "80e69458c22e432195226a5c2e60520e5bd1db59193b3fb4370cf75df13841ad"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0241-mondrian-gpu-2d-spill.patch"
+  sha256 = "8b11852d0c6a057dde233e39dee645798b89d5d516e317cded43351858ac306c"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0242-mondrian-gpu-gx-sample.patch"
+  sha256 = "bf8375ece2579e4d1c9044cb8df7df573e494a156620816e7befc19b28317d04"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0243-mondrian-gpu-uche-cmdq.patch"
+  sha256 = "7bc941523a6b96f79a1af962c2742dbffc177bf9dbbbcac821c88f1e26e5a860"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0244-mondrian-gpu-busy-sample.patch"
+  sha256 = "330e120bfbcf6b68fe84dfcc1ecc08e2c4cc727ecf132fae08f6b6606fb360ca"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0245-mondrian-gpu-2d-physical.patch"
+  sha256 = "d60824579abafc701ea2bc8cba34549c845ae9bd5f0098fbb05a3b3ae410415c"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0246-mondrian-gpu-uche-trap.patch"
+  sha256 = "51070b77977ae1c05aa1388b36a1f22f1d659d3df5aec17e1f1f7235cfc395f8"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0247-mondrian-gpu-2d-scan.patch"
+  sha256 = "bed220c8f51f63714425ffc787acfc1cbf1c08468dd1596fa945ccff1e48ded9"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0248-mondrian-gpu-2d-sysmem.patch"
+  sha256 = "554778648e26278605ba7e4f17386b2481e13ada84d2977731a33946a8be6949"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0249-mondrian-gpu-sysmem-state.patch"
+  sha256 = "e3bf18f9b245b8c8076c94bcca9d99f3562e50e2706b674d19509556ea2aedb5"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0250-mondrian-gpu-trap-page.patch"
+  sha256 = "ba7ce2c9c89a14e4bd94ade358dac67e3fe39b469bc375dbc964e188a636bddc"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0251-mondrian-gpu-submit-time.patch"
+  sha256 = "28ca8276be1e3b857fb15a35565ef13c5d30129c4527299ea50f1031bb0f3225"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0252-mondrian-gpu-sync-map-limit.patch"
+  sha256 = "a132b1838597c8a0970d9a145a1002e383bcf19fcc904f4c8fe2ab9cca17e7fd"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0254-mondrian-touch-60hz.patch"
+  sha256 = "9b6cbad16ef7d12e9f2b61d03905a467a5ea33d51adc90716c8c6908d06ee322"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0255-mondrian-hid-drag-probe.patch"
+  sha256 = "1450f149e4bf8782f2137bf294a6a7eff24f051ee2a4ef9605e5bd9bfe97040f"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0256-mondrian-fb-vsync-selector.patch"
+  sha256 = "b3e6866530284d66070ccc022b24b07319136b4bdb3a67bd7dfe46533de9efa2"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0257-mondrian-screen-console-off.patch"
+  sha256 = "b0235a9b4857bd5a741faf508cff398612de89420fc5df5d6f16e88ffb553d95"
+  verdict = "copied"
+  reason = "Console behaviour carried by patches/xnu-12377/0543-0577 (panel text, ramoops mirror, usblog export) and scripts/capture-k60-usblog.ps1. Re-judge the previous-boot ring at step 3 of the ios-mondrian import."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0258-mondrian-hid-wake.patch"
+  sha256 = "5da80c81c1c1e212d53aafe865a4c5c07835ce80ff18bd9771a5bce8c12f237b"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0259-mondrian-hid-wake-power.patch"
+  sha256 = "e1c827d8683d25fa44f8196eec73d52124282cf8acb50bc77f8997c5b2f08d03"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0260-mondrian-memory-line.patch"
+  sha256 = "d17cf1200306b730af67a79d7b8eee0b7603c24b0ba03ad5e98b66b809fa6ad1"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0261-mondrian-fb-selector-log.patch"
+  sha256 = "2b3dfc8ee66e9e5584aaceab3070b71bfd279bb55279769d98b3c3408e9bd998"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0262-mondrian-wired-breakdown.patch"
+  sha256 = "7038a427c797e376966daffaf17960f75eda63291d1d5abaf12e15a482edcd3c"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0263-mondrian-touch-delivery.patch"
+  sha256 = "db83bd4cc10b4429b8a1efbb66e9197596fb54d882861d93a00bc9131e718c26"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0264-mondrian-hook-blob.patch"
+  sha256 = "dba548caf66d083a26087d2458e28dec3fba760e38a9962ae1db638ee444a5f5"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0265-mondrian-gpu-ring-stall-speaks.patch"
+  sha256 = "31f92869bc4bc22bdbbded6ad132a283dad38d38f42e15aef30fc1ee1bae9d05"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0266-mondrian-ring-lap-boundary-kgsl.patch"
+  sha256 = "22ed222edc2280478df04b520f33d683d2af335f6eba6a3bbda957d5ba7ac90d"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0267-mondrian-boot-args-1024.patch"
+  sha256 = "2054e4188daada975db2ad4c04b1b598b72f9aea5eae8480dae41c7565b8cf83"
+  verdict = "copied"
+  reason = "DarwinBoot BootArgs.h now declares CommandLine[1024] and sizeof 0x480; IOS27-FLIGHT-BLOCKERS.toml records the closed blocker and check-bootargs-abi.py checks it against the 27 kernel."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0268-mondrian-fb-scale-dda.patch"
+  sha256 = "ba810eae5d1721c60b6a33e844b8f0cf657ed7bb454e0662414345d256f3f9ca"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0269-mondrian-fb-swap-timings.patch"
+  sha256 = "bcf16ed523820c78e3ad34e78208d7e8cb204ce2a606b0ac7e5ba267eeb2018b"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0270-mondrian-touch-report-rates.patch"
+  sha256 = "f5df6890137c9694cc16a0a3371a00efc8bf19717f4a11b82ef7c3574ee0895c"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0271-mondrian-touch-read-while-down.patch"
+  sha256 = "1e9bd2f50b02876c96fd6c84ec4107c6e62b650a91f8521d9ccabc6f880e6b0a"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0272-mondrian-fb-scale-neon.patch"
+  sha256 = "1992c0f049f0b8974c5474bf09407119d887bbc46686276980883ee2b16056b8"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0273-mondrian-fb-frame-gaps.patch"
+  sha256 = "056a0f753cbda9c8dbfbac995584ad3703d5e60e97262d61e04d21cddd01e910"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0274-mondrian-fb-vsync-clock.patch"
+  sha256 = "9103b7b95963e17d2609735d7ef8d8dcb50c2611657cbd04dd2abe0c0cc168f0"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0275-mondrian-cadence-histograms.patch"
+  sha256 = "2409244bdcb6af8a7b092f6f80ae2d9482d8cfd69c93934c303db5b09a0fb0e2"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0276-mondrian-touch-one-event-per-tick.patch"
+  sha256 = "ec0e0d3582abc9e261a01e801ccdd9963bd24633dd928a2759463fcc216a435a"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0277-mondrian-fb-nocopy-window.patch"
+  sha256 = "dcca4abea7d6cb753a09946a8d8b76d447b809a8002645a13dfa115747cb99f7"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0278-mondrian-touch-point-counts.patch"
+  sha256 = "6dc4799b46e05fce3f3f07ac5f57080830c947a244522000105bdb52f38868be"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0279-mondrian-fb-present-at-tick.patch"
+  sha256 = "4f21dd8e00c940d6e189137f9dfa63c6693402b24934b9447b04745ddaa2fbcc"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0280-mondrian-hid-unattended-drag.patch"
+  sha256 = "4debe8532e89baadd560b646ee4442a422fd4b0b7bf28c7397defbb0902861b3"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0281-mondrian-fb-records-per-tick.patch"
+  sha256 = "ddb01d31761a64043f32ae01577ce864c92e240fda29dbae32e2cb7cb32fa824"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0282-mondrian-fb-frame-queue.patch"
+  sha256 = "4681b7062760973bdea5cbfa8b963240e1c1432d14a6581d8a49255eefe1abe7"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0283-mondrian-hid-sweep-shape.patch"
+  sha256 = "e6be56006a3cac6f24f37b3b38f1bd0607d3b08ffba705e8ada81b6d1ba38297"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0284-mondrian-small-cores.patch"
+  sha256 = "d54d93c56c2e6b4ab86bb63add9732b151baea5c5bda06200dc65decbb36b6ef"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0285-mondrian-display-refresh.patch"
+  sha256 = "ecd708e7c0519cccfa46b3a23177bcf7e49166201d57a94f3f7a1cc17d39e179"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0286-mondrian-touch-tick-after-drain.patch"
+  sha256 = "24b50a35d02c7e6ec255f289b811d82573268f8a2df17cfeacf4160b5407dacc"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0287-mondrian-ui-fast-core.patch"
+  sha256 = "202eab593283aaea24aaf5addb47c6c18acc8dded8522b3e3fce39bd606b77df"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0288-mondrian-touch-publish-at-tick.patch"
+  sha256 = "6342c089c57c55ce74113ea822f98159abb9702b965e95411d203b624f339f5c"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0289-mondrian-early-report.patch"
+  sha256 = "527ab369131f68c0be2e6b1407f6c5dd1106647374bdcf8929e14ad8c406b31e"
+  verdict = "have"
+  reason = "Compiler, config and 4 KiB arithmetic decisions are already in patches/xnu/series and the 27 machine config; see docs/engineering/IOS27.md (\"The two series are not one series\")."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0290-mondrian-small-cores-report.patch"
+  sha256 = "1a42072d045498b1b968c5adef2696b761b1b190389592183d282e88f67de795"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0291-mondrian-command-mode-panel.patch"
+  sha256 = "1bb23acd6071f40528bba9ef42f0acc0c5f08b743094f8078c74ebaf52b8b310"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0292-mondrian-gpu-accounting.patch"
+  sha256 = "191665deba2bff518f2238928e05df5fc6290d2835073a78cb062af3485858f5"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0293-mondrian-usb-gadget.patch"
+  sha256 = "678f9e7eb029fbc9c85ed03cb3204531e2ceab360b109b0b9ff731b1a00283df"
+  verdict = "not-applicable"
+  reason = "Our console is ramoops/usblog (0546-0549), not the DWC3 ECM gadget; re-judge the gadget for userland networking after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0294-mondrian-linux-build-gaps.patch"
+  sha256 = "abad320117abceafaf03a6b05535b0ac35b5e2f46c20d1224d573599f27c7675"
+  verdict = "have"
+  reason = "Compiler, config and 4 KiB arithmetic decisions are already in patches/xnu/series and the 27 machine config; see docs/engineering/IOS27.md (\"The two series are not one series\")."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0295-mondrian-physmap-and-fb-alias.patch"
+  sha256 = "aaa017550e8ce09df718d5fd98754f1815826c5c37ff55e2773494fb05cda46c"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0296-mondrian-memory-accounting-and-jetsam.patch"
+  sha256 = "72ed90e3f46433b17c1bfc250465ee1ccaee2fc363a7beafcdc7fede64fbf127"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0298-mondrian-usb-reconfigure-after-reset.patch"
+  sha256 = "d35bb4c2c81b24825b5b741d9cfdbe61fd4a96dd3880b8f5b09b439a7c9cea01"
+  verdict = "not-applicable"
+  reason = "Our console is ramoops/usblog (0546-0549), not the DWC3 ECM gadget; re-judge the gadget for userland networking after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0299-mondrian-cpu-epss-governor.patch"
+  sha256 = "5e929c640da6c710a89e34cebe43c97bd5a852e36deb94adfcc86dc54c9c784f"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0300-mondrian-touch-edge-tip.patch"
+  sha256 = "d2cbd035571ace7dea4fbd755e4e0d96e97ce0ba3a10e17296431f6e5583e854"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0301-mondrian-spmi-keys.patch"
+  sha256 = "4f5690b8069900069921a7f22433702efcee14365383976eb7bcdbe4af4f1221"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0302-mondrian-panel-blank.patch"
+  sha256 = "ea51b8fa8abe4d000d9daba29e0da0937d6f055f583b4f3e5feae2ee85e4fd26"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0303-mondrian-panel-input.patch"
+  sha256 = "5eb89336c5911484b9af83c947d83c20441282e26f42a359a5f3387134d782d9"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0304-mondrian-battery.patch"
+  sha256 = "056660e1f43efa410bfb7f135f246e8cc3ef5a7124f97a1ec7431054a1594d2d"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0305-mondrian-backlight.patch"
+  sha256 = "8769615949ecbe9055efe9b92b554c38bdc63476bdf5d7c313792b0726ab9825"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0306-mondrian-preferences-probe.patch"
+  sha256 = "0f94621cbb6b4fd03bcc4c0cd0aa3b394c32e5d352a8ae540d9f11a27e8472a5"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0307-mondrian-usb-soft-disconnect-before-reset.patch"
+  sha256 = "ea35dfc56a9cbcb29fc04771c7d00e9e9d974dd8621b230d9f71f0155864b2c9"
+  verdict = "not-applicable"
+  reason = "Our console is ramoops/usblog (0546-0549), not the DWC3 ECM gadget; re-judge the gadget for userland networking after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0308-mondrian-usb-poweroff.patch"
+  sha256 = "ffeee51c1c58ecc6413e0da07639c6dd24791a1e330f0dd2f040bab8dd940155"
+  verdict = "not-applicable"
+  reason = "Our console is ramoops/usblog (0546-0549), not the DWC3 ECM gadget; re-judge the gadget for userland networking after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0309-mondrian-restart-reason.patch"
+  sha256 = "4d72ff2ff311577b24006969b0e7baf1242ecc41492dfe66e134bb5a090a00b2"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0310-mondrian-usb-reset-retry.patch"
+  sha256 = "cf40a733b6fba439100466a5367526384374964273ffbe89ecfae425bf231e11"
+  verdict = "not-applicable"
+  reason = "Our console is ramoops/usblog (0546-0549), not the DWC3 ECM gadget; re-judge the gadget for userland networking after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0311-mondrian-usb-wfile-kill.patch"
+  sha256 = "c847329a7fca25882186e603727d92b5b411ccdee54415c587c72ffe9d67446e"
+  verdict = "not-applicable"
+  reason = "Our console is ramoops/usblog (0546-0549), not the DWC3 ECM gadget; re-judge the gadget for userland networking after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0312-mondrian-cold-boot-usb.patch"
+  sha256 = "63fb6dcd4dc663d2e1642521a80be065f91ed5ecb67dd242d8f5cb55b8cf7320"
+  verdict = "not-applicable"
+  reason = "Our console is ramoops/usblog (0546-0549), not the DWC3 ECM gadget; re-judge the gadget for userland networking after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0313-mondrian-eusb2-repeater-rails.patch"
+  sha256 = "1174030ba04c3a67f6564fbd4b8f3a6ae310da7cb32ae98b1ca6b645d3d57bd6"
+  verdict = "not-applicable"
+  reason = "Our console is ramoops/usblog (0546-0549), not the DWC3 ECM gadget; re-judge the gadget for userland networking after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0314-mondrian-fb-brightness-selector.patch"
+  sha256 = "4642f95d9433e568e571a0812d5c4f2919c48013b3261741ebdba4532e354853"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0315-mondrian-rtc.patch"
+  sha256 = "e543c7d49a5099456d71e7095e107f5e84f0d19db5597f6e0d615ade1552bb4c"
+  verdict = "not-applicable"
+  reason = "8796 boot-path or identity fix with no call site in the UEFI/Darwin 26 loader; re-judge only if the same symptom appears at F2/F3."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0316-mondrian-exec-deny.patch"
+  sha256 = "86cc0f47579bcc8f90304135f0a4dee8dd2609f5163b1a6646554034b5f2fbe7"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0317-mondrian-gpu-keep-mode.patch"
+  sha256 = "ade15df8e3858972dccf0cf60e90adb46a6aa266a437edf0f29d2a915bd6438a"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0318-mondrian-exec-fail-log.patch"
+  sha256 = "add48c9ac79c93596f4dadca65e6c62dc691d0f8d3cbbe8aab94b85538e4dde1"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0319-mondrian-hook-runningboardd.patch"
+  sha256 = "c8b3258f7ff9dcf4695f6e6f4754061e6e4e9464271bb9ef0f2d09623db8f955"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0320-mondrian-hook-launchd.patch"
+  sha256 = "cbcbcd5596e61a1c7d545a17aacf07e045f38dd4cd6e29c78be740809bcd3e75"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0321-mondrian-hook-xpcproxy.patch"
+  sha256 = "65b50d452ea2009cee260380e05ddcdbcde5becb70f8f64e2aef214a84cd0b7f"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0322-mondrian-gpu-fence-page.patch"
+  sha256 = "aac6562705747ddd60738a2785d6618126aa34c369c8b5701e0a91ce24346914"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0323-mondrian-gpu-ring-tail.patch"
+  sha256 = "f022b9b384390e10696673cc7af90c6267c08565876eaff90b5133a885bf19c5"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0324-mondrian-gpu-submit-dump.patch"
+  sha256 = "cf20eb84a0bd3b42b2fe3c62dfba913cfa48c84dc60720328e09e55ce31610d6"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0325-mondrian-ipc-msgtrace.patch"
+  sha256 = "5536784d57823ab2c9a5491f6a9d15d8e44ed1af50eb49ff3599b4c8aa7c0378"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0326-mondrian-qemu-console.patch"
+  sha256 = "7a470285e5ab7dfc0a939f9168d288fe5cf8fcef19de479d028fdf2d7242ec14"
+  verdict = "copied"
+  reason = "Console behaviour carried by patches/xnu-12377/0543-0577 (panel text, ramoops mirror, usblog export) and scripts/capture-k60-usblog.ps1. Re-judge the previous-boot ring at step 3 of the ios-mondrian import."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0327-mondrian-virtio-blk.patch"
+  sha256 = "4b7c76587054cb2bfc49cc9105d12e99b4f42cfcd8f1ee16cebedf49ac38c763"
+  verdict = "have"
+  reason = "Compiler, config and 4 KiB arithmetic decisions are already in patches/xnu/series and the 27 machine config; see docs/engineering/IOS27.md (\"The two series are not one series\")."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0328-mondrian-exec-failure-reason.patch"
+  sha256 = "0ad45061f07e6b00397dba9e681e6863dbdd90c638785f9325e10c9699a008f7"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0329-mondrian-previous-console.patch"
+  sha256 = "5ad8008cccb9fb5073ad1ee743ba11842ec930c9056cdc174d9c2f3ec8bdf777"
+  verdict = "have"
+  reason = "patches/xnu-12377/0549-k60-usblog-reset-27.patch exports the console on reset; compare the two ring formats before relying on a panic that reboots the phone."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0330-mondrian-sandbox-grants.patch"
+  sha256 = "65efe7babe67d371fdb1e2540f11b7405648a769bddda8d5ed6fadfb60ca4019"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0332-mondrian-msgtrace-special-reply.patch"
+  sha256 = "9f97c85ec2ef0e3a0a5ef0335e8101adf2edd959b0a2435d4de8888b19ca74be"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0333-mondrian-msg-dest-owner.patch"
+  sha256 = "e58b47f3fae7e9d18c039d908e8c58b3767c6c94de01b789d24624fedc9c5f12"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0334-mondrian-logd-trace-by-name.patch"
+  sha256 = "ac6bc5b6a3d7828b49fc59aa2a335da47ed3216528a5d50295681bb022c163e2"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0335-mondrian-usb-mass-storage.patch"
+  sha256 = "e20451c92fefeea70f0221b16176f8fbdc1de870daea61f25de9ee39dd1c10b7"
+  verdict = "not-applicable"
+  reason = "Our console is ramoops/usblog (0546-0549), not the DWC3 ECM gadget; re-judge the gadget for userland networking after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0336-mondrian-nvram-options-node.patch"
+  sha256 = "cd386ff47dcba39ebf94a4cc3b70775e3f3f2f0f2ac2e396ede3087216223b1d"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0337-mondrian-pmic-die-temperature.patch"
+  sha256 = "4699b859299bd7777225d1497e8ff1948fe95ba23477463a0ce5abb936acabd2"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0338-mondrian-tsens-raw.patch"
+  sha256 = "bc510d44d61ff214e1f748cef9a760baa5797bb24c0aa56a3e95fc413fdb40f8"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0339-mondrian-thermal-cap.patch"
+  sha256 = "21911955337f170c4e573bbefffba32be08322920b21c914c1c353973031c587"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0340-mondrian-haptics.patch"
+  sha256 = "6d0fd8006d46842e29fcce91164941e13f4e0b20f8e8a1dc36af30748722dbed"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and registers no audio client; re-judge against the audio lane after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0341-mondrian-spmi-map.patch"
+  sha256 = "59292b1bc505d02ad09c9e2cd3bd7dc4e1655f8cd6ae86102c113d6774e1fa87"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0342-mondrian-panel-dcs.patch"
+  sha256 = "97b272b1b3509495283eedfafe49615147bb51e9e7a1667b35c2c062b8145e8f"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0343-mondrian-btuart.patch"
+  sha256 = "1f1873bbd2c299487881d53cb88f12320918a39a38a229d31a6b9b7db721dc93"
+  verdict = "copied"
+  reason = "patches/xnu-12377/0500-0527-k60-bt-* carry the QBT bring-up, GIC INTID and power order adapted from this line."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0344-mondrian-backboardd-injector.patch"
+  sha256 = "40f34311dd08c3fd09af875ea07b371789f12a5fc92a005d956b34ba6a11b4ee"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0346-mondrian-gpu-perf-vote.patch"
+  sha256 = "5682273d4fb4e0eccbba19444186174236a7e74bba31154d57290bcb55e655ac"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0347-mondrian-amp-clusters.patch"
+  sha256 = "4e366a125f0b1d4ad910683630d52ef7f92ba7f2de73f50ec7f39049ec9d0844"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0349-mondrian-gpu-active-vote.patch"
+  sha256 = "3c6bcfa1d153491729211f6f3d8e8e08ecd8a5a3698f4cca5f372512440047b7"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0350-mondrian-fb-gpu-fence.patch"
+  sha256 = "193fe1b56854ced18d84d50b7c255201d042b1b9da496442bb700cade31b60a1"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0351-mondrian-console-out-of-the-ui.patch"
+  sha256 = "9f77b2fbc94a14663a128a5da74dd9d02046d4334c52fb05287cdaec98795f87"
+  verdict = "copied"
+  reason = "Console behaviour carried by patches/xnu-12377/0543-0577 (panel text, ramoops mirror, usblog export) and scripts/capture-k60-usblog.ps1. Re-judge the previous-boot ring at step 3 of the ios-mondrian import."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0352-mondrian-kabort-ring-only.patch"
+  sha256 = "e5b299d9233134899b28f15d91182e07e82b925743a28c828c13ee53a905f068"
+  verdict = "copied"
+  reason = "Console behaviour carried by patches/xnu-12377/0543-0577 (panel text, ramoops mirror, usblog export) and scripts/capture-k60-usblog.ps1. Re-judge the previous-boot ring at step 3 of the ios-mondrian import."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0353-mondrian-service-probe.patch"
+  sha256 = "f9e820690b43990e9bda7df331d28474048b8b42d97a310a4214e55ca3e0f2db"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0354-mondrian-sandbox-container-path.patch"
+  sha256 = "2e15f65b2e0ea5637920b5d80e4a348c326282e3541122d57548c8b4a6399e6a"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0355-mondrian-flush-before-reset.patch"
+  sha256 = "c5eb34c75ff056f8cdc5e119b37f2f59ed2754b14fba03bc42205716545742ee"
+  verdict = "not-applicable"
+  reason = "8796 boot-path or identity fix with no call site in the UEFI/Darwin 26 loader; re-judge only if the same symptom appears at F2/F3."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0356-mondrian-hfs-free-caller.patch"
+  sha256 = "87312e74837e19f04d0c7a94e9b829ad8a45eccadcbc0f13c4ceabf31c106098"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0357-mondrian-hfs-file-name.patch"
+  sha256 = "bd7125fa1b8dc4b22e6bfabd13a2c2a5a1529dd4f9e4079f8e617b23ef19e311"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0358-mondrian-hfs-mark-site.patch"
+  sha256 = "f7fc307cccd23cfa0e2485741611a083db167a3b0cde9c14970eb8e4d126f6b4"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0359-mondrian-hfs-bad-vnode.patch"
+  sha256 = "2be54ca26e69522f0de842f60ed0f44ebb6390ff5b767908f89758eaaab5f99c"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0360-mondrian-hfs-double-allocation.patch"
+  sha256 = "6f94a1bf16d53a167afbd0b1875eba4c0eb7e16376e8843ea09584d230bb813d"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0361-mondrian-hfs-record-without-blocks.patch"
+  sha256 = "675539d23643afcc7e58109cab91a2f5b2df669decff0732c9ff9f09b78b6317"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0362-mondrian-hfs-name-the-lost-blocks.patch"
+  sha256 = "94d76066aefcbd24beb2a95bcbddcdffcaba9e6ae363f9a72883f5d7b19e27df"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0363-mondrian-hfs-finish-a-failed-truncate.patch"
+  sha256 = "52c02a1d7dc707146b67e455cffeaa8910032530dd0dbda3e6e73d16443ee7a3"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0364-mondrian-hfs-present-only-backed-bytes.patch"
+  sha256 = "1c5950822b94f8eeabaa502bc3ba376363995b9904918e3d902df5a812724adc"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0365-mondrian-hfs-never-write-size-beyond-blocks.patch"
+  sha256 = "e05c3b0ee67e21f11bbe61f6cdff59d63bae4988a4b728673cfa5a3887ef0435"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0366-mondrian-amfi-entitlement-branches.patch"
+  sha256 = "1d6545cf0683d432631f19dd4ed4792f3cf6ed86934066c12ac2eccef7c4fb4a"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0367-mondrian-csops-entitlement-answer.patch"
+  sha256 = "211b6bc7b8ac885c3803a61abbac34b5406f11cfc6e169d23b4fb67aad7e3b88"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0368-mondrian-probe-photos-app.patch"
+  sha256 = "b0da1c42782850c7f8060c262de2e7b3317fb20d840f691a30ba6a635254c5e1"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0369-mondrian-probe-reportcrash.patch"
+  sha256 = "7402b0bbbe5ff670bcd0ad0798f58a7ea75a8b1607efdd19b1b5d31aea972aa8"
+  verdict = "not-applicable"
+  reason = "8796 boot-path or identity fix with no call site in the UEFI/Darwin 26 loader; re-judge only if the same symptom appears at F2/F3."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0370-mondrian-hfs-free-bitmap-audit.patch"
+  sha256 = "205c71a034dbcc721acca83a0638e74c2acf1fc0891f9319b91e4d579891f2f8"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0371-mondrian-hfs-tree-tools.patch"
+  sha256 = "6a88393b1352bdebc39b5ee319eb1a19e4b176044ed6856f622b2bf48d87d00a"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0372-mondrian-hfs-free-count.patch"
+  sha256 = "8dc709fa32d6e2e116402c0e429c79e58107fd37caf0ddce6b491983589859f6"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0373-mondrian-hfs-list-dirent.patch"
+  sha256 = "4494b0314933b42b984b95e14ca5117e6e29add05a779d0edf2dba716f162725"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0374-mondrian-surface-writer.patch"
+  sha256 = "454175ae8aef521d796a6cea661351b0053688f5d89c344d87839f07c93e6cae"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0375-mondrian-surface-fill-stack.patch"
+  sha256 = "379ff6b8c1e03edd469fdcf08b1315705c388b97467b6d749036c3d22e8d33a1"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0376-mondrian-blank-gate-trace.patch"
+  sha256 = "3e66d2c34281291f1b5e5be38c022c158984b3da5cffff9bf783da118e3528bb"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0377-mondrian-app-surface-trace.patch"
+  sha256 = "63e035cbc83665c911234c8c336d6e582153a02e0f2c719d95ede2786bbe20ef"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0378-mondrian-photos-hook-default.patch"
+  sha256 = "155cbf2c35064298087c71cd8a1a6d0a3f0da45ea7ae410a288b4a0896350d6a"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0379-mondrian-webkit-surface-trace.patch"
+  sha256 = "9723bc9c833d46f58289bb7dccb0dd0c5939919f827c3f7d728d137ddf9b1fa8"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0380-mondrian-webkit-surface-size.patch"
+  sha256 = "e3ca802a2a6434369c6e4d861f14caf8d54d3d462f99909943e80491267fca24"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0381-mondrian-wfile-large.patch"
+  sha256 = "c3c2511a33f85e18535d4b49d4b1f019af467cd58b2918d6b9d61ed8fe4feb56"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0382-mondrian-msm-faults-param.patch"
+  sha256 = "4bca8055a37da6f8d9e70908c452eb102b0205bebe8352bf63290a6329f60bdb"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0383-mondrian-wfile-noncontig.patch"
+  sha256 = "9ffd2882ae7032cee4459bc8fd1714529bc0b4b917c3f7285f3c11afc3fe82a2"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0384-mondrian-user-memory.patch"
+  sha256 = "91c2ed6a3053fbe8756e5596b4290b19d29a6afd12e6a491c2bf22d5c3baac36"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0385-mondrian-webkit-metal.patch"
+  sha256 = "50d4ed3e69373707d48d2a4513088f9288db2849adff914a499252779aa14bff"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0386-mondrian-bt-tty.patch"
+  sha256 = "1540e7fcd6567c1f65bd1c2ac56d6e44fdfb284b96906b85c25495d974964622"
+  verdict = "copied"
+  reason = "patches/xnu-12377/0500-0527-k60-bt-* carry the QBT bring-up, GIC INTID and power order adapted from this line."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0387-mondrian-usb-rf.patch"
+  sha256 = "17488110cfe19686a3005bd0f6b35470cd59628fdfe31a8d09182d77ce726baa"
+  verdict = "not-applicable"
+  reason = "Our console is ramoops/usblog (0546-0549), not the DWC3 ECM gadget; re-judge the gadget for userland networking after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0388-mondrian-bt-env.patch"
+  sha256 = "307a812b2ae1cfffcfcce27097da3a3268d43e4309e3e1e8e272c6db4deac00b"
+  verdict = "copied"
+  reason = "patches/xnu-12377/0500-0527-k60-bt-* carry the QBT bring-up, GIC INTID and power order adapted from this line."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0389-mondrian-bt-shim.patch"
+  sha256 = "85b8bc65c060181ee80d9a4eb81bce394ecfedc5f71d602e38ae71ad34b56227"
+  verdict = "copied"
+  reason = "patches/xnu-12377/0500-0527-k60-bt-* carry the QBT bring-up, GIC INTID and power order adapted from this line."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0390-mondrian-ls-dirent.patch"
+  sha256 = "39dbb3a3aa1546c0f68abd484e4e628a1ad3437dcba088bcebb2ab4323631ccc"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0391-mondrian-aks-wrap.patch"
+  sha256 = "053637a03289d53a60b893afbc4e904a87fdc254fa8666a608a2ef9147fe26e0"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0392-mondrian-aks-class.patch"
+  sha256 = "fb54f0ecd1c253ed03f4112d77fdb5253574422d7c641338c127b6c2b6e2751d"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0393-mondrian-safari-inject.patch"
+  sha256 = "d4b7cb003499f786ede01c90e16b999101bbefb7f2cf6151a7ee0b23b9675467"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0394-mondrian-securityd-shim.patch"
+  sha256 = "f33aafa8db7396c91554289072ee57811a3554dc5f58f5c4a94bc94c0b359ff6"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0395-mondrian-symbolsets-link.patch"
+  sha256 = "73f459f34b47f156fb772afb3850c55aa056c053d52d81d1a628736e972610d6"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0396-mondrian-securityd-open-trace.patch"
+  sha256 = "d2a7df4153e92e6f12c0934c82515833bc6bbf914bd39c63515efa1635f259fb"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0397-mondrian-hfs-free-counter.patch"
+  sha256 = "768a3d7ff4d5855d4ec14a6121ccabe5d60c95f7fc3ea972f36e9abf989c07f4"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0398-mondrian-grow-root-volume.patch"
+  sha256 = "7392fbaf78e2227c1523e9e1479085e8bf2a070d8315db6d855c1faa0a4822ee"
+  verdict = "copied"
+  reason = "UFS 3.1 register sequence adapted into drivers/NativeUfs (PongUfsTransport.cpp, RootLayout.h, verified_root.c). Per-patch verdicts are in docs/research/storage/IOS16-UFS-DELTA.md; re-judge at F3 when CONFIG_XNU_NATIVE_UFS returns."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0399-mondrian-bt-control.patch"
+  sha256 = "b211b6472892b227c3998975eb799890c24d38956e09410e041e9e819536c106"
+  verdict = "copied"
+  reason = "patches/xnu-12377/0500-0527-k60-bt-* carry the QBT bring-up, GIC INTID and power order adapted from this line."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0400-mondrian-kctl-trace.patch"
+  sha256 = "dbeea2cb064e553f943a19f20675a622a6efca2900a7a241e87e7bf79012addd"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0401-mondrian-gpu-iova-arena.patch"
+  sha256 = "8e56f63d17dee20dcf987b4be90946c754ebd066cb0add6010e984b4511fa1e1"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0402-mondrian-app-picture-bridge.patch"
+  sha256 = "54637200903ad49df816e8f644057db720df1595cb2c561a87ee1bb1766418f1"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0403-mondrian-ui-hook-kbd.patch"
+  sha256 = "0b2118026fc8993b2a2ceacab4793e5a8332cce691ced4754547d723264a285b"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0404-mondrian-kill-sender.patch"
+  sha256 = "731ccdf794bfcbd663ffb031f7ca93dd33339dfd056e7a559ee2420fc088b777"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0405-mondrian-fb-waits-property.patch"
+  sha256 = "775cfd55e06359a42ac60679ec518ff8201bc0ddc9bddfebe0245dbb9e94cc4c"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0406-mondrian-panel-120hz.patch"
+  sha256 = "79b0127106c636717f0e255f4fd5932930eacbaec9613f4413d13aec52c9cc33"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0407-mondrian-panel-120-timing.patch"
+  sha256 = "43abfe08455724cca0e1679550636c21335cb6975a2915dff2f4eb94097e72ba"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0408-mondrian-dsi-short-packets.patch"
+  sha256 = "2c650a9c272cadd4eebe1d41302bd6ac58c1a3474886c5f51e0fbbfbd4e3ed52"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0409-mondrian-usb-port-down-before-reset.patch"
+  sha256 = "9be69e2c2892baa19c1626b626b25abd826451b1bbc7c4f9f591471e8235ddfc"
+  verdict = "not-applicable"
+  reason = "Our console is ramoops/usblog (0546-0549), not the DWC3 ECM gadget; re-judge the gadget for userland networking after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0410-mondrian-direct-scanout.patch"
+  sha256 = "29a0de1bc2df509d7982751fa0fe8addd28aa230a5030382a9905fa1c333c254"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0411-mondrian-fb-back-to-physical-before-reset.patch"
+  sha256 = "9ed12a6d532105098eb29abcf1d6c528b736f903ecea6e9e19fd5605237d3f94"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0412-mondrian-gpu-announced-writes.patch"
+  sha256 = "79c1f65f6a1513c56f403ebbef21e7e2c6ba54585669ba8c003df769d9a07492"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0413-mondrian-haptics-hboost.patch"
+  sha256 = "96e76b5ea767b67ea1cc6817d38b2f74bb2b01492b732b7c071126d492001186"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and registers no audio client; re-judge against the audio lane after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0414-mondrian-haptics-vmax.patch"
+  sha256 = "ff0989e9788c15f8e49512b2fdbd3052b516b9789decf28ef2c0e5f3ad1cbc3b"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and registers no audio client; re-judge against the audio lane after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0415-mondrian-wifi-pcie-w1.patch"
+  sha256 = "f5118a46f1a1b4289e80f9d9d3fccf287156ebebb25bcaa3fb1ecf2465620785"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0416-mondrian-aw88261-id-probe.patch"
+  sha256 = "a8b480241b64489d42470c37d9adffe58544ccf48fcd3366523c5aad808ecdfd"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and registers no audio client; re-judge against the audio lane after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0417-mondrian-mmio-guarded.patch"
+  sha256 = "b0b8a091e271f9eb73845dd2e4b0ea5140d5c98a9f30e8b87b748dd393aa3082"
+  verdict = "have"
+  reason = "Compiler, config and 4 KiB arithmetic decisions are already in patches/xnu/series and the 27 machine config; see docs/engineering/IOS27.md (\"The two series are not one series\")."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0418-mondrian-wifi-smmu-w2.patch"
+  sha256 = "512f8ce310ab7043077dfb5fdbcc3f0bedc6ba615e2069d9a1b1429af4a35e7b"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0419-mondrian-scm-common.patch"
+  sha256 = "45361c2de26918bd129c896f11386752347569c9c4a1603f5fe8bf4d1ea661eb"
+  verdict = "have"
+  reason = "Compiler, config and 4 KiB arithmetic decisions are already in patches/xnu/series and the 27 machine config; see docs/engineering/IOS27.md (\"The two series are not one series\")."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0420-mondrian-venus-bringup.patch"
+  sha256 = "2e603cdf629c3f18517d88e598a16672062ea7f3218c8bffe0e8fc002902fe6b"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0421-mondrian-haptics-open-loop.patch"
+  sha256 = "7f089cd7ebbbfb130d3d775f64d43210c91a3ba5a3cbcc5ff9b9647e053ccd61"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and registers no audio client; re-judge against the audio lane after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0422-mondrian-wifi-mhi-w3.patch"
+  sha256 = "79614767a4a14611f88b0925ada7ff5840a4adcccdf25882b9cd272fe8a427e7"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0423-mondrian-wifi-mhi-w4.patch"
+  sha256 = "e645aad7b337d15648ba709f9bbe04fd247257f237ef147ba7598ac3aa0e39f0"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0424-mondrian-wifi-bhi-w5.patch"
+  sha256 = "773016747b62d3911fb7df01f7e3cd12956b28e1d940575e71e0c01a202d7692"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0425-mondrian-wifi-bhi-w6.patch"
+  sha256 = "f8620eea6b6581a18c54aecb42ae55330d56cb015f882ece40293192cd72fdf2"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0426-mondrian-wifi-shared-ldos.patch"
+  sha256 = "6f824797425351647d46f60b5722057c2f3a61b80c132a7664d589951086cf88"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0427-mondrian-wifi-shared-sn7.patch"
+  sha256 = "de029d905e58925a221bfb208eb22d129ff4a55b80d5d94f313a7b70a5188889"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0428-mondrian-wifi-shared-xo.patch"
+  sha256 = "b13b015555ad6918acb65f0c74c3cbfd3620f3e7d93e7ccc3e2c776b29538806"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0429-mondrian-wifi-shared-arc.patch"
+  sha256 = "9c780058eefba4991c1abbebf1ea682a93e38b442e5db67a32f97cc46e83322b"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0430-mondrian-wifi-bhie-w7.patch"
+  sha256 = "6d61796885e0a3c98bb928b9fd6779b6d24053abb105badf968b1273fd2df504"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0431-mondrian-wifi-live-commands.patch"
+  sha256 = "d37432a1f55d3b7e6b06180d2ae21bd8899411756f8b79dc9f3a76b646cdbfdd"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0432-mondrian-wifi-auto-delay.patch"
+  sha256 = "2c3ad17d846d8eb05f22c20b279eb5f853ff37ecd9f496076d793d6e4c6ea2f8"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0433-mondrian-haptics-ptn-click.patch"
+  sha256 = "a7c12c087020bddf2f7cb63232c12cf118de4ffad9c1a6c026313adc469669b6"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and registers no audio client; re-judge against the audio lane after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0434-mondrian-wifi-second-sid.patch"
+  sha256 = "2ce75ee3b85405c821aab246dd0b1770b44923b66c56a72e4dee65a559f834fa"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0435-mondrian-wifi-sid-fault-takeover.patch"
+  sha256 = "24aae5f6789a67d4c575110a7838018aad025c31ca50f909792254badc1c09f3"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0436-mondrian-wifi-bhi-diag.patch"
+  sha256 = "47ad29af640a25e99cf38d91fc98c73f217419f0187b263e5df25f9edb9432c6"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0437-mondrian-wifi-tcs4-votes.patch"
+  sha256 = "ffefdc2bb65a27c61963f05f043fb74a49153d22df4905afd771d2522143363d"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0438-mondrian-wifi-soc-reset.patch"
+  sha256 = "654520b4e9ba31c43ab0a8307e466a19c9af890565b3444fde8528f97ce92a9f"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0439-mondrian-haptics-boost-gate.patch"
+  sha256 = "441d5c9e50a6863a8fb2477074053e8c990b14b2418ea627b662172a5a29d9ec"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and registers no audio client; re-judge against the audio lane after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0440-mondrian-wifi-tcs4-idle.patch"
+  sha256 = "49d15d47051e9e42f548fd7dbfe210c18eec84d8356f09ea37e4f3ecbe87eaf8"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0441-mondrian-wifi-ahb-pages.patch"
+  sha256 = "4f1fac691b7d4906dbd7bdd765aad4f0c2d7be496eff7bd0ec92effcdfcadc22"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0442-mondrian-wifi-ahb-prereset.patch"
+  sha256 = "50f2eb5c50dfd9cb0a75c938f1718862855775f2cd083137589b536a036b1cda"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0443-mondrian-haptics-pbs-event.patch"
+  sha256 = "b994e805f48fb372df12969cfd27609adfc31382f60c2ff18a339697b3d7c7f2"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and registers no audio client; re-judge against the audio lane after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0444-mondrian-wifi-ltssm-reset.patch"
+  sha256 = "561efe7b7ee24b4161fec22545f31de4c8cca2fa1d8fc98d303cfde247cb0eee"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0445-mondrian-wifi-bhi-ack.patch"
+  sha256 = "0eb9f7526bd44434fc5162c5456b494ea7a7851795bb2ef7230ad3429849b3dc"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0446-mondrian-wifi-bhi-msi.patch"
+  sha256 = "fccf856eb4b5ff56f3334f776f544baa1a2a0bad04f805971b12383d4ae4988b"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0447-mondrian-wifi-amss20.patch"
+  sha256 = "4a086553929b31ae1d87107ba98ce79890210f90d26339ad11ffd14b1e6d13b0"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0448-mondrian-msgtrace-port-guard.patch"
+  sha256 = "701c45c63c47946a2a8727cb94a76cafbd07f3908fe598b50101ba0940e0d5ed"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and execs no userland; re-judge at F4 when launchd runs. AMFI early-init is already handled by patches/xnu-12377/0576-k60-amfi-keep-first.patch."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0449-mondrian-wifi-mhi-context.patch"
+  sha256 = "397931783ca92c27d2927b9e77146732b48aa59e5eb40e6b4e0c6c4aa549c62b"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0450-mondrian-wifi-parf-sid-table.patch"
+  sha256 = "bed4957d32e05f32feef772a0bb629d66a366ca1a63550c3a0dae8a19deaa317"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0451-mondrian-wifi-d0.patch"
+  sha256 = "24f993230959779485e0938770bdbbca5548ef795b610ff438b120c4a3fda877"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0452-mondrian-reboot-reason-first.patch"
+  sha256 = "ba85904d5c747e0a7a04baaf9803fe068bcf46d15e1a10e7987c874aaf594e2a"
+  verdict = "not-applicable"
+  reason = "8796 boot-path or identity fix with no call site in the UEFI/Darwin 26 loader; re-judge only if the same symptom appears at F2/F3."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0453-mondrian-reboot-off-thread.patch"
+  sha256 = "da2c31e018b7bba2514114a73c8e60bc803f2bac71ba463ae5265405453b046f"
+  verdict = "not-applicable"
+  reason = "8796 boot-path or identity fix with no call site in the UEFI/Darwin 26 loader; re-judge only if the same symptom appears at F2/F3."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0454-mondrian-wifi-bhi-descriptors.patch"
+  sha256 = "6740379c562580d4cc469b301b9f4fc5dc6e4cfa9101ab1f3766852a9bb84224"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0455-mondrian-reboot-reason-forced.patch"
+  sha256 = "d2d58993712838b590e89ee3609bc9b98eb86b3f1cfdf9914f3905aecd6cc60a"
+  verdict = "not-applicable"
+  reason = "8796 boot-path or identity fix with no call site in the UEFI/Darwin 26 loader; re-judge only if the same symptom appears at F2/F3."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0456-mondrian-wifi-skip-soc-reset.patch"
+  sha256 = "a61c0c64454cb5b2330e77edcd70b82e2e18e342a4acf32355e50f5f5dc33d27"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0457-mondrian-reset-no-spmi-wait.patch"
+  sha256 = "88053de7649b3d120340cc8a34f85e15118832b09fdf248c5bb80a15e633161f"
+  verdict = "not-applicable"
+  reason = "8796 boot-path or identity fix with no call site in the UEFI/Darwin 26 loader; re-judge only if the same symptom appears at F2/F3."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0458-mondrian-wifi-pads-and-rails.patch"
+  sha256 = "37ea0ecee520308eb0bb888dcc27c00f74feb4b7a54d735fc06248705adb73ab"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0459-mondrian-wifi-bhi-bad-address.patch"
+  sha256 = "cc87affe670ac8a41b735175c9606a15d4853590a2453dd162a3e161f53a1cb3"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0460-mondrian-wifi-map-size-probe.patch"
+  sha256 = "26e9bae534e51ac75265151c5eb9fa78fcceb4ecda8f58feb94679238c68efe0"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0461-mondrian-wifi-warm-entry-probe.patch"
+  sha256 = "b477c9bcd7cea4f25d565b14f8e6ddd734ed3f21ff2d98acf498912e016ec8f1"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0462-mondrian-wifi-devctl-mrrs.patch"
+  sha256 = "714051beae71c3807876bf62019f8e7f7a0d02ad5f663e5705228561166db201"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0463-mondrian-reset-reason-wait.patch"
+  sha256 = "5a6265e7199a71aa857e4c76e15fe97cf39b20eb26150322f05154d3b83921a5"
+  verdict = "not-applicable"
+  reason = "8796 boot-path or identity fix with no call site in the UEFI/Darwin 26 loader; re-judge only if the same symptom appears at F2/F3."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0464-mondrian-wifi-bhi-size-sweep.patch"
+  sha256 = "3c39f06b3ea1dd4732440b7094c0526620263862293905498b7c4bec819622ea"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0465-mondrian-wifi-smmu-bypass.patch"
+  sha256 = "86443b22950d76bf3224160b1b091060a6412f0d4649534df1784a6c9cb567f9"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0466-mondrian-reset-reason-map-early.patch"
+  sha256 = "652769ed173c58869dacb12bcac9fc4b02dab7f1c1bd338625bf9792c947a478"
+  verdict = "not-applicable"
+  reason = "8796 boot-path or identity fix with no call site in the UEFI/Darwin 26 loader; re-judge only if the same symptom appears at F2/F3."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0467-mondrian-wifi-bypass-buffer.patch"
+  sha256 = "f2be92dcb63a3994811ddc7d581acba5436528ab10ad1b2d7d6b616236f884e1"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0468-mondrian-spmi-restart-window.patch"
+  sha256 = "408b5d1ac413862155e1dd4ebb8cb2fb892899fa0c7fcb5a23cd5fb49284b6dc"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0469-mondrian-probe-map-order.patch"
+  sha256 = "ee9202b9d5cea7ccf466f34d33ac7db732a7e05e088b601777add087580ea427"
+  verdict = "not-applicable"
+  reason = "8796 boot-path or identity fix with no call site in the UEFI/Darwin 26 loader; re-judge only if the same symptom appears at F2/F3."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0470-mondrian-wifi-premap-windows.patch"
+  sha256 = "72c3a6e92f5c65408dc8da7ffebd8c1b09fe310422d0a491627384ed795bb3b6"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0471-mondrian-wifi-premap-apertures.patch"
+  sha256 = "25206536739925250975bfeb3fd1800834cdc528c00fbd20c6b12e234fd49408"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0472-mondrian-wifi-identity-steps.patch"
+  sha256 = "939da1d1046e85a1197c964b4315495af1e9eb3c01975ca0646b897f377b4793"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0473-mondrian-wifi-smmu-window.patch"
+  sha256 = "b004ddb94f0457ad7c422c8917bbf8c7493ffed52cdcb237e989f43d5e905167"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0474-mondrian-wifi-premap-parf-phy.patch"
+  sha256 = "a1d5bc65c534810be2d64e93fd6d3efe2b8069beff0e524b55962df1361a6c7b"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0475-mondrian-wifi-start-late.patch"
+  sha256 = "e1668efb5031133da94b7eb5882dec19a45667f08530f1dfc0f8e358681eb887"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0476-mondrian-wifi-start-before-audio.patch"
+  sha256 = "900eb70b6b14ee50a67d3c7c655c1255b0dd803671dd75c2568641eafb3c5609"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0477-mondrian-wifi-pins-beside-worker.patch"
+  sha256 = "0da1d3f76cd331cbc379d70aaaf808af334b8b5f5638f53b21a2e8bea593453e"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0478-mondrian-usb-eusb2-once.patch"
+  sha256 = "96228a37e9866c0714ada8b9d93ad16070f3efbd7951000d7035fca6178b2627"
+  verdict = "not-applicable"
+  reason = "Our console is ramoops/usblog (0546-0549), not the DWC3 ECM gadget; re-judge the gadget for userland networking after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0479-mondrian-wifi-start-last.patch"
+  sha256 = "9be61f8a481293887e26cd1d99160b9dd356da72af2f47ecffe886aefa4dd096"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0480-mondrian-usb-eusb2-guard.patch"
+  sha256 = "704bf37a3b55e5e78b10fb34e4a58d9472260103b4aae989dbdcd1a0cf08d4fb"
+  verdict = "not-applicable"
+  reason = "Our console is ramoops/usblog (0546-0549), not the DWC3 ECM gadget; re-judge the gadget for userland networking after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0481-mondrian-wifi-pins-first.patch"
+  sha256 = "46433c57afc7fd22100d679368d8fe524bb5c5b251e3ba11e2aae1bad9d8d890"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0482-mondrian-wifi-stage.patch"
+  sha256 = "9383f96f2240b42ec38be76f4c7e0426fb88ba38034b28d23268051ee97cb855"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0483-mondrian-wifi-start-after-usb.patch"
+  sha256 = "f8e465b8dc696a055f60a7fc0194aeea917550c5d3cb98c65a0697fd1cfc5503"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0484-mondrian-wifi-start-with-gadget.patch"
+  sha256 = "134ab6b9109118d99ef33edfe9b26bde9a601df71893fc3de25eca8097de1ef3"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0485-mondrian-wifi-premap-sw-ctrl.patch"
+  sha256 = "413ad1cd242ca55e3464b3c4b1b104c33f8b974398fd8af93b274f0b93f97982"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0486-mondrian-wifi-pin-pages.patch"
+  sha256 = "f4c16c1a1ef06caabc872e4d6c41ba11985ac8efd3d380d3edbfd1c513711207"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0487-mondrian-wifi-cache-flush.patch"
+  sha256 = "606893066f8975896cc6c11e3d54531d2c30f95708a2726de60b323347be1f55"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0488-mondrian-wifi-pbl-telemetry.patch"
+  sha256 = "4c264b6f334c84728aa19d068c895911cbcf704121d1ac4f5f742249a1799682"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0489-mondrian-wifi-pbl-post-poll.patch"
+  sha256 = "006dd694cb68e15d26417a308345dc96bab083104d1b8e01301718711f1c6013"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0490-mondrian-wifi-pbl-log.patch"
+  sha256 = "0f7362d6c58d6286c93c7261277b2434cf7b6e98d27549644c9cb71a0a33ffd9"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0491-mondrian-wifi-pbl-auth-inputs.patch"
+  sha256 = "ae604163d80ace1050e2fdba8fa80a97e58835bcdf17ce730ff6449722b25ee5"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0492-mondrian-wifi-bhi-odd-session.patch"
+  sha256 = "fbedda82296a90e8f16d2e54383c60a20e1e0d4e96be884b700648e42c2a7f2e"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0493-mondrian-wifi-norsoc-whole-reset.patch"
+  sha256 = "e3581016e8a3af73c6cef6a7e44620547455b48200b5634e8f4f20b7696c96ec"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0494-mondrian-wifi-no-pre-bhi-context.patch"
+  sha256 = "310a0e038084d0a54c5ded5e82f58597e4e04042604fb17d79246ec321041a71"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0495-mondrian-wifi-pre-wlan-en-cycle.patch"
+  sha256 = "2be0684cab36332017df34838866e36526cd420051b2a6b0f7444c52ec38c404"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0496-mondrian-wifi-msi-data.patch"
+  sha256 = "e5678477affde46cd8b01d594bb6790a0d6f74009705132013415892ce98e5cf"
+  verdict = "not-applicable"
+  reason = "Stage 0 brings no Wi-Fi; the equivalent path is the PongWifi component. Re-judge after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0497-mondrian-adsp-pas.patch"
+  sha256 = "dc34eb76744f59e2859bc94c3f17e947b540fa17d52724e54df0975fe502af1c"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and registers no audio client; re-judge against the audio lane after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0498-mondrian-adsp-chunked-carveout.patch"
+  sha256 = "b6f2057359246784d9a7d6e6b2c1b2326cb551043bfa737bc809d9c86bee46c0"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and registers no audio client; re-judge against the audio lane after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0499-mondrian-adsp-map-in-worker.patch"
+  sha256 = "c05c8b151b2a0dbc030ccad57d8094e964c687065b1b696d0f2896a35fbea474"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and registers no audio client; re-judge against the audio lane after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0500-mondrian-adsp-unmappable-windows.patch"
+  sha256 = "1eba44ec9b4ca1b86d588c83ced7de2d9f95b28f56c5870e62ebe4ac3deea473"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and registers no audio client; re-judge against the audio lane after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0501-mondrian-adsp-metadata-pa.patch"
+  sha256 = "9e591a24e8c996c8e71a4b6ca0a6f1ea5cf11e0ec6a3c30d0fcf918c3d922f3a"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and registers no audio client; re-judge against the audio lane after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0502-mondrian-adsp-glink-gpr.patch"
+  sha256 = "aac78aeda2d74f46676bfcf4c2926056b8feed108da516828abde869dc98b413"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and registers no audio client; re-judge against the audio lane after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0503-mondrian-apm-speaker-graph.patch"
+  sha256 = "ae559903cb43f4da94bccc770337b7ebbae21fb28388123c95c081334bf245df"
+  verdict = "not-applicable"
+  reason = "Stage 0 has no GPU client (CONFIG_XNU_NATIVE_ADRENO=n). The Adreno path lives in the PongAdreno/PongMetal components; re-judge at F4 after SpringBoard."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0504-mondrian-adsp-pcm.patch"
+  sha256 = "8ffdb794105fba2ad014d6f207b0c8e8a937c1a4b7948b9e08d68f056c9d5656"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and registers no audio client; re-judge against the audio lane after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0505-mondrian-audio-smmu.patch"
+  sha256 = "75bf5329d93dad037c5d3dd58e8cca787efa445cacd0958b1e0e40ab612fc29f"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and registers no audio client; re-judge against the audio lane after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0506-mondrian-aw88261.patch"
+  sha256 = "9f151b6519fef3a7751547ff895114c7b9985ecf3779d41b02f6b8b7480630fe"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and registers no audio client; re-judge against the audio lane after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0507-mondrian-single-playback-graph.patch"
+  sha256 = "90459a5db6968c9d7e91eadac305236e8f3338a14e0e64905cb3ce99e0615393"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and registers no audio client; re-judge against the audio lane after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0508-mondrian-usb-mkdir.patch"
+  sha256 = "d1b32e9a0ad86a6abe17464aa40705f0640583b0f6875d7cc74e52140167b309"
+  verdict = "not-applicable"
+  reason = "Our console is ramoops/usblog (0546-0549), not the DWC3 ECM gadget; re-judge the gadget for userland networking after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0509-mondrian-audio-node.patch"
+  sha256 = "762d51cbdf4dabff9de2d63e3674550973f845684e504b8f3f6948a03a565049"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and registers no audio client; re-judge against the audio lane after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0510-mondrian-audio-buffer-remap.patch"
+  sha256 = "3fe8508242da1a5c7e76fab33802be88f0427367538da6ff5f611b08cbd1f4c6"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and registers no audio client; re-judge against the audio lane after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0511-mondrian-haptic-cdev.patch"
+  sha256 = "ac7d6b27c1a675b16b757ffc0ce813c9d8dabeb3c811cdb3ac89e89d6be72900"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init and registers no audio client; re-judge against the audio lane after F4."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0512-mondrian-ms-guard.patch"
+  sha256 = "acc65144e61a1aeec1749d4ebd864e169851ed2f2126c03d8ca8ec75d35b1bec"
+  verdict = "not-applicable"
+  reason = "8796 boot-path or identity fix with no call site in the UEFI/Darwin 26 loader; re-judge only if the same symptom appears at F2/F3."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0513-mondrian-webcontent-color.patch"
+  sha256 = "49ffc24af9c1fcf5578609b8c34b2701a79ac863bac34172152a5ae86bc66ec4"
+  verdict = "not-applicable"
+  reason = "8796 bring-up fix outside the stage-0 27 build; re-judge by file:line when the corresponding subsystem reaches on-device verification (F3 storage, F4 panel/touch)."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0514-mondrian-hid-sensor.patch"
+  sha256 = "ef09745270f0978b4c908853911353d92753b72870374caf4f7cf5ce9a763b76"
+  verdict = "not-applicable"
+  reason = "Stage 0 stops at bsd_init with no HID or power client; board.toml [payload.adt] pins pong-touch/pong-buttons. Re-judge at F4 for touch and with drivers/PongPower/PongThermal for power."
+
+  [[repo.item]]
+  kind = "patch"
+  id = "0515-mondrian-hid-brightness-key.patch"
+  sha256 = "2b730656da3e5d6fb7a2e5319b73bad63007a5d0bd84e7edb3581810b12cf273"
+  verdict = "have"
+  reason = "Measured panel facts live in kits/mondrian/display-abi/ and the text console in patches/xnu-12377/0543-0577. Individual DSI timings are re-judged at F4 when IOMobileFramebuffer runs."
