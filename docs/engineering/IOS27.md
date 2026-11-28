@@ -157,6 +157,13 @@ device repository instead, with a normal `.git` directory; the clone reads
 the committed branch, so uncommitted work elsewhere in the checkout cannot
 leak into the image.
 
+A fresh output tree also stops at `build-firehose.sh: xcodebuild: command not
+found` before the kernel links. The baseline only calls that script when
+`$UNIXNU_OUT/.../tree/.cache/fakeroot/usr/local/lib/kernel/libfirehose_kernel.a`
+is absent, so seed the archive from an existing output tree on this host
+rather than running the macOS build. The archive is identical across the two
+lines' arm64e builds (sha256 `baef58905ceb`, 35,576 bytes).
+
 `scripts/build-ios27-linux.sh` applies the framework patches, fetches, configures,
 builds the kernel with the prelink and packs the payload with the synthetic
 `MONDRIAN` chip id. Extra arguments go to `unixnu build kernel`. The prelink
