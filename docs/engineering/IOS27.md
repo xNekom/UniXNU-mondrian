@@ -149,6 +149,14 @@ sudo python3 UniXNU/scripts/linux/setup-toolchain.py --jobs 12 /opt/unixnu-linux
 sh scripts/build-ios27-linux.sh
 ```
 
+A device checkout created as a Windows `git worktree` cannot be the build
+root from WSL: its `.git` file points at `C:/.../.git/worktrees/<name>`, which
+WSL git resolves to a nonexistent `/mnt/c/.../C:/...` path and fails before
+any compiler runs. Build from a `git clone --shared --branch <branch>` of the
+device repository instead, with a normal `.git` directory; the clone reads
+the committed branch, so uncommitted work elsewhere in the checkout cannot
+leak into the image.
+
 `scripts/build-ios27-linux.sh` applies the framework patches, fetches, configures,
 builds the kernel with the prelink and packs the payload with the synthetic
 `MONDRIAN` chip id. Extra arguments go to `unixnu build kernel`. The prelink
