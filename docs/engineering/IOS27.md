@@ -403,6 +403,12 @@ on every build. Two patches today:
   decrypted by `ipsw fw aea` instead of `/usr/bin/aea`; the macOS branch is
   unchanged.
 
+`fileset-reference-linux.patch` and `linux-aea-decrypt.patch` are cut against
+framework `b79adcbf` on this host. The upstream re-cuts name blobs that are not
+in that checkout, so `apply-core-patches.sh` refuses them; the two files here
+carry the same functional change against the framework actually present. Do not
+replace them with the upstream versions until the framework checkout moves.
+
 `patches/xnu-prelink/*.patch` patches the `kits/XnuPrelink` submodule instead:
 
 - `reference-sections.patch`: `isection` compares section names, so a reference
