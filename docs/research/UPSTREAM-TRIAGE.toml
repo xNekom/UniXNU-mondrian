@@ -1847,3 +1847,17 @@ sha = "1b92407"
 verdict = "not-applicable"
 reason = "zizhan HID accelerometer/orientation services: no sensor driver in our stage-0 and no sensor hardware node in the K60 DTB."
 
+[[branch]]
+repo = "Emilelu/UniXNU-mondrian"
+mirror = "references/emilelu-upstream"
+branch = "main"
+watermark = "dbef68d61974ff5e39310f653d148679b9d67fda"
+note = "Adopted wholesale as the base of feat/ios27-upstream on 2026-11-28. The former feat/ios27 line is contained in it."
+
+[[commit]]
+sha = "c3c89df7835ef1424db8aaadfe24d3d5889cfa22"
+verdict = "picked"
+how = "integrated by adoption: feat/ios27-upstream was cut at dbef68d6, not by cherry-pick"
+reason = "All 28 commits of the former feat/ios27 line are present in Emilelu/main: 15 by patch-id or byte-for-byte (DarwinBoot boot_args and collection load, PAC probe fixes, F2 breadcrumbs, xnu-symbolize.py), 13 replaced by improved versions (0541 virtual-timer guard, 0544 font scale without the vc_initialize printf, 0543 panel console with the loader-fill clear, check-ios27-geometry.py with os_overrides, the two traps in IOS27.md lines 368 and 480, P-231). Cherry-picking our copies would regress those versions."
+date = "2026-11-28"
+

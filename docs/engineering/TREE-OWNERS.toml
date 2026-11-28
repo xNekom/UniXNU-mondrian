@@ -156,3 +156,9 @@ path = "/mnt/e/iOS Port/Sources/Hardware/k60-gpu-27"
 owner = "gpu-agent"
 scope = ["drivers", "docs/research/gpu", "scripts", "docs/research/eight-step"]
 note = "iOS 27 GPU lane (feat/gpu-27). Parked until SpringBoard; offline evidence only."
+
+[[tree]]
+path = "/mnt/c/Users/Pedro/Documents/GitHub/ios27/UniXNU-mondrian-upstream"
+owner = "lead"
+scope = ["all"]
+note = "Integration worktree cut 2026-11-28 from Emilelu/main (feat/ios27-upstream). The shared checkout, with its 95 uncommitted translated docs and gate-script edits, is untouched."
