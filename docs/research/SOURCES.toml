@@ -426,3 +426,15 @@ path = "docs/research/storage/IOS16-UFS-DELTA.md"
 why = "the 506-patch device series of ios-mondrian, scanned into the precedent ledger on 2026-11-28; its UFS sequence is the F3 reference"
 examined = "2026-11-28"
 finding = """The 27 transport in drivers/NativeUfs already carries the UFS 3.1 host bring-up measured by the 16 line: GCC clock validation, DMA and SMMU bank selection, NOP OUT, power-mode query, START STOP UNIT wake, TEST UNIT READY retries, READ CAPACITY, and WRITE(10) with FUA behind pong_ufs_readwrite. Two sequences are absent: DME_LINK_STARTUP (UIC command 0x16 at register 0x90) and QUERY FLAG fDeviceInit; they are re-cut only if NOP OUT or TUR fails at F3. The 16 line's spin-counted waits must not be copied because our timebase works after 0541, and its HFS volume growth has no role in an APFS root. The repository has no LICENSE, so only register facts and measurements were taken, never code."""
+
+[[subsystem.usb.required]]
+path = "docs/research/evidence/IOS16-CONSOLE-DELTA.md"
+why = "how the second mondrian line recovers the console of a boot that reset, and what our usblog mirror would need to do the same"
+examined = "2026-11-28"
+finding = """The 16 line keeps its 4 MiB console ring in the last blocks of userdata with a MONDLOG header; patch 0329 reads it as soon as UFS is up and prints the newest 120 lines over its USB control channel, so a panic that resets still leaves evidence. Our 0546 mirror is physical 0xA7000000 (2 MiB, DBGC header), drained by the CDC-ACM endpoint in 0547 and exported to userspace by 0548; nothing reads it on the next boot. At F2 the panel is therefore the only evidence, and at F3 a kernel-side copy is possible only if the DBGC header survives a warm reset. The decision is one boot: read the first 32 bytes of 0xA7000000 before PE_init_printf and check the magic and byte count. If it survives, the read path must use our hostRead4k() through the IOBlockStorageDevice windows, not the 16 line's ufs_read_blocks(). No code was copied: that repository has no LICENSE."""
+
+[[subsystem.display.required]]
+path = "docs/research/display/IOS16-F4-DELTA.md"
+why = "measured panel and Goodix SPI touch facts from the other port of the same phone, for F4"
+examined = "2026-11-28"
+finding = """The panel is a 1440x3200 command-mode DSI display with DSC 8bpp and TE; one CTL_START is needed per frame, brightness is a DCS write on a 0..4095 scale and the MDP/DSI blocks sit at 0xae00000/0xae94000. The digitizer is a Goodix Berlin D on GENI SE4 at 0x990000: GPIO16-19 are MISO/MOSI/CLK/CS in that order, reset is GPIO20 active low, IRQ GPIO21, AVDD GPIO71 and IOVDD is ldoc2 voted through the first ACTIVE RPMh TCS (index 3); the first bus operation must be the 0xAA echo at 0x10000 and coordinates are 0..14400 x 0..32000. Our board.toml already pins the SPI/TLMM/GCC bases but not the qup4 pin roles, so F4 cannot reach the panel yet. The other line also measured that deriving 4 KiB code-sign hashes from the 16 KiB dyld cache fails, so the uke cshash-native4k patches currently marked not-applicable must be re-judged at F4. No code was copied: that repository has no LICENSE."""
