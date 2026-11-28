@@ -20,6 +20,7 @@ Read-only with respect to the precedent repositories.
 """
 from __future__ import annotations
 
+import argparse
 import collections
 import hashlib
 import pathlib
@@ -39,6 +40,9 @@ REPOS = {
     'zizhan': '/mnt/e/iOS Port/Work/references/latest/UniXNU-zizhan',
     'pong': '/mnt/e/iOS Port/Work/references/latest/UniXNU-pong',
     'ios16': str(pathlib.Path(__file__).resolve().parents[1]),
+    # The second port of the same phone (xnu-8796, shim, 506 device patches).
+    # Scanned from an exported commit, not from its dirty working checkout.
+    'mondrian16': '/home/pedrojuuu/ios27-references/mondrian16',
 }
 OURS = pathlib.Path(__file__).resolve().parents[1]
 OUT = OURS / 'docs/research/ios27/PRECEDENT-MANIFEST.toml'
@@ -54,6 +58,8 @@ LAYOUT = {
     # Our own iOS 16 line: only patches/xnu, and no board/defconfig keys
     # (they are already this repository's own values, not a precedent).
     'ios16': {'patch_dirs': ('patches/xnu',), 'defconfig': None, 'board': False},
+    'mondrian16': {'patch_dirs': ('xnu/patches-mondrian',),
+                   'defconfig': None, 'board': False},
 }
 
 
@@ -149,10 +155,104 @@ def reference_commit(repo: pathlib.Path) -> str:
     return marker.read_text(encoding='utf-8').strip()
 
 
+def scan_repo(name: str, path: str, our_board: set, our_defconfig: set,
+              old_items: dict) -> dict:
+    """Scan one repository into a manifest block, reusing prior verdicts."""
+    repo = pathlib.Path(path)
+    items: list[dict] = []
+
+    def reuse(kind: str, ident: str, digest: str, fallback: str) -> dict:
+        pool = old_items[(kind, ident)]
+        item: dict = {'kind': kind, 'id': ident}
+        if digest:
+            item['sha256'] = digest
+        if not pool:
+            item['verdict'] = fallback
+            return item
+        old = pool.popleft()
+        if kind == 'patch' and old.get('sha256') != digest:
+            item['verdict'] = 'unknown'
+            return item
+        item['verdict'] = old.get('verdict', fallback)
+        if old.get('reason'):
+            item['reason'] = old['reason']
+        return item
+
+    for patch in patches(repo, name):
+        digest = hashlib.sha256(patch.read_bytes()).hexdigest()
+        items.append(reuse('patch', patch.name, digest, 'unknown'))
+    if LAYOUT.get(name, {}).get('board', True):
+        for key in board_keys(repo / 'board.toml'):
+            items.append(reuse('board-key', key, '', 'have' if key in our_board else 'unknown'))
+    cfg_name = LAYOUT.get(name, {}).get('defconfig')
+    if cfg_name is None and name not in LAYOUT:
+        cfg = repo / 'configs' / f'{name}_ipados27_defconfig'
+        if not cfg.is_file():
+            candidates = sorted((repo / 'configs').glob('*27*defconfig')) if (repo / 'configs').is_dir() else []
+            cfg = candidates[0] if candidates else cfg
+        cfg_name = str(cfg.relative_to(repo)) if cfg.is_file() else None
+    if cfg_name:
+        for key in defconfig_keys(repo / cfg_name):
+            items.append(reuse('defconfig-key', key, '', 'have' if key in our_defconfig else 'unknown'))
+
+    block = {'name': name, 'path': path, 'measured_items': len(items), 'item': items}
+    commit = reference_commit(repo)
+    if commit:
+        block['commit'] = commit
+    return block
+
+
+def write_manifest(data: dict) -> None:
+    text = dump_manifest(data)
+    # Structured write contract: read -> mutate in memory -> serialise -> parse back.
+    reloaded = tomllib.loads(text)
+    if reloaded != data:
+        raise SystemExit('refusing to write: TOML round-trip does not match the in-memory ledger')
+    temporary = OUT.with_suffix('.toml.tmp')
+    temporary.write_text(text, encoding='utf-8')
+    temporary.replace(OUT)
+
+
+def describe(block: dict) -> str:
+    unknown = sum(1 for item in block['item'] if item['verdict'] == 'unknown')
+    return f"{block['name']}: {block['measured_items']} items, {unknown} unknown"
+
+
 def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--only', metavar='NAME',
+                    help='rescan one repository and preserve every other block verbatim')
+    args = ap.parse_args()
+
+    if args.only and args.only not in REPOS:
+        raise SystemExit(f'{args.only}: not in REPOS ({", ".join(REPOS)})')
+
     our_board = set(board_keys(OURS / 'board.toml'))
     our_defconfig = set(defconfig_keys(OURS / 'configs/mondrian_ios27_defconfig'))
     previous = old_manifest()
+
+    if args.only:
+        path = REPOS[args.only]
+        if not pathlib.Path(path).is_dir():
+            raise SystemExit(f'{args.only}: MISSING REPOSITORY at {path}')
+        old_items = collections.defaultdict(collections.deque)
+        for item in previous.get(args.only, {}).get('item', []):
+            old_items[(item.get('kind'), item.get('id'))].append(item)
+        repositories = [dict(block) for block in previous.values()]
+        fresh = scan_repo(args.only, path, our_board, our_defconfig, old_items)
+        replaced = False
+        for i, block in enumerate(repositories):
+            if block['name'] == args.only:
+                repositories[i] = fresh
+                replaced = True
+                break
+        if not replaced:
+            repositories.append(fresh)
+        write_manifest({'repo': repositories})
+        print(describe(fresh))
+        print(f'wrote {OUT} (other {len(repositories) - 1} repository blocks preserved)')
+        return 0
+
     repositories: list[dict] = []
     summary = []
     total = 0
@@ -164,61 +264,12 @@ def main() -> int:
         old_items = collections.defaultdict(collections.deque)
         for item in previous.get(name, {}).get('item', []):
             old_items[(item.get('kind'), item.get('id'))].append(item)
-
-        items: list[dict] = []
-
-        def reuse(kind: str, ident: str, digest: str, fallback: str) -> dict:
-            pool = old_items[(kind, ident)]
-            item: dict = {'kind': kind, 'id': ident}
-            if digest:
-                item['sha256'] = digest
-            if not pool:
-                item['verdict'] = fallback
-                return item
-            old = pool.popleft()
-            if kind == 'patch' and old.get('sha256') != digest:
-                item['verdict'] = 'unknown'
-                return item
-            item['verdict'] = old.get('verdict', fallback)
-            if old.get('reason'):
-                item['reason'] = old['reason']
-            return item
-
-        for patch in patches(repo, name):
-            digest = hashlib.sha256(patch.read_bytes()).hexdigest()
-            items.append(reuse('patch', patch.name, digest, 'unknown'))
-        if LAYOUT.get(name, {}).get('board', True):
-            for key in board_keys(repo / 'board.toml'):
-                items.append(reuse('board-key', key, '', 'have' if key in our_board else 'unknown'))
-        cfg_name = LAYOUT.get(name, {}).get('defconfig')
-        if cfg_name is None and name not in LAYOUT:
-            cfg = repo / 'configs' / f'{name}_ipados27_defconfig'
-            if not cfg.is_file():
-                candidates = sorted((repo / 'configs').glob('*27*defconfig')) if (repo / 'configs').is_dir() else []
-                cfg = candidates[0] if candidates else cfg
-            cfg_name = str(cfg.relative_to(repo)) if cfg.is_file() else None
-        if cfg_name:
-            for key in defconfig_keys(repo / cfg_name):
-                items.append(reuse('defconfig-key', key, '', 'have' if key in our_defconfig else 'unknown'))
-
-        block = {'name': name, 'path': path, 'measured_items': len(items), 'item': items}
-        commit = reference_commit(repo)
-        if commit:
-            block['commit'] = commit
+        block = scan_repo(name, path, our_board, our_defconfig, old_items)
         repositories.append(block)
-        unknown = sum(1 for item in items if item['verdict'] == 'unknown')
-        total += len(items)
-        summary.append(f'{name}: {len(items)} items, {unknown} unknown')
+        total += block['measured_items']
+        summary.append(describe(block))
 
-    data = {'repo': repositories}
-    text = dump_manifest(data)
-    # Structured write contract: read -> mutate in memory -> serialise -> parse back.
-    reloaded = tomllib.loads(text)
-    if reloaded != data:
-        raise SystemExit('refusing to write: TOML round-trip does not match the in-memory ledger')
-    temporary = OUT.with_suffix('.toml.tmp')
-    temporary.write_text(text, encoding='utf-8')
-    temporary.replace(OUT)
+    write_manifest({'repo': repositories})
     print('\n'.join(summary))
     print(f'\n{total} items across {len(repositories)} repositories')
     print(f'wrote {OUT}')
