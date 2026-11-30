@@ -1,0 +1,21 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // The project skills live in the shared skills directory so that VS Code and
+  // OpenCode read the same files. Relative paths resolve from the working
+  // directory, so this expects the repository root.
+  "skills": [".github/skills"],
+  // Catalogs this repository never uses still cost tokens in every request.
+  // Denying a namespace removes its catalog; the work here happens over adb,
+  // fastboot, the serial console and webfetch.
+  "permissions": [
+    { "action": "browser", "resource": "*", "effect": "deny" },
+    { "action": "generate_image", "resource": "*", "effect": "deny" },
+    { "action": "generate_video", "resource": "*", "effect": "deny" }
+  ],
+  // The fixed prompt stays small by keeping detail in AGENTS.md and the
+  // on-demand skills; compaction only has to replace long sessions.
+  "compaction": {
+    "auto": true,
+    "keep": { "tokens": 15000 }
+  }
+}
