@@ -152,43 +152,29 @@ green and destroyed the touch agent's work, seven files of it unrecoverable.
 
 ## Gotchas & landmines
 
-- **This file is parsed.** `check-rules.py` collects iron rules from headings
-  shaped `### 铁则 N` or `### Iron rule N` and requires each id in
-  `RULES.toml`; it fails instead of passing vacuously when it finds none.
-  `check-boot-procedure.py` greps `^8\. **...串口|console|serial`. Renaming or
-  renumbering a heading still disables that item's coverage on its own, so the
-  regex and the heading change in the same commit.
-- **LF only.** An edit from Windows converts this file to CRLF and a 37-line
-  change shows as 366 insertions and 366 deletions
-  (`check-line-endings.py`, `--fix` rewrites).
+Load `k60-device-cycle` before a build, a `fastboot boot`, a WSL command or a
+gate run: it carries the exact command and symptom behind each rule below.
+
+- **This file is parsed.** `check-rules.py` collects iron rules from
+  `### Iron rule N` headings and requires each id in `RULES.toml`;
+  `check-boot-procedure.py` greps rule 8. Change the regex and the heading in
+  the same commit.
+- **LF only.** An edit from Windows converts this file to CRLF;
+  `check-line-endings.py --fix` rewrites it.
 - **A zero-byte log is not a hang.** Check `debug=0x140 applog=1` in boot-args
   before concluding anything (P-118).
-- **`wsl.exe` rebuilds its command line from argv**, so quotes around a
-  `bash -lc "..."` payload are lost and semicolons become outer-shell
-  separators. Two safe forms - a script on the Windows side fed on stdin, or a
-  script inside WSL with path conversion off:
-
-  ```sh
-  wsl.exe -d Ubuntu-24.04 -- bash -s < /c/Users/<user>/AppData/Local/Temp/step.sh
-  MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-24.04 -- bash /tmp/step.sh
-  ```
-
-  Anything longer than one line belongs in a script file.
-- **`sync-device-input.py` refuses to run without `K60_DEVICE_INPUT`.** Export
-  your own mirror; an unset variable once produced five false reds (P-184).
-- **`check-data-identity.py` walks every `configs/*defconfig`**, not just
-  `mondrian_defconfig`. The wifi board's own defconfig carried a seed volume
-  UUID into a shipped build (P-210), and the UFS size ceiling is checked
-  against the newest manifest, not the seed (P-152, P-153).
+- **`wsl.exe` rebuilds its command line from argv.** Anything longer than one
+  line belongs in a script file; the two safe invocation forms are in the
+  skill.
+- **`sync-device-input.py` needs `K60_DEVICE_INPUT`.** An unset variable once
+  produced five false reds (P-184).
+- **`check-data-identity.py` walks every `configs/*defconfig`.** The UFS size
+  ceiling is checked against the newest manifest (P-152, P-153, P-210).
 - **Only `fastboot boot`.** Never `fastboot flash` an Android partition:
   `persist` holds the KeyMint database and a rollback destroys every key.
-- **Reports between agents travel through one scratch file per line**,
-  `E:\k60-work\scratch\reply-<line>-<YYYYMMDD>.md` (adsp, audio, bt, cellular,
-  display, refmine, springboard, thermal, usb, wifi). Bidirectional and
-  overwrite-based: read a newer report before overwriting the file with the
-  reply, announce in chat that the reply is written, and keep the payload in
-  the file. Substantive findings still land in `docs/research/` before a line
-  is done.
+- **Reports between agents** travel through one scratch file per line at
+  `E:\k60-work\scratch\reply-<line>-<YYYYMMDD>.md`; read a newer report before
+  overwriting it and announce the reply in chat.
 
 ## Research before writing code
 
