@@ -1,11 +1,11 @@
 
-- [ADSP-PAS1.md](audio/ADSP-PAS1.md) — PAS1 的 SCM 常量与调用序列
-- [ADSP-MD0.md](audio/ADSP-MD0.md) — `vmd0`/`md0` 载体为什么读不通（外部中止、页单位、IO_MAP 上限）
-- [ADSP-CARRIER.md](audio/ADSP-CARRIER.md) — ADSP 固件载体决策：固定物理地址 + ADT 常量，已排除的三条路
-- [ADSP-CLAIMS.toml](audio/ADSP-CLAIMS.toml) — 8 条可核对断言，`scripts/check-adsp-claims.py` 逐条校验
-- [GLINK-HANDOFF.md](battery/GLINK-HANDOFF.md) — 104 字节 `k60-adsp-glink-handoff` lease 的字节布局与生产者要求
-- [PMIC-GLINK-SERVICE.md](battery/PMIC-GLINK-SERVICE.md) — L1 `pmic_glink` 服务层契约：client `battery_charger`/`0x800a`、24/28/16/144 B 帧、250 jiffies 完成语义、与上游 `qcom_battmgr` 的三方对照、两处真实缺口
-- [display/RESEARCH.md](display/RESEARCH.md) — 显示结论层：面板 m11a（1440x3200 / DSC cmd / 单 DSI / 三档 60·90·120）、5 条供电轨、DSI/MDP 基址、绝不可抄的 Sharp/zizhan 数值
-- [storage/RESEARCH.md](storage/RESEARCH.md) — 存储结论层：UFS PHY `0x1d80000` + `qmp-v4-cape`、控制器/ICE/HWKM、与 liuqin 的双源交叉验证、只读待核对项
-- [memory/RESEARCH.md](memory/RESEARCH.md) — 内存布局结论层：DDR 保留区与寄存器窗口，以及**跨板边界**（DXE Heap / Kernel 绝不可跨板抄）
-- [POWER-RPMH-LDOC2.md](touch/POWER-RPMH-LDOC2.md) — `pm8350c_l2`（触摸 IOVDD 1.8 V）如何从 AP 侧通过 RPMh TCS3 投票点亮：硬件常量、v2 寄存器布局、11 步投票序列、ACK 之后的 observer 验证、Berlin D 上电时序、SPI 引脚角色、八个已知陷阱
+- [ADSP-PAS1.md](audio/ADSP-PAS1.md) — the SCM constants and call sequence for PAS1
+- [ADSP-MD0.md](audio/ADSP-MD0.md) — why the `vmd0`/`md0` carrier cannot be read (external abort, page units, IO_MAP limit)
+- [ADSP-CARRIER.md](audio/ADSP-CARRIER.md) — the ADSP firmware carrier decision: fixed physical address + ADT constants, and the three routes already ruled out
+- [ADSP-CLAIMS.toml](audio/ADSP-CLAIMS.toml) — 8 checkable claims, verified one by one by `scripts/check-adsp-claims.py`
+- [GLINK-HANDOFF.md](battery/GLINK-HANDOFF.md) — byte layout of the 104-byte `k60-adsp-glink-handoff` lease and what the producer has to provide
+- [PMIC-GLINK-SERVICE.md](battery/PMIC-GLINK-SERVICE.md) — the L1 `pmic_glink` service-layer contract: client `battery_charger`/`0x800a`, 24/28/16/144 B frames, the 250 jiffies completion semantics, the three-way comparison against upstream `qcom_battmgr`, and the two real gaps
+- [display/RESEARCH.md](display/RESEARCH.md) — display conclusion layer: panel m11a (1440x3200 / DSC cmd / single DSI / three modes 60·90·120), the 5 power rails, the DSI/MDP base addresses, and the Sharp/zizhan values that must never be copied
+- [storage/RESEARCH.md](storage/RESEARCH.md) — storage conclusion layer: UFS PHY `0x1d80000` + `qmp-v4-cape`, controller/ICE/HWKM, the dual-source cross-check against liuqin, read-only items still to be checked
+- [memory/RESEARCH.md](memory/RESEARCH.md) — memory layout conclusion layer: DDR reserved regions and register windows, plus the **cross-board boundary** (DXE Heap / Kernel must never be copied across boards)
+- [POWER-RPMH-LDOC2.md](touch/POWER-RPMH-LDOC2.md) — how `pm8350c_l2` (touch IOVDD 1.8 V) is brought up from the AP side with an RPMh TCS3 vote: hardware constants, the v2 register layout, the 11-step vote sequence, the observer check after ACK, the Berlin D power-up order, the SPI pin roles, and the eight known pitfalls

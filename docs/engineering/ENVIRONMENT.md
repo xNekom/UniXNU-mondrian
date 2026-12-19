@@ -1,66 +1,66 @@
-# 环境事实权威表（用户反复交代过的，全部在此，勿再问）
+# Authoritative table of environment facts (everything the user has repeated, all here, stop asking)
 
-> **这份文档是唯一权威来源。** 任何环境问题先查这里。
-> 用户每次重复交代 = 流程缺陷 → 必须补进来。
-> 最后更新：2026-11-10
+> **This document is the only authoritative source.** For any environment question, look here first.
+> Every time the user repeats something = a process defect → it must be added here.
+> Last updated: 2026-11-10
 
 ---
 
-## 1. 手机（K60 / mondrian）
+## 1. The phone (K60 / mondrian)
 
-| 项 | 值 |
+| Item | Value |
 |---|---|
-| 序列号 | **`6033dbec`** |
-| fastboot 设备名 | `6033dbec  fastboot` |
-| **ADB 状态可切 fastboot** | ✅ **`adb reboot bootloader` 直接进，不用手动长按** |
-| 串口（抓内核日志） | **COM5**（USB 侧），波特率按 boot-and-capture.ps1 |
-| 自动复位 | `k60_selftest_reboot=300` — **有意设计**，300 秒后自己回 fastboot，供自动化调试循环 |
-| 强制关机 | 长按电源 10 秒（仅当 ADB/fastboot 都不可用时）|
+| Serial number | **`6033dbec`** |
+| fastboot device name | `6033dbec  fastboot` |
+| **ADB state can switch to fastboot** | ✅ **`adb reboot bootloader` goes straight in, no manual long-press** |
+| Serial port (captures kernel log) | **COM5** (USB side), baud rate per boot-and-capture.ps1 |
+| Auto reset | `k60_selftest_reboot=300` — **deliberate**, returns to fastboot by itself after 300 seconds, for the automated debug loop |
+| Force power off | hold power 10 seconds (only when neither ADB nor fastboot is available) |
 
-### 状态切换矩阵（每次操作前按此探活）
+### State-transition matrix (probe liveness against this before every operation)
 
 ```bash
 # 1) fastboot?
 fastboot devices
-# 2) 不在 → 试 adb
+# 2) not there → try adb
 adb devices
-# 3) 在 adb → 切 fastboot（首选！）
+# 3) in adb → switch to fastboot (preferred!)
 adb reboot bootloader && sleep 8 && fastboot devices
-# 4) 都没有 → 才提示用户长按电源 10 秒
+# 4) neither → only then ask the user to hold power for 10 seconds
 ```
 
-**自动化调试循环**（300s 复位是核心）：
+**Automated debug loop** (the 300s reset is the core):
 ```
-fastboot boot <img> → 抓 300s 串口 → 内核自动回 fastboot → 刷下一个镜像
+fastboot boot <img> → capture 300s of serial → the kernel goes back to fastboot by itself → flash the next image
 ```
 
 ---
 
-## 1b. git push 必须在 Windows 侧（重要）
+## 1b. git push must happen on the Windows side (important)
 
-| 项 | 事实 |
+| Item | Fact |
 |---|---|
-| **WSL 的 git** | **没有 GitHub 凭据** → push 静默挂起等密码，永不返回 |
-| **Windows 的 git** | ✅ `gh auth git-credential` + 凭据管理器，push 正常 |
-| push 命令 | `Set-Location '<repo>'; $env:GIT_TERMINAL_PROMPT='0'; git push --force --progress origin main` |
-| 排查 | `ls-remote` 是 GET（能过），`push` 是 POST（需认证）→ **前者秒回后者卡死 = 认证问题** |
+| **git inside WSL** | **no GitHub credentials** → push hangs silently waiting for a password and never returns |
+| **git on Windows** | ✅ `gh auth git-credential` + credential manager, push works |
+| push command | `Set-Location '<repo>'; $env:GIT_TERMINAL_PROMPT='0'; git push --force --progress origin main` |
+| Diagnosis | `ls-remote` is a GET (passes), `push` is a POST (needs auth) → **the first returns instantly, the second hangs = authentication problem** |
 
-**WSL 只做 fetch / 构建 / 刷机。push 一律在 Windows 侧。**
+**WSL does only fetch / build / flash. Push always on the Windows side.**
 
-## 2. Mac（构建 userland / GPU 用户态）
+## 2. The Mac (builds userland / GPU userland)
 
-| 项 | 值 |
+| Item | Value |
 |---|---|
-| 地址 | **`<user>@<mac-host>`** |
-| 密码 | **`<password>`** |
+| Address | **`<user>@<mac-host>`** |
+| Password | **`<password>`** |
 | macOS | 26.7.3 |
-| **只有 CommandLineTools，没有完整 Xcode** | ⚠️ **`xcrun --sdk iphoneos` 会失败** |
-| 可用 SDK | 仅 `MacOSX*.sdk`（无 iPhoneOS SDK）|
+| **CommandLineTools only, no full Xcode** | ⚠️ **`xcrun --sdk iphoneos` fails** |
+| Available SDK | only `MacOSX*.sdk` (no iPhoneOS SDK) |
 | clang | `/Library/Developer/CommandLineTools/usr/bin/clang` |
-| 构建目录 | `~/k60-build`（含 metal2vulkan, metal2vulkan-k60, mesa-k60, drivers, patches, scripts, tools, out）|
-| 用户目录 | `/Users/emilelu` |
+| Build directory | `~/k60-build` (contains metal2vulkan, metal2vulkan-k60, mesa-k60, drivers, patches, scripts, tools, out) |
+| Home directory | `/Users/emilelu` |
 
-### SSH 用法
+### Using SSH
 
 ```bash
 SSH="sshpass -p <password> ssh -o StrictHostKeyChecking=no <user>@<mac-host>"
@@ -68,24 +68,24 @@ $SSH 'command'
 sshpass -p <password> scp -o StrictHostKeyChecking=no <local> <user>@<mac-host>:~/
 ```
 
-### ⚠️ iPhoneOS SDK 在 Mac 上，不在标准位置（重要，别再找）
+### ⚠️ The iPhoneOS SDK is on the Mac, outside the standard location (important, stop looking)
 
 ```
-/Users/emilelu/ios-sdk/iPhoneOS16.5.sdk        ← 真实路径，完整可用
+/Users/emilelu/ios-sdk/iPhoneOS16.5.sdk        ← the real path, complete and usable
 ```
 
-| 项 | 事实 |
+| Item | Fact |
 |---|---|
-| **SDK 路径** | **`/Users/emilelu/ios-sdk/iPhoneOS16.5.sdk`** |
-| 完整性 | ✅ 有 `SDKSettings.plist`、`usr/lib/*.tbd`、`System/`、`Developer/` |
-| **`xcrun --sdk iphoneos`** | ❌ **找不到**（SDK 不在 `/Library/Developer/CommandLineTools/SDKs/` 下） |
-| **正确用法** | **必须显式 `-isysroot /Users/emilelu/ios-sdk/iPhoneOS16.5.sdk`** |
-| Xcode | 未安装（也不需要，有这个 SDK 就够编 userland）|
+| **SDK path** | **`/Users/emilelu/ios-sdk/iPhoneOS16.5.sdk`** |
+| Completeness | ✅ has `SDKSettings.plist`, `usr/lib/*.tbd`, `System/`, `Developer/` |
+| **`xcrun --sdk iphoneos`** | ❌ **cannot find it** (the SDK is not under `/Library/Developer/CommandLineTools/SDKs/`) |
+| **Correct usage** | **you must pass `-isysroot /Users/emilelu/ios-sdk/iPhoneOS16.5.sdk` explicitly** |
+| Xcode | not installed (and not needed; this SDK is enough to build userland) |
 
-**不要因为 `xcrun --sdk iphoneos` 失败就断定"Mac 没有 SDK"**——
-它在自定义路径下，`xcrun` 只查标准目录。
+**Do not conclude "the Mac has no SDK" just because `xcrun --sdk iphoneos` fails** —
+it sits at a custom path and `xcrun` only searches the standard directories.
 
-### 编译 init 的正确命令（用这个 SDK）
+### The correct command to build init (with this SDK)
 
 ```bash
 SSH="sshpass -p <password> ssh -o StrictHostKeyChecking=no <user>@<mac-host>"
@@ -100,7 +100,7 @@ clang -target arm64-apple-ios16.6.1 -isysroot \"$SDK\" \
   libmini/start.S libmini/mini.c init.c -o /tmp/init.new"
 ```
 
-**验收判据（必须核对，见 P-94/P-95）**：
+**Acceptance criteria (must be checked, see P-94/P-95)**:
 ```bash
 python3 -c "
 import struct
@@ -108,14 +108,14 @@ d=open('/tmp/init.new','rb').read()
 print('ncmds=%d sizeofcmds=%d size=%d' % (
     struct.unpack_from('<I',d,16)[0],
     struct.unpack_from('<I',d,20)[0], len(d)))"
-# 编译产物（未签名）必须是  ncmds=9  sizeofcmds=1088  size=34704
+# the build artefact (unsigned) must be  ncmds=9  sizeofcmds=1088  size=34704
 ```
 
 ---
 
-### 旧内容：在 Mac 上构建 init（不需要 iPhoneOS SDK）
+### Old content: building init on the Mac (no iPhoneOS SDK needed)
 
-因为是 `-nostdlib -ffreestanding`，自带 syscall，**不用 SDK 也能编**：
+Because it is `-nostdlib -ffreestanding` with its own syscalls, **it compiles without the SDK**:
 
 ```bash
 cd ~/k60-ul/userland
@@ -125,104 +125,104 @@ clang -target arm64-apple-ios16.6.1 \
   -Ilibmini -Wl,-e,_start \
   -Wl,-pagezero_size,0x100000000 -Wl,-no_fixup_chains \
   libmini/start.S libmini/mini.c init.c -o /tmp/init.new
-# 会有一条 sysroot warning，正常
+# there will be one sysroot warning, that is normal
 codesign --force --sign - --pagesize 4096 \
   --entitlements init-entitlements.plist /tmp/init.new
 ```
 
-产物约 **53,728 字节**（签名后），Mach-O arm64。
+The artefact is about **53,728 bytes** (after signing), Mach-O arm64.
 
 ---
 
-## 3. WSL（主构建环境）
+## 3. WSL (the main build environment)
 
-| 项 | 值 |
+| Item | Value |
 |---|---|
-| 发行版数据 | `<android-sdk>\wsl`（ubuntu 24.04 vhdx）|
-| **网关会变** | 历史值 `172.27.64.1` / 现 `198.18.0.2` → **git 代理写死会失效** |
-| DNS | `github.com` → `198.18.0.150`（被代理软件 fake-ip 劫持）|
+| Distro data | `<android-sdk>\wsl` (ubuntu 24.04 vhdx) |
+| **The gateway changes** | historic value `172.27.64.1` / now `198.18.0.2` → **a hard-coded git proxy stops working** |
+| DNS | `github.com` → `198.18.0.150` (hijacked by the proxy software's fake-ip) |
 
-### git 代理（HR-41）
+### git proxy (HR-41)
 
 ```bash
-# 症状：Proxy CONNECT aborted
-# 修法：清掉错误代理，实测直连可用
+# symptom: Proxy CONNECT aborted
+# fix: clear the wrong proxy, a direct connection was measured to work
 git config --global --unset http.proxy
 git config --global --unset https.proxy
-# 或跑 <workspace>/scripts/fix-git-proxy.sh 自动探测
+# or run <workspace>/scripts/fix-git-proxy.sh to probe it automatically
 ```
 
-### WSL 内重要路径
+### Important paths inside WSL
 
-| 路径 | 内容 |
+| Path | Contents |
 |---|---|
-| `/opt/k60/trees` | 构建树（`k60build` 在此）|
-| `/opt/unixnu-linux` | Xcode/LLVM 工具链副本 |
-| `/root/linux-apfs-rw` | APFS 驱动（git 仓库）|
-| `/home/emilelu/k60-work` | WSL 侧工作目录 |
-| `<workspace>` | **主工作区**（Windows E 盘）|
+| `/opt/k60/trees` | build trees (`k60build` lives here) |
+| `/opt/unixnu-linux` | Xcode/LLVM toolchain copy |
+| `/root/linux-apfs-rw` | APFS driver (git repository) |
+| `/home/emilelu/k60-work` | WSL-side working directory |
+| `<workspace>` | **main workspace** (Windows E: drive) |
 
 ---
 
-## 4. 构建与刷机流程
+## 4. Build and flash flow
 
-| 步骤 | 命令/脚本 |
+| Step | Command/script |
 |---|---|
-| 构建内核 | `<workspace>/scratch/buildv15.sh`（≈200 秒）|
-| 打包镜像 | `<workspace>/scratch/packv15.sh` |
-| 刷机+抓日志 | `<workspace>\usb-a-stage\scripts\boot-and-capture.ps1` |
-| 构建树输出 | `/opt/k60/trees/k60build/out-baseline/mondrian/ipados-16.6.1-20G81/mondrian/` |
-| 镜像输出 | `<workspace>\usb-a-stage\out\boot-v15-20261108.img` |
+| Build the kernel | `<workspace>/scratch/buildv15.sh` (≈200 seconds) |
+| Pack the image | `<workspace>/scratch/packv15.sh` |
+| Flash + capture log | `<workspace>\usb-a-stage\scripts\boot-and-capture.ps1` |
+| Build tree output | `/opt/k60/trees/k60build/out-baseline/mondrian/ipados-16.6.1-20G81/mondrian/` |
+| Image output | `<workspace>\usb-a-stage\out\boot-v15-20261108.img` |
 
-### 后台构建（避免超时）
+### Background build (to avoid a timeout)
 
 ```bash
 setsid nohup bash /tmp/bNNNNN.sh > /tmp/bNNNNN.out 2>&1 < /dev/null &
 ```
 
-### 验收标准
+### Acceptance standard
 
 ```
-patches applied: 211    ← 补丁数
+patches applied: 211    ← patch count
 BUILD OK
 kernel.macho sha256 <hash>
 ```
 
 ---
 
-## 5. 仓库位置（详见 REPO-INVENTORY.md）
+## 5. Repository locations (details in REPO-INVENTORY.md)
 
-| 位置 | 仓库数 |
+| Location | Repositories |
 |---|---|
 | `E:\hackios` | 15 |
 | `<workspace>\references` | 23 |
 | `<workspace>\forks-review` | 3 |
 | `<android-sdk>\k60-ios` | 6 |
 | WSL `/root` | 1 |
-| **合计** | **48** |
+| **Total** | **48** |
 
-**主仓**：`<repo>`（分支 `fix/k60-measured-high-window`）
+**Main repository**: `<repo>` (branch `fix/k60-measured-high-window`)
 
 ---
 
-## 6. 外部参考源
+## 6. External reference sources
 
-| 源 | 用途 |
+| Source | Purpose |
 |---|---|
-| `<workspace>\UniXNU-zizhan` | **同 SoC SM8475 超集，第一优先参考** |
-| `<workspace>\references\yibiya-upstream` | fork，`upstream-fix` 分支（采纳分析见 YIBIYA-PICK.md）|
-| `<workspace>\impl\touch-protocol\refs\` | **完整官方 Goodix BerlinD 驱动源码** |
-| `<workspace>\references\ruby-bringup` | GT9916R 触摸（K60 同款芯片）|
+| `<workspace>\UniXNU-zizhan` | **same-SoC SM8475 superset, first-priority reference** |
+| `<workspace>\references\yibiya-upstream` | fork, `upstream-fix` branch (adoption analysis in YIBIYA-PICK.md) |
+| `<workspace>\impl\touch-protocol\refs\` | **complete official Goodix BerlinD driver source** |
+| `<workspace>\references\ruby-bringup` | GT9916R touch (same chip as the K60) |
 
 ---
 
-## 7. 用户反复交代过、必须记住的硬事实
+## 7. Hard facts the user has repeated and you must remember
 
-1. **K60 = SM8475**，与 zizhan 同 SoC，与 ruby 同触摸芯片 GT9916R
-2. **zizhan 触摸是 ST FTS 不是 Goodix** —— 只能参考总线/电源，协议层用 ruby
-3. **300 秒自动复位是自动化调试设计，不要关**
-4. **ADB 状态可以 `adb reboot bootloader`**
-5. **Mac 可 SSH**（凭据见上），用于构建 userland/GPU 用户态
-6. **WSL 网关会变**，git 代理要动态探测
-7. **本仓库 `yibiya/UniXNU-mondrian` 是 fork 参考源**，需定期 cherry-pick
-8. **每次开工先 pull 所有仓库到最新**（定时任务每日两次已建）
+1. **K60 = SM8475**, same SoC as zizhan, same touch chip GT9916R as ruby
+2. **zizhan touch is ST FTS, not Goodix** — only the bus/power is a reference, use ruby for the protocol layer
+3. **The 300-second auto reset is the automated debug design, do not turn it off**
+4. **An ADB state can `adb reboot bootloader`**
+5. **The Mac is reachable over SSH** (credentials above), used to build userland/GPU userland
+6. **The WSL gateway changes**, so the git proxy must be probed dynamically
+7. **This repository's `yibiya/UniXNU-mondrian` is the fork reference source**, cherry-pick from it regularly
+8. **Pull every repository to latest before starting work** (a scheduled task already runs twice a day)

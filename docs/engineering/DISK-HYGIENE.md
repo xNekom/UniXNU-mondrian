@@ -1,48 +1,55 @@
-# 磁盘卫生（空间门禁与回收流程）
+# Disk hygiene (space gate and reclamation procedure)
 
-这条规矩是因为同一件事被提醒了三次才写下来的：构建跑到一半磁盘满、`/opt/k60/trees`
-每棵线各留一份 17–18 GiB 的旧 `out-*`、`E:\k60-work\scratch` 里躺着
-24,141,365,248 B 的 `data-window.img`（一次性副本，构建从未引用）。清理总是等用户开口才开始。
+This rule was only written down after the same thing had to be pointed out three times: a build
+running out of disk halfway, `/opt/k60/trees` keeping one stale `out-*` of 17–18 GiB per line, and
+`E:\k60-work\scratch` sitting on a 24,141,365,248 B `data-window.img` (a one-off copy the build
+never referenced). Cleanup always started only once the user spoke up.
 
-现在的做法：**门禁自己看**。`scripts/check-disk-space.py` 和别的门禁一起跑（`hard-41`），
-不通过就 `❌ 阻断`，不需要任何人提醒。
+The current approach: **the gate looks for itself**. `scripts/check-disk-space.py` runs with the
+other gates (`hard-41`) and prints `❌ 阻断` when it fails, without anyone having to remind it.
 
-## 1. 门禁判据
+## 1. Gate criteria
 
-| 位置 | 阻断线 | 提醒线 |
+| Location | Block line | Warn line |
 | --- | --- | --- |
-| `E:`（仓库、`k60-work`） | 可用 < 8 GiB | 可用 < 25 GiB |
-| `D:`（WSL 虚拟盘所在） | 可用 < 10 GiB | 可用 < 30 GiB |
-| WSL 根分区 `/` | 可用 < 12 GiB | 可用 < 30 GiB |
-| WSL 虚拟盘 vs 盘内数据 | — | 虚拟盘比数据大 > 30 GiB（说明删掉的文件没还给 Windows） |
+| `E:` (repository, `k60-work`) | free < 8 GiB | free < 25 GiB |
+| `D:` (where the WSL virtual disk lives) | free < 10 GiB | free < 30 GiB |
+| WSL root partition `/` | free < 12 GiB | free < 30 GiB |
+| WSL virtual disk vs data inside it | — | virtual disk more than 30 GiB larger than the data (which means deleted files were never given back to Windows) |
 
 ```bash
-python3 scripts/check-disk-space.py            # 全部
+python3 scripts/check-disk-space.py            # everything
 python3 scripts/check-disk-space.py --vhdx-only
-python3 scripts/tests/test-check-disk-space.py # 16 例
+python3 scripts/tests/test-check-disk-space.py # 16 cases
 ```
 
-「虚拟盘 vs 数据」这一行是关键：2026-11-17 那天 WSL 里只剩 60 GiB 数据，虚拟盘却是
-161.53 GB —— 空间不是被数据占着，是被删除后没有回收的块占着。
+The "virtual disk vs data" row is the key one: on 2026-11-17 the WSL side held only 60 GiB of data
+while the virtual disk was 161.53 GB — the space was not held by data, it was held by blocks that
+were deleted and never reclaimed.
 
-## 2. 回收顺序（从便宜到贵）
+## 2. Reclamation order (cheapest first)
 
-1. **`fstrim`**：`wsl -u root -e bash -lc 'fstrim -av'`。把已删除块告诉虚拟盘。
-2. **删可再生产物**：`/opt/k60/trees/*-out`、`/opt/k60/trees/k60build/out-*` 里除当前
-   `K60_OUT` 以外的目录；`E:\k60-work\artifacts` 里同一系列只留最新一两张。
-   判据是「能不能从仓库 + `build-strict.sh` 重建」，不是「看起来没用」。
-3. **删一次性副本**：任何 `*.img` / `*.bin` 只要构建与门禁都不引用就可以删；
-   删之前 `grep -rn '<文件名>' --include=*.py --include=*.sh --include=*.toml` 确认零引用，
-   并在 `docs/YIBIYA-FORK-REFERENCE.md` 之类登记处标注删除日期。
-4. **压虚拟盘**（见下节）。这一步才真正把空间还给 Windows。
+1. **`fstrim`**: `wsl -u root -e bash -lc 'fstrim -av'`. Tells the virtual disk about the deleted
+   blocks.
+2. **Delete regenerable artefacts**: directories under `/opt/k60/trees/*-out`,
+   `/opt/k60/trees/k60build/out-*` other than the current `K60_OUT`; in `E:\k60-work\artifacts`
+   keep only the newest one or two images of a series. The criterion is "can this be rebuilt from
+   the repository + `build-strict.sh`", not "it looks useless".
+3. **Delete one-off copies**: any `*.img` / `*.bin` can go as long as neither the build nor a gate
+   references it; before deleting, run
+   `grep -rn '<filename>' --include=*.py --include=*.sh --include=*.toml` to confirm zero
+   references, and note the deletion date in a register such as `docs/YIBIYA-FORK-REFERENCE.md`.
+4. **Compact the virtual disk** (see the next section). This is the step that actually gives the
+   space back to Windows.
 
-## 3. 压 WSL 虚拟盘（需要管理员）
+## 3. Compacting the WSL virtual disk (needs administrator)
 
-虚拟盘在 `D:\Android\wsl\Ubuntu-24.04\ext4.vhdx`。`diskpart` 必须提权，非管理员运行会
-**静默失败并留下 attach 状态**，之后 `wsl --manage --set-sparse` 一直报
-`ERROR_SHARING_VIOLATION`，连 WSL 都起不来（2026-11-17 实际踩过）。
+The virtual disk is at `D:\Android\wsl\Ubuntu-24.04\ext4.vhdx`. `diskpart` must be elevated; run
+without administrator it **fails silently and leaves the disk attached**, after which
+`wsl --manage --set-sparse` keeps reporting `ERROR_SHARING_VIOLATION` and even WSL will not start
+(hit for real on 2026-11-17).
 
-脚本 `compact-vhdx.txt`（每行一条）：
+The script `compact-vhdx.txt` (one command per line):
 
 ```
 select vdisk file="D:\Android\wsl\Ubuntu-24.04\ext4.vhdx"
@@ -53,13 +60,13 @@ compact vdisk
 detach vdisk
 ```
 
-执行（UAC 会弹窗）：
+Run it (UAC will prompt):
 
 ```powershell
 Start-Process -FilePath diskpart -ArgumentList '/s','<path>\compact-vhdx.txt' -Verb RunAs -Wait
 ```
 
-跑完再开 sparse 并 trim：
+Then turn on sparse and trim:
 
 ```powershell
 wsl --shutdown
@@ -71,14 +78,17 @@ wsl -u root -e bash -lc 'fstrim -av'
 fsutil sparse queryflag "D:\Android\wsl\Ubuntu-24.04\ext4.vhdx"
 ```
 
-实测：161.53 GB → 62.05 GB，`D:` 可用 83.6 → 183 GiB。
-（`--set-sparse` 会提示 "Sparse VHDs are currently experimental"，属正常。）
+Measured: 161.53 GB → 62.05 GB, `D:` free 83.6 → 183 GiB.
+(`--set-sparse` prints "Sparse VHDs are currently experimental"; that is normal.)
 
-## 4. 常见坑
+## 4. Common pitfalls
 
-- `ls -la` 给的是逻辑大小，判断真实占用要看 `fsutil sparse queryflag` 与 `Get-PSDrive`。
-- MSYS 下 `powershell -NoProfile -Command` 会把 `$_` 吃掉（`Missing argument in parameter list`），
-  复杂脚本一律写 `.ps1` 再用 `-ExecutionPolicy Bypass -File` 跑。
-- `wsl --manage --set-sparse` 必须在 `wsl --shutdown` 之后、且虚拟盘没有被 attach 时执行。
-- 删除前先确认不是 `build-strict.sh --fd` 的 FD、不是当前 `K60_OUT` / `K60_DEVICE_INPUT`、
-  不是刚上机那张图的证据目录。
+- `ls -la` gives the logical size; to judge the real occupancy look at `fsutil sparse queryflag`
+  and `Get-PSDrive`.
+- Under MSYS, `powershell -NoProfile -Command` swallows `$_`
+  (`Missing argument in parameter list`); always write a complex script as a `.ps1` and run it with
+  `-ExecutionPolicy Bypass -File`.
+- `wsl --manage --set-sparse` must run after `wsl --shutdown` and while the virtual disk is not
+  attached.
+- Before deleting, confirm it is not the FD of `build-strict.sh --fd`, not the current `K60_OUT` /
+  `K60_DEVICE_INPUT`, and not the evidence directory of the image just booted on device.

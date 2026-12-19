@@ -1,13 +1,13 @@
-# memory/RESEARCH.md —— 内存布局与跨板边界（K60 mondrian / SM8475）
+# memory/RESEARCH.md — memory layout and cross-board boundaries (K60 mondrian / SM8475)
 
-> **结论层。** 证据行在 [REFERENCE-INDEX.md 第 12 节](../REFERENCE-INDEX.md)（12.1 DDR 保留区 / 12.2 寄存器窗口 / 12.3 固件与启动配置）与 9.1（liuqin 交叉验证）。
-> 主数据源：`uefi-mondrian/Platforms/Xiaomi/mondrianPkg/Library/MemoryMapLib/MemoryMapLib.c`（2026-10-27 实测生成）+ 设备 6033dbec 的 live FDT。
-> 第 5 节说明这两份数据源本身从哪来（`uefiplat.cfg` 已删、`FdtBlob` 是 mainline 派生），**引用地址前先读第 5 节**。
-> **本文的目的不是复述地址，而是划出「哪些值可以跨板用、哪些一抄就崩」的边界。**
+> **Conclusion layer.** The evidence rows are in [REFERENCE-INDEX.md section 12](../REFERENCE-INDEX.md) (12.1 DDR reserved regions / 12.2 register windows / 12.3 firmware and boot configuration) and 9.1 (liuqin cross-check).
+> Primary data source: `uefi-mondrian/Platforms/Xiaomi/mondrianPkg/Library/MemoryMapLib/MemoryMapLib.c` (measured generation 2026-10-27) + the live FDT of device 6033dbec.
+> Section 5 explains where those two data sources themselves come from (`uefiplat.cfg` has been deleted, `FdtBlob` is mainline-derived), **read section 5 before quoting an address**.
+> **The purpose of this document is not to restate addresses but to draw the boundary of "which values can be used across boards and which collapse the moment you copy them".**
 
-## 1. DDR 保留区（会挡住别人写代码的那些）
+## 1. DDR reserved regions (the ones that block other people's code)
 
-| 名称 | 基址 | 大小 | 结束 | 来源行 |
+| Name | Base | Size | End | Source line |
 |---|---|---|---|---|
 | `video_region` | 0x85700000 | 0x00700000 | 0x85E00000 | `MemoryMapLib.c:22` |
 | `SMEM` | 0x80900000 | 0x00200000 | 0x80B00000 | `:19` |
@@ -15,93 +15,93 @@
 | `adsp_region` | **0x9FD00000** | **0x03100000** | 0xA2E00000 | `:34` |
 | `xbl_ramdump` / `xbl_sc` | 0xA6B80000 / 0xA6E00000 | 0x00280000 / 0x00040000 | — | `:35-36` |
 | `ramoops` | 0xA7000000 | 0x00400000 | 0xA7400000 | `:38` |
-| `ABL Staging` | 0xA8300000 | 0x0FD00000 | 0xB8000000 | `:51`（注释 `:39-50`：ABL 在此停 DTB 与拼接 initrd，**无 descriptor 时 level-2 translation fault**） |
+| `ABL Staging` | 0xA8300000 | 0x0FD00000 | 0xB8000000 | `:51` (comment `:39-50`: ABL parks the DTB here and concatenates the initrd; **without the descriptor you get a level-2 translation fault**) |
 | `Display Reserved` | 0xB8000000 | 0x02B00000 | 0xBB000000 | `:52` |
 | `Kernel` | 0xBB000000 | 0x0C000000 | 0xC7000000 | `:75` |
-| `DXE Heap` | 0xC7000000 | 0x18000000 | 0xDF000000 | `:83`（注释 `:76-82`：DarwinBoot 需要**一段连续 256 MiB**；堆给到 320 MiB 时最大连续 run 只有 0xF0A0000） |
-| `XNU High Arena` | 0x900000000 | 0x140000000 | 0xA40000000 | `:94`（注释 `:85-93`：高 DDR 在 >= 0x800000000，`[0x100000000,0x800000000)` 是**空洞**；只暴露实测连续的 8 GiB） |
+| `DXE Heap` | 0xC7000000 | 0x18000000 | 0xDF000000 | `:83` (comment `:76-82`: DarwinBoot needs **one contiguous 256 MiB**; when the heap is given 320 MiB the largest contiguous run is only 0xF0A0000) |
+| `XNU High Arena` | 0x900000000 | 0x140000000 | 0xA40000000 | `:94` (comment `:85-93`: high DDR starts at >= 0x800000000, `[0x100000000,0x800000000)` is a **hole**; only the 8 GiB measured as contiguous is exposed) |
 
-三条可以当校验用的**首尾相接**关系（写新映射前先对一遍，错一个就说明表被改坏了）：
+Three **back-to-back** relations you can use as a check (run through them before writing a new mapping; if one is off, the table has been corrupted):
 
-1. `ABL Staging` 结束 = `Display Reserved` 开始 = `0xB8000000`；
-2. `Display Reserved` 结束 = `Kernel` 开始 = `0xBB000000`；
-3. `Kernel` 结束 = `DXE Heap` 开始 = `0xC7000000`。
+1. `ABL Staging` end = `Display Reserved` start = `0xB8000000`;
+2. `Display Reserved` end = `Kernel` start = `0xBB000000`;
+3. `Kernel` end = `DXE Heap` start = `0xC7000000`.
 
-## 2. 寄存器区窗口（AP 视角的 MMIO 归属）
+## 2. Register window regions (MMIO ownership from the AP's view)
 
-| 名称 | 基址 | 大小 | 来源行 | 谁在用 |
+| Name | Base | Size | Source line | Who uses it |
 |---|---|---|---|---|
-| `QUP` | 0x00800000 | 0x00300000 | `:103` | 触摸 GENI SPI `0x990000` 在其内 |
-| `USB` | 0x0A600000 | 0x00200000 | `:108` | DWC3（REFERENCE-INDEX 第 10 节） |
-| `AOSS` | 0x0B000000 | 0x04000000 | `:109` | `kAoss=0xc300000` 在其内（音频 ADSP 线） |
-| `TLMM` | 0x0F000000 | 0x01000000 | `:110` | 所有 GPIO（触摸 / 面板 / BT 使能脚） |
-| `SMMU` | 0x15000000 | **0x00200000** | `:111` | UFS / 显示等 Dma 通路；**Pong 驱动只映射 1 MiB** |
-| `APSS_HM` | 0x17000000 | 0x02000000 | `:112` | RPMh RSC `0x17a00000` 在其内（供电线最贵的阻塞点，见 REFERENCE-INDEX 14.1） |
-| `PMIC ARB SPMI` | 0x0C400000 | 0x2800000 | `:65` | PMIC 寄存器访问（REFERENCE-INDEX 3.3） |
+| `QUP` | 0x00800000 | 0x00300000 | `:103` | the touch GENI SPI `0x990000` is inside it |
+| `USB` | 0x0A600000 | 0x00200000 | `:108` | DWC3 (REFERENCE-INDEX section 10) |
+| `AOSS` | 0x0B000000 | 0x04000000 | `:109` | `kAoss=0xc300000` is inside it (audio ADSP line) |
+| `TLMM` | 0x0F000000 | 0x01000000 | `:110` | every GPIO (touch / panel / BT enable pins) |
+| `SMMU` | 0x15000000 | **0x00200000** | `:111` | UFS / display and other DMA paths; **the Pong driver maps only 1 MiB** |
+| `APSS_HM` | 0x17000000 | 0x02000000 | `:112` | RPMh RSC `0x17a00000` is inside it (the most expensive blocker on the power line, see REFERENCE-INDEX 14.1) |
+| `PMIC ARB SPMI` | 0x0C400000 | 0x2800000 | `:65` | PMIC register access (REFERENCE-INDEX 3.3) |
 
-## 3. 跨板边界：哪些能抄、哪些不能
+## 3. Cross-board boundaries: what can be copied and what cannot
 
-对照板是 **liuqin**（Xiaomi Pad 6 Pro，同 SM8475），数值来自它的 stock 固件 + live FDT，明细见 REFERENCE-INDEX 9.1。
+The reference board is **liuqin** (Xiaomi Pad 6 Pro, same SM8475); its values come from its stock firmware + live FDT, details in REFERENCE-INDEX 9.1.
 
-| 区域 | 跨板结论 | 依据 |
+| Region | Cross-board conclusion | Basis |
 |---|---|---|
-| `adsp_region` 0x9FD00000+0x3100000 | **可抄（两板同值）** | `liuqin-hardware.md:21` ↔ `MemoryMapLib.c:34` |
-| `ramoops` 0xA7000000+0x400000 | **可抄（两板同值）** | `liuqin-hardware.md:19` ↔ `MemoryMapLib.c:38` |
-| `xbl_ramdump` / `xbl_sc` | **可抄（两板同值）** | `liuqin-hardware.md:20` ↔ `MemoryMapLib.c:35-36` |
-| `Display Reserved` 0xB8000000+0x2B00000 | **可抄（两板同值）** | `liuqin-hardware.md:18` ↔ `MemoryMapLib.c:52` |
-| `DXE Heap` | **绝不可抄**：K60 `0xC7000000+0x18000000` vs liuqin `0xF8000000+0x7C00000` | `MemoryMapLib.c:83` ↔ `liuqin-hardware.md:40` |
-| `Kernel` 0xBB000000+0xC000000 | **绝不可抄**：K60 `0xBB000000+0x0C000000` vs liuqin `0xA8000000+0x10000000`，差 0x13000000 | `MemoryMapLib.c:75` ↔ `liuqin-hardware.md:39` |
-| `UEFI FD` 窗口 | **形状可抄、位置不可抄**：K60 挪到 `0xA7400000+0x300000` 以避开 ramoops（`uefi-mondrian/Resources/Configs/mondrian.toml:9-13`，注意**不在** `mondrianPkg/` 下），liuqin 是 `0xA7000000+0x400000`（+ Reserved `0xA7400000+0x200000`） | 两板都自洽，但布局不同 |
-| `SMMU` 窗口 | **长度不可抄**：K60 2 MiB（`MemoryMapLib.c:111`），Pong 驱动映射 1 MiB | `PongUfsTransport.cpp:190` |
-| ADSP 基址 | **不可抄 Pong 的**：K60 `0x9FD00000`，Pong 是另一个值（REFERENCE-INDEX 14.2） | 两处独立记录 |
+| `adsp_region` 0x9FD00000+0x3100000 | **copyable (same value on both boards)** | `liuqin-hardware.md:21` ↔ `MemoryMapLib.c:34` |
+| `ramoops` 0xA7000000+0x400000 | **copyable (same value on both boards)** | `liuqin-hardware.md:19` ↔ `MemoryMapLib.c:38` |
+| `xbl_ramdump` / `xbl_sc` | **copyable (same value on both boards)** | `liuqin-hardware.md:20` ↔ `MemoryMapLib.c:35-36` |
+| `Display Reserved` 0xB8000000+0x2B00000 | **copyable (same value on both boards)** | `liuqin-hardware.md:18` ↔ `MemoryMapLib.c:52` |
+| `DXE Heap` | **never copy**: K60 `0xC7000000+0x18000000` vs liuqin `0xF8000000+0x7C00000` | `MemoryMapLib.c:83` ↔ `liuqin-hardware.md:40` |
+| `Kernel` 0xBB000000+0xC000000 | **never copy**: K60 `0xBB000000+0x0C000000` vs liuqin `0xA8000000+0x10000000`, a difference of 0x13000000 | `MemoryMapLib.c:75` ↔ `liuqin-hardware.md:39` |
+| `UEFI FD` window | **the shape is copyable, the location is not**: K60 moved to `0xA7400000+0x300000` to avoid ramoops (`uefi-mondrian/Resources/Configs/mondrian.toml:9-13`, note **not** under `mondrianPkg/`), liuqin is `0xA7000000+0x400000` (+ Reserved `0xA7400000+0x200000`) | both boards are self-consistent, but the layouts differ |
+| `SMMU` window | **the length cannot be copied**: K60 2 MiB (`MemoryMapLib.c:111`), the Pong driver maps 1 MiB | `PongUfsTransport.cpp:190` |
+| ADSP base | **do not copy Pong's**: K60 `0x9FD00000`, Pong is another value (REFERENCE-INDEX 14.2) | two independent records |
 
-**一句话规则**：DDR 保留区里「固件/协处理器共享的」跨板往往同值；「给 OS 装载器自己分配的」（Kernel、DXE Heap、UEFI FD）**必须逐板取**，因为它们取决于该板 UEFI 的 `MemoryMapLib` 与 DarwinBoot 的连续段要求。
+**One-sentence rule**: in the DDR reserved regions, the ones "shared by firmware/coprocessor" usually have the same value across boards; the ones "allocated to the OS loader itself" (Kernel, DXE Heap, UEFI FD) **must be taken board by board**, because they depend on that board's UEFI `MemoryMapLib` and on DarwinBoot's contiguous-segment requirement.
 
-## 4. 启动链上的三个硬约束（改内存表前必读）
+## 4. Three hard constraints on the boot chain (read before touching the memory table)
 
-1. **ABL Staging 必须存在且连续**：`MemoryMapLib.c:39-50` 注释说明 ABL 在这里停 DTB 并拼接 initrd，缺 descriptor 时报 level-2 translation fault——即 `0xA8300000+0x0FD00000` 不是「留白」，是 ABL 的运行区。
-2. **UEFI FD 挪位是为了避 ramoops**：`Resources/Configs/mondrian.toml:9` 原文注释（ramoops 占 0xA7000000，FD 挪到 0xA7400000），`MemoryMapLib.c:63` 的 `UEFI FD 0xA7400000 + 0x300000` 与之对应。动 ramoops 或 FD 任一处，另一处必须同步。
-3. **DarwinBoot 需要一段连续 256 MiB**，且高 DDR 从 `0x800000000` 起、`[0x100000000,0x800000000)` 是空洞；`XNU High Arena` 只暴露实测连续的 8 GiB（`MemoryMapLib.c:76-94`）。任何「把别的东西塞进 DXE Heap 区间」的想法先读这三行注释。
+1. **ABL Staging must exist and be contiguous**: the comment at `MemoryMapLib.c:39-50` explains that ABL parks the DTB here and concatenates the initrd, and that a missing descriptor reports a level-2 translation fault — i.e. `0xA8300000+0x0FD00000` is not "blank space", it is ABL's runtime area.
+2. **The UEFI FD moved to avoid ramoops**: the verbatim comment at `Resources/Configs/mondrian.toml:9` (ramoops occupies 0xA7000000, so the FD moved to 0xA7400000), which corresponds to `UEFI FD 0xA7400000 + 0x300000` at `MemoryMapLib.c:63`. Touch either ramoops or the FD and the other must be updated in the same change.
+3. **DarwinBoot needs one contiguous 256 MiB**, and high DDR starts at `0x800000000` with `[0x100000000,0x800000000)` a hole; `XNU High Arena` exposes only the measured-contiguous 8 GiB (`MemoryMapLib.c:76-94`). Read those three comment lines before any idea of "putting something else inside the DXE Heap range".
 
-## 5. 内存表与 DTB 的来源：改之前先确认你改的是哪一份
+## 5. Where the memory table and the DTB come from: confirm which copy you are editing
 
-### 5.1 内存表的唯一权威是 `MemoryMapLib.c`，不是 `uefiplat.cfg`
+### 5.1 The only authority for the memory table is `MemoryMapLib.c`, not `uefiplat.cfg`
 
-`Platforms/Xiaomi/mondrianPkg/RawFiles/uefiplat.cfg` **已被删除**：提交 `43e245ea16b4dfa57c4295739b8fc1eb9d11a0a6`（"mondrian: repo hygiene (Mu patch list, dead files, panel note, gitignore)"，2026-10-28）把它连同 `MemoryMapLib.c.pong-orig` 一起删掉，`RawFiles/` 现在是空目录（0 个文件），`git grep uefiplat` 在全树**零命中**。`mondrian.dsc:83` 只编 `MemoryMapLib|mondrianPkg/Library/MemoryMapLib/MemoryMapLib.inf`，所以**内存表的唯一权威是 `MemoryMapLib.c`**。
+`Platforms/Xiaomi/mondrianPkg/RawFiles/uefiplat.cfg` **has been deleted**: commit `43e245ea16b4dfa57c4295739b8fc1eb9d11a0a6` ("mondrian: repo hygiene (Mu patch list, dead files, panel note, gitignore)", 2026-10-28) deleted it together with `MemoryMapLib.c.pong-orig`; `RawFiles/` is now an empty directory (0 files) and `git grep uefiplat` has **zero hits** across the whole tree. `mondrian.dsc:83` compiles only `MemoryMapLib|mondrianPkg/Library/MemoryMapLib/MemoryMapLib.inf`, so **the only authority for the memory table is `MemoryMapLib.c`**.
 
-旧快照仍可恢复（`git show 43e245e^:Platforms/Xiaomi/mondrianPkg/RawFiles/uefiplat.cfg`，81 行，`Version = 3`、`MaxMemoryRegions = 74`），但**不要引用它的数值**：它写着 `Kernel 0xBB000000+0x10000000`、`DXE Heap 0xCB000000+0x4000000`，而现行 `MemoryMapLib.c:75` 是 `Kernel 0xBB000000+0x0C000000`、`:83` 是 `DXE Heap 0xC7000000+0x18000000`。它是 2026-10-27 从 live FDT 生成的**历史快照**，之后内核窗口与 DXE 堆都被重新划过。
+The old snapshot can still be recovered (`git show 43e245e^:Platforms/Xiaomi/mondrianPkg/RawFiles/uefiplat.cfg`, 81 lines, `Version = 3`, `MaxMemoryRegions = 74`), but **do not quote its numbers**: it says `Kernel 0xBB000000+0x10000000` and `DXE Heap 0xCB000000+0x4000000`, whereas the current `MemoryMapLib.c:75` says `Kernel 0xBB000000+0x0C000000` and `:83` says `DXE Heap 0xC7000000+0x18000000`. It is a **historical snapshot** generated from the live FDT on 2026-10-27; the kernel window and the DXE heap were redrawn afterwards.
 
-### 5.2 本板跑的是编进固件的 mainline 派生 DTB，不是厂商 DTB
+### 5.2 This board runs the mainline-derived DTB compiled into the firmware, not the vendor DTB
 
-`mondrian.fdf:114` 把 `mondrianPkg/FdtBlob/sm8475-xiaomi-mondrian.dtb`（480,692 B，sha256 `d09f4f10bb84d0e5481433b61bc969ea31b793ead394da18a5363d2e9d4b655c`）作为 `FILE FREEFORM = 25462CDA-221F-47DF-AC1D-259CFAA4E326` / `SECTION UI = "DeviceTreeBlob"` 编进固件，由 `EmbeddedPkg/Drivers/DtPlatformDxe` 消费；`FdtBlob/Source.txt`（全文仅 2 行）写明它来自 `https://github.com/sm8450-mainline/linux` 的 `tyalie` 分支，并加了 `usb-role-switch` 修 USB OTG Mode——注意原文 `Source.txt:2` 的措辞是 `With usb-role-switch; added on line 1003 to fix USB OTG Mode`，其中的 **1003 是上游 DTS 的行号，不是 `Source.txt` 的行号**（该文件只有 2 行，别去 grep `Source.txt:1003`）。
+`mondrian.fdf:114` compiles `mondrianPkg/FdtBlob/sm8475-xiaomi-mondrian.dtb` (480,692 B, sha256 `d09f4f10bb84d0e5481433b61bc969ea31b793ead394da18a5363d2e9d4b655c`) into the firmware as `FILE FREEFORM = 25462CDA-221F-47DF-AC1D-259CFAA4E326` / `SECTION UI = "DeviceTreeBlob"`, where `EmbeddedPkg/Drivers/DtPlatformDxe` consumes it; `FdtBlob/Source.txt` (2 lines in total) states that it comes from the `tyalie` branch of `https://github.com/sm8450-mainline/linux` with `usb-role-switch` added to fix USB OTG Mode — note that the wording of `Source.txt:2` is `With usb-role-switch; added on line 1003 to fix USB OTG Mode`, in which **1003 is a line number in the upstream DTS, not a line number in `Source.txt`** (that file has only 2 lines, do not go and grep `Source.txt:1003`).
 
-### 5.3 两棵 DTB 的差异：保留区可互换，面板不可
+### 5.3 The difference between the two DTBs: reserved regions are interchangeable, panels are not
 
-| | 树内 `FdtBlob/sm8475-xiaomi-mondrian.dtb` | 设备 `live-6033dbec-fdt.dtb` |
+| | in-tree `FdtBlob/sm8475-xiaomi-mondrian.dtb` | device `live-6033dbec-fdt.dtb` |
 |---|---|---|
-| 节点数 | 3,034 | 4,206 |
-| `/reserved-memory` 带 reg 区域 | 36 | 38 |
-| `mdss@ae00000` 直接子节点 | 4 | 34 |
-| 其中 DSI 面板节点 | **0** | **30** |
+| Node count | 3,034 | 4,206 |
+| `/reserved-memory` regions with reg | 36 | 38 |
+| `mdss@ae00000` direct child nodes | 4 | 34 |
+| of which DSI panel nodes | **0** | **30** |
 
-- **保留区**：36 条同名区域**地址与大小逐条相同**，无「同名不同址」。live 侧只多 `ramoops@0xa7000000` 与 `splash_region`（运行时才写死地址；树内 `ramoops_region` 的 `alloc-ranges` 是全 0/全 F 的动态分配）。→ 查保留区两棵可互换，**要写死地址就用 live 侧**。
-- **面板**：树内 DTB 的 `mdss` 只有 4 个直接子节点（`qcom,platform-supply-entries` 与三个 `qcom,sde-*-blocks`），**一个面板都没有**；m11a 的 init 串只存在于 live DTB 或 `dispdcbx` 分区。做显示不要指望树内 DTB（见 `display/RESEARCH.md` 1.1）。
-- **`/chosen`**：只差 `kaslr-seed`、`linux,initrd-start/end` 三个运行时字段，`bootargs` 前缀两边完全相同。
+- **Reserved regions**: the 36 same-named regions have **identical addresses and sizes line by line**, with no "same name, different address". The live side only adds `ramoops@0xa7000000` and `splash_region` (the address is hard-wired only at runtime; the in-tree `ramoops_region` has all-0/all-F `alloc-ranges`, i.e. dynamic allocation). → for looking up reserved regions the two are interchangeable, **but if you need a hard-wired address use the live side**.
+- **Panels**: the in-tree DTB's `mdss` has only 4 direct child nodes (`qcom,platform-supply-entries` and three `qcom,sde-*-blocks`), **not a single panel**; m11a's init string exists only in the live DTB or the `dispdcbx` partition. Do not count on the in-tree DTB for display work (see `display/RESEARCH.md` 1.1).
+- **`/chosen`**: only `kaslr-seed` and `linux,initrd-start/end` differ, three runtime fields; the `bootargs` prefix is byte-identical on both sides.
 
-复现：`/mnt/e/k60-work/scratch/refmine/treeparse.py`（纯 Python FDT 解析器；头字段顺序 magic、totalsize、**off_struct**、**off_strings**、off_rsv、version、last_comp、bootcpuid、**size_strings**、**size_struct**；BEGIN_NODE 的 name 与 PROP 值之后都要 4 字节对齐）、`resmem.py`、`dtbdiff.py`、`mdss_count.py`。**不要用 `fdt_dump.txt` 做逐字节比对——它会截断长 hex 串。**
+Reproduction: `/mnt/e/k60-work/scratch/refmine/treeparse.py` (a pure-Python FDT parser; header field order magic, totalsize, **off_struct**, **off_strings**, off_rsv, version, last_comp, bootcpuid, **size_strings**, **size_struct**; both the BEGIN_NODE name and the PROP value are followed by 4-byte alignment), `resmem.py`, `dtbdiff.py`, `mdss_count.py`. **Do not use `fdt_dump.txt` for byte-by-byte comparison — it truncates long hex strings.**
 
-## 6. 使用规则
+## 6. Rules of use
 
-1. 新增/修改一个区域 = 改 `MemoryMapLib.c` + 核对本文的三条首尾相接关系 + 在 REFERENCE-INDEX 12.1 补一行证据（带行号）。
-2. 引用本表时**带行号**，不要只写地址：地址本身没有可信度，行号才有。
-3. 跨板对照一律标注来源板；只有第 3 节表格里标「可抄」的四条允许直接用于 liuqin 之外的对照，其余必须重新取证。
+1. Adding/modifying a region = editing `MemoryMapLib.c` + checking the three back-to-back relations in this document + adding one evidence row (with line numbers) to REFERENCE-INDEX 12.1.
+2. **Cite line numbers** when referencing this table, do not write addresses alone: an address by itself carries no confidence, a line number does.
+3. Always label the source board on cross-board comparisons; only the four rows marked "copyable" in the section 3 table may be used directly for a comparison outside liuqin, everything else must be re-evidenced.
 
-## 7. 交叉引用
+## 7. Cross references
 
-- 证据行与 liuqin 明细：[`../REFERENCE-INDEX.md`](../REFERENCE-INDEX.md) 第 12 节、9.1、14.2
-- 显示占用 `Display Reserved` / `video_region`：[`display/RESEARCH.md`](../display/RESEARCH.md)（第 6 节）
-- UFS 用到的 SMMU 窗口：[`storage/RESEARCH.md`](../storage/RESEARCH.md)（第 1 节）
-- 12 GiB 与高窗计划（不是本文的证据来源，改动前先读）：`docs/plans/MEMORY-12G-PLAN.md`、`docs/audits/MEASURED-HIGH-WINDOW-2026-11-02.md`
-- 门禁数据源：`docs/research/SOURCES.toml` 的 `[subsystem.power]`、`[subsystem.display]`
-- 面板/DSI 与两棵 DTB 的面板缺口：[`display/RESEARCH.md`](../display/RESEARCH.md) 1.1、第 8 节
-- 跨板 `uefiplat.cfg` 普查（74 份，无一份含本板 DXE Heap/video_region）：[`REFERENCE-INDEX.md`](../REFERENCE-INDEX.md) 第 15 节
+- Evidence rows and liuqin details: [`../REFERENCE-INDEX.md`](../REFERENCE-INDEX.md) section 12, 9.1, 14.2
+- Display's use of `Display Reserved` / `video_region`: [`display/RESEARCH.md`](../display/RESEARCH.md) (section 6)
+- The SMMU window UFS uses: [`storage/RESEARCH.md`](../storage/RESEARCH.md) (section 1)
+- The 12 GiB and high-window plan (not an evidence source for this document, read before changing anything): `docs/plans/MEMORY-12G-PLAN.md`, `docs/audits/MEASURED-HIGH-WINDOW-2026-11-02.md`
+- Gate data source: `[subsystem.power]` and `[subsystem.display]` in `docs/research/SOURCES.toml`
+- Panel/DSI and the panel gap between the two DTBs: [`display/RESEARCH.md`](../display/RESEARCH.md) 1.1, section 8
+- Cross-board `uefiplat.cfg` survey (74 copies, not one carrying this board's DXE Heap/video_region): [`REFERENCE-INDEX.md`](../REFERENCE-INDEX.md) section 15

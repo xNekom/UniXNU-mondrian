@@ -1,20 +1,20 @@
-# 触摸供电：SPMI 直写方案（绕过 RSC）
+# Touch power: direct SPMI write plan (bypassing RSC)
 
-> 2026-11-09 20:17。这是触摸修复当前**唯一可行的技术路径**。
+> 2026-11-09 20:17. This is currently the **only viable technical path** for the touch fix.
 
-## 1. 问题
+## 1. Problem
 
-FDT 明确：触摸 VDD = `pm8350c_l2`（PM8350C 的 LDO2，1.8 V），
-由 `rpmh-regulator-ldoc2`（`qcom,rpmh-vrm-regulator`）管理。
+The FDT is explicit: touch VDD = `pm8350c_l2` (LDO2 of the PM8350C, 1.8 V),
+managed by `rpmh-regulator-ldoc2` (`qcom,rpmh-vrm-regulator`).
 
-**RPMh 稳压器只能通过 RPMh（RSC）写入**，而 `0x17a00000/0x17a20000`
-首读整机死（PITFALLS P-49 / HARD-RULES HR-01）。
+**An RPMh regulator can only be written through RPMh (RSC)**, and the first read of `0x17a00000/0x17a20000`
+kills the machine (PITFALLS P-49 / HARD-RULES HR-01).
 
-**后果**：XNU 侧无法给触摸 VDD 上电 → 芯片不应答任何 SPI 命令。
+**Consequence**: the XNU side cannot power the touch VDD → the chip answers no SPI command at all.
 
-## 2. 合法替代：PMIC 仲裁器（SPMI）
+## 2. Legitimate alternative: the PMIC arbiter (SPMI)
 
-FDT 提供独立的 SPMI 控制器：
+The FDT provides an independent SPMI controller:
 
 ```
 qcom,spmi@c42d000 {
@@ -31,54 +31,54 @@ qcom,spmi@c42d000 {
 };
 ```
 
-**它与 RSC（0x17a00000）完全独立**，访问它不违反 HR-01。
+**It is completely independent of RSC (0x17a00000)**, so accessing it does not violate HR-01.
 
-## 3. 实现步骤
+## 3. Implementation steps
 
-### 3.1 映射窗口（4 个，建议各 4 KiB）
+### 3.1 Map the windows (4 of them, 4 KiB each is suggested)
 ```c
 #define SPMI_CNFG_PHYS   0x0c42d000UL   /* 0x4000 */
-#define SPMI_CHNLS_PHYS  0x0c500000UL   /* 0x400000，只需前 64 KiB */
-#define SPMI_OBSRVR_PHYS 0x0c440000UL   /* 0x80000，只需前 4 KiB */
+#define SPMI_CHNLS_PHYS  0x0c500000UL   /* 0x400000, only the first 64 KiB is needed */
+#define SPMI_OBSRVR_PHYS 0x0c440000UL   /* 0x80000, only the first 4 KiB is needed */
 #define SPMI_CORE_PHYS   0x0c400000UL   /* 0x3000 */
 ```
-注意 io_submap 预算（P-63）：每个窗口只映射实际用到的 4 KiB。
+Mind the io_submap budget (P-63): map only the 4 KiB actually used per window.
 
-### 3.2 SPMI 写命令（PMIC arbiter 通道）
-典型的 PMIC arbiter 写序列（参考 Linux `spmi-pmic-arb.c`）：
-1. 选通道：`chnls + 0x0 + 0x1000*ch` 的 `CHAN_CMD` 寄存器
-2. 写 `CHAN_CMD = (opcode << 27) | (priority << 8) | ...`
-3. 写 `CHAN_DATA` 逐字节
-4. 轮询 `CHAN_STATUS` 的 DONE 位
-5. 读 `CHAN_STATUS` 的低 8 位拿错误码
+### 3.2 SPMI write command (PMIC arbiter channel)
+The typical PMIC arbiter write sequence (cf. Linux `spmi-pmic-arb.c`):
+1. select the channel: the `CHAN_CMD` register at `chnls + 0x0 + 0x1000*ch`
+2. write `CHAN_CMD = (opcode << 27) | (priority << 8) | ...`
+3. write `CHAN_DATA` byte by byte
+4. poll the DONE bit of `CHAN_STATUS`
+5. read the low 8 bits of `CHAN_STATUS` for the error code
 
-### 3.3 PM8350C LDO2 的 SPMI 地址
-**需要查**（不在公开 FDT 里，因为 FDT 把它建模为 RPMh VRM）：
-- SPMI slave ID（PM8350C 在 K60 上通常是 SID 4 或 5）
-- LDO2 的 base address（Linux `qcom_spmi-regulator.c` 的 `pm8350c` 表）
-- 使能寄存器偏移（通常在 base + 0x46）
+### 3.3 The SPMI address of PM8350C LDO2
+**To look up** (it is not in the public FDT because the FDT models it as an RPMh VRM):
+- SPMI slave ID (the PM8350C is usually SID 4 or 5 on the K60)
+- LDO2's base address (the `pm8350c` table in Linux `qcom_spmi-regulator.c`)
+- enable register offset (usually base + 0x46)
 
-**来源建议**：
-1. Xiaomi 内核 `arch/arm64/boot/dts/vendor/qcom/pm8350c-regulator.dtsi`
-2. Linux `drivers/regulator/qcom_spmi-regulator.c` 的 `pm8350c_regulators[]`
-3. 或读 Android 侧 `/sys/kernel/debug/regulator/` 看 LDO2 的 SPMI 地址
+**Suggested sources**:
+1. Xiaomi kernel `arch/arm64/boot/dts/vendor/qcom/pm8350c-regulator.dtsi`
+2. `pm8350c_regulators[]` in Linux `drivers/regulator/qcom_spmi-regulator.c`
+3. or read `/sys/kernel/debug/regulator/` on the Android side to see LDO2's SPMI address
 
-## 4. 替代方案（更简单，但可能不可行）
+## 4. Alternative (simpler, but may not be feasible)
 
-**直接读 SPMI**：PMIC arbiter 的 `obsrvr` 窗口可以做只读监听，
-也许能看到 RPMh 之前写过的 LDO2 配置。如果能读到"已开启"，说明 ABL 已经上电，
-那问题就回到 SPI 本身而不是供电。
+**Read SPMI directly**: the PMIC arbiter's `obsrvr` window can listen read-only, so it might
+show the LDO2 configuration RPMh wrote earlier. If it reads back as "enabled", ABL has already powered it,
+and the problem goes back to SPI itself rather than the supply.
 
-## 5. 判据
+## 5. Criteria
 
-| 步骤 | 成功标志 |
+| Step | Success indicator |
 |---|---|
-| SPMI 通道使能 | `CHAN_STATUS` bit0（DONE）= 1 |
-| 写 LDO2 | 回读电压 ≈ 1.8 V，或 `INT` 线变化 |
-| 触摸响应 | `goodix: chip "..." firmware "..."` |
+| SPMI channel enabled | `CHAN_STATUS` bit0 (DONE) = 1 |
+| LDO2 written | read-back voltage ≈ 1.8 V, or a change on the `INT` line |
+| touch responds | `goodix: chip "..." firmware "..."` |
 
-## 6. 风险
+## 6. Risk
 
-- **写错 SPMI 通道/地址可能影响其它 PMIC 供电域**（如 CPU/内存/UFS），有整机死风险
-- 建议**先只读**（obsrvr / 回读），确认安全后再写
-- 严格遵守 HR-03：一次只加一个未知 MMIO 访问
+- **Writing the wrong SPMI channel/address can affect other PMIC supply domains** (CPU/memory/UFS), with a risk of killing the machine
+- read-only first is recommended (obsrvr / read-back); write only once it is confirmed safe
+- strictly follow HR-03: one unknown MMIO access at a time

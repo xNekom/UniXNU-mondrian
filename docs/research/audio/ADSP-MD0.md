@@ -1,7 +1,7 @@
-# md0 的地址形态：设备写进来的是内核 VA，不是物理地址
+# The address shape of md0: what the device writes in is a kernel VA, not a physical address
 
-`bsd/dev/memdev.c` 的 `mdevadd()` 拿到的是 **页号**，并且把 `vmd0=` 后面的数字原样
-当成内核虚拟地址用。两处原文（`CONFIG_MEMDEV_INSECURE` 的解析路径，omap4 树里同一份）：
+`mdevadd()` in `bsd/dev/memdev.c` receives a **page number**, and uses the number after `vmd0=` verbatim
+as a kernel virtual address. Two places verbatim (the `CONFIG_MEMDEV_INSECURE` parse path, the same copy in the omap4 tree):
 
 ```c
 dev = mdevadd(devid, base >> 12, (unsigned)size >> 12, phys);   /* Go add the device */
@@ -12,28 +12,28 @@ printf("Added memory device md%x/rmd%x (%08X/%08X) at %016llX for %016llX\n",
     devid, devid, mdev[devid].mdBDev, mdev[devid].mdCDev, base << 12, (uint64_t)size << 12);
 ```
 
-板上实测（`usblog-20261113-124204` 之前的日志）：
+Measured on the board (the log before `usblog-20261113-124204`):
 
 ```
 Added memory device md0/rmd0 (...) at FFFFFFF0083B5000 for FFFFFFF00A3B5000
 ```
 
-所以：
+So:
 
-- 固件传进来的 `vmd0` 值是 `0xfffffff0083b5000`，即 **物理 `0x83b5000` + 内核段偏移
-  `0xfffffff000000000`**；
-- 这个 VA 在 `bsd_init` 阶段**没有页表映射**，直接读会 `esr 0x96000004`
-  （translation fault, level 0），`far 0x0010000fff0085b3`，pc 落在 `k60_fat_open` 里；
-- 正确做法是把 `md0` 的值减去 `0xfffffff000000000` 得到物理地址，再用
-  `ml_io_map(phys, size)` 换成可读的内核 VA，然后才交给 FAT 读取器。
+- the `vmd0` value the firmware passed in is `0xfffffff0083b5000`, i.e. **physical `0x83b5000` + the kernel segment
+  offset `0xfffffff000000000`**;
+- at `bsd_init` that VA **has no page-table mapping**, so a direct read gives `esr 0x96000004`
+  (translation fault, level 0), `far 0x0010000fff0085b3`, with pc inside `k60_fat_open`;
+- the correct approach is to subtract `0xfffffff000000000` from the `md0` value to get the physical address, then
+  turn it into a readable kernel VA with `ml_io_map(phys, size)`, and only then hand it to the FAT reader.
 
-同一份 `memdev.c` 用 `base << 12` 打印，正好证明它存的是 VA 页号而非物理页号；
-`mdPhys` 标志只在 `pmd0=` 这种物理记忆盘时置位，而板上走的是 `vmd0=`。
+The same `memdev.c` prints with `base << 12`, which proves it stores a VA page number rather than a physical page
+number; the `mdPhys` flag is only set for physical memory disks such as `pmd0=`, and the board goes through `vmd0=`.
 
-## 换算必须在「页」的单位上做
+## The conversion must be done in units of pages
 
-`mdevadd()` 的第 2 个参数是页号，`k60_adsp_note_window()` 收到的也是页号
-（实测 `0xfffffff0083b5` 与 `0x2000`，后者 ×4096 = 32 MiB）。因此：
+`mdevadd()`'s second argument is a page number, and `k60_adsp_note_window()` also receives page numbers
+(measured `0xfffffff0083b5` and `0x2000`, the latter ×4096 = 32 MiB). Therefore:
 
 ```
 phys_pages = va_pages - (0xfffffff000000000 >> 12)      /* = va_pages - 0xfffffff000000 */
@@ -41,26 +41,26 @@ phys       = phys_pages << 12
 size_bytes = pages << 12
 ```
 
-先 `<< 12` 再减字节常量会无符号下溢：第一次实现就是这么错的，得到
-`phys 0x10000fff0083b5`，`ml_io_map` 返回 `0xfffffff8dd67b3b5`，随后
-`esr 0x96000010  far 0xfffffff8dd67b5b3`。页号和字节量混用是这一层的唯一陷阱。
+Shifting by `<< 12` first and then subtracting the byte constant underflows unsigned: that is exactly how the first
+implementation got it wrong, producing `phys 0x10000fff0083b5`, with `ml_io_map` returning `0xfffffff8dd67b3b5` and then
+`esr 0x96000010  far 0xfffffff8dd67b5b3`. Mixing page numbers with byte counts is the only trap at this layer.
 
-## 大窗口不能用 ml_io_map：io_submap 只有 8 MiB
+## Large windows cannot use ml_io_map: io_submap is only 8 MiB
 
 :
 
 
 
- 走 ，所以 32 MiB 的 ramdisk 或 51 MiB 的
-ADSP carveout 必然 panic：
+  goes through , so a 32 MiB ramdisk or a 51 MiB
+ADSP carveout necessarily panics:
 
 
 
- 走 （同一文件
-:128），kernel_map 足够大，是这条路上唯一可行的映射方式。
+  goes through  (same file
+:128), kernel_map is large enough, and it is the only workable mapping on this path.
 
 
-## 大窗口不能用 ml_io_map：io_submap 只有 8 MiB
+## Large windows cannot use ml_io_map: io_submap is only 8 MiB
 
 `osfmk/arm/io_map.c:65`:
 
@@ -68,32 +68,32 @@ ADSP carveout 必然 panic：
 #define IO_MAP_SIZE            (8ul << 20)
 ```
 
-`ml_io_map()` 走 `kmem_alloc(io_submap, ...)`，所以 32 MiB 的 ramdisk 或 51 MiB 的
-ADSP carveout 必然 panic：
+`ml_io_map()` goes through `kmem_alloc(io_submap, ...)`, so a 32 MiB ramdisk or a 51 MiB
+ADSP carveout necessarily panics:
 
 ```
 K60PANICARGS kmem_alloc(0xfffffff16bfb9240, 33554432, 0x100021): failed with 3 @vm_kern.c:178
 ```
 
-`ml_io_map_unmappable(phys, size, VM_WIMG_IO)` 走 `kmem_alloc(kernel_map, ...)`（同一文件
-:128），kernel_map 足够大，是这条路上唯一可行的映射方式。
+`ml_io_map_unmappable(phys, size, VM_WIMG_IO)` goes through `kmem_alloc(kernel_map, ...)` (same file
+:128); kernel_map is large enough and it is the only workable mapping on this path.
 
 
-## 映射属性：DDR 必须是 cacheable，不是 device
+## Mapping attributes: DDR must be cacheable, not device
 
-`osfmk/arm/memory_types.h` 的定义：
+The definitions in `osfmk/arm/memory_types.h`:
 
 ```c
 #define VM_WIMG_DEFAULT  (VM_MEM_COHERENT)                                        // 0x2
 #define VM_WIMG_IO       (VM_MEM_COHERENT | VM_MEM_NOT_CACHEABLE | VM_MEM_GUARDED) // 0x7
 ```
 
-我先按「IO 空间」传了 `0x4`（既不是 DEFAULT 也不是 IO，只有 GUARDED 位），
-`pmap_map` 出来的属性非法，第一次读 FAT 引导签名就 **synchronous external abort**：
+I first passed `0x4` as "IO space" (neither DEFAULT nor IO, only the GUARDED bit), so the attributes `pmap_map`
+produced were illegal, and the very first read of the FAT boot signature was a **synchronous external abort**:
 
 ```
 esr: 0x96000010   far: 0xfffffff90efbf1fe   (mapped base + 0x1FE)
 ```
 
-ramdisk 与 ADSP carveout 都是 DDR，正确属性是 `VM_WIMG_DEFAULT`（0x2）；只有真正的
-寄存器/设备窗口才用 `VM_WIMG_IO`（0x7）。
+The ramdisk and the ADSP carveout are both DDR, so the correct attribute is `VM_WIMG_DEFAULT` (0x2); only real
+register/device windows use `VM_WIMG_IO` (0x7).

@@ -1,30 +1,38 @@
-# 调研原始记录
+# Raw research records
 
-这些是 2026-11-08 那批 teammate（`bt-porter`、`gpu-rebaser`、`power-porter` 等）
-留下的原始调研输出。它们原本住在 `<workspace>/scratch/`，不在版本控制里，
-随时可能被清理，而且后续几轮完全没被引用过。
+These are the raw research outputs left by the batch of teammates from
+2026-11-08 (`bt-porter`, `gpu-rebaser`, `power-porter` and others). They
+originally lived in `<workspace>/scratch/`, outside version control, could be
+cleaned up at any moment, and were not referenced at all in the following
+rounds.
 
-2026-11-12 按铁则 8（subagent 交付物必须落库并应用）归档进来，原名改成语义名。
+Archived here on 2026-11-12 under iron rule 8 (subagent deliverables must be
+committed and applied), with the original names changed to semantic ones.
 
-## 文件
+## Files
 
-| 文件 | 原文件名 | 内容 |
+| File | Original name | Content |
 |---|---|---|
-| `bluetooth-kext-family-comparison.txt` | `BTCMP.txt` | 20G81(iOS 16.6.1) vs 21H461(iPadOS 17.7.11) 蓝牙家族符号数量对比 |
-| `bluetooth-kext-symbol-detail.txt` | `BTCMP2.txt` | 关键蓝牙 kext / 符号逐个对比 |
-| `bluetooth-pong-branch-search.txt` | `BTRESEARCH.txt` | 在 Pong 的 iOS 18 分支里搜蓝牙的结果 |
-| `bluetooth-kernel-strings-wide.txt` | `BTWIDE.txt` | 两个内核里所有含 Bluetooth 的字符串（去重） |
-| `buttons-pong-note.txt` | `PONGBTN.txt` | 按键相关短记录 |
-| `buttons-pong-keys.txt` | `PONGBTN2.txt` | Pong 的按键实现 |
-| `touch-gpu-notes.txt` | `TOUCHGPU.txt` | 触摸与 GPU 的交叉记录 |
-| `gpu-keys-notes.txt` | `GPUKEYS.txt` | GPU 与实体键 |
-| `springboard-truth.txt` | `SBTRUTH.txt` | SpringBoard 在 20G81 上的真实依赖 |
+| `bluetooth-kext-family-comparison.txt` | `BTCMP.txt` | 20G81 (iOS 16.6.1) vs 21H461 (iPadOS 17.7.11) bluetooth family symbol count comparison |
+| `bluetooth-kext-symbol-detail.txt` | `BTCMP2.txt` | key bluetooth kexts / symbols compared one by one |
+| `bluetooth-pong-branch-search.txt` | `BTRESEARCH.txt` | result of searching for bluetooth in Pong's iOS 18 branch |
+| `bluetooth-kernel-strings-wide.txt` | `BTWIDE.txt` | every string containing Bluetooth in the two kernels (deduplicated) |
+| `buttons-pong-note.txt` | `PONGBTN.txt` | short record about the buttons |
+| `buttons-pong-keys.txt` | `PONGBTN2.txt` | Pong's button implementation |
+| `touch-gpu-notes.txt` | `TOUCHGPU.txt` | cross notes on touch and GPU |
+| `gpu-keys-notes.txt` | `GPUKEYS.txt` | GPU and physical keys |
+| `springboard-truth.txt` | `SBTRUTH.txt` | SpringBoard's real dependencies on 20G81 |
 
-## 非原始输出
+## Not raw output
 
-（空）2026-11-14 撤回了两份门禁补丁 `gate-repo-switch.diff` / `gate-repo-switch-lead.diff` 并删除文件：Lead 决定不采用（理由与本线的核对结果见 `REFERENCE-INDEX.md` 第 16 节）。这里只放原始输出。
+(empty) On 2026-11-14 two gate patches `gate-repo-switch.diff` /
+`gate-repo-switch-lead.diff` were withdrawn and the files deleted: the Lead
+decided not to adopt them (the reasoning and this line's verification result
+are in `REFERENCE-INDEX.md` section 16). Only raw output goes here.
 
-## 注意
+## Note
 
-这些是**原始输出**，没有整理过结论。要用于决策前先读一遍并提炼到对应的
-`docs/research/<领域>/RESEARCH.md`。放在这里只是保证它们不会丢。
+These are **raw output**, with no distilled conclusions. Before using them for
+a decision, read them through and distil them into the matching
+`docs/research/<domain>/RESEARCH.md`. They are here only to make sure they are
+not lost.

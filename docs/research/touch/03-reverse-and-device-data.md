@@ -1,53 +1,53 @@
-# 触摸 ③ 反编译资料 + 真机数据
+# Touch ③ Decompiled material + device data
 
-> 状态：◐ 部分完成。证据等级：实测（FDT/日志）+ 文档（kext 字符串）。
+> Status: ◐ partially complete. Evidence level: measured (FDT/logs) + documentation (kext strings).
 
-## 反编译 / 二进制提取
+## Decompile / binary extraction
 
-| # | 对象 | 命令 | sha256 / 结果 | 用途 |
+| # | Target | Command | sha256 / result | Purpose |
 |---|---|---|---|---|
-| 1 | K60 live merged FDT | `adb shell "cat /proc/device-tree/..."` → `live-6033dbec-fdt.dtb` | `95c02052b773a1b8df8ec20f6368ba80c87717206ed40682046e2ad6f29fdac8` (919,210 B, FDT v17) | 触摸节点全部属性真值 |
-| 2 | 20G81 kernelcache | `img4` 解压 | 48,644,096 B，`/mnt/e/hackios/UniXNU/out/ipsw/20G81/kernelcache.decompressed` | 确认无 `IOHIDEventSystemClientCreateWithType`（用户态走 HID.framework） |
-| 3 | pong 协议核 | `git show FETCH_HEAD:bsd/dev/pong_goodix.c` | 36,603 B 原始补丁 `scratch/pong-drivers/…pong-touch-console.patch` | 协议核来源 |
+| 1 | K60 live merged FDT | `adb shell "cat /proc/device-tree/..."` → `live-6033dbec-fdt.dtb` | `95c02052b773a1b8df8ec20f6368ba80c87717206ed40682046e2ad6f29fdac8` (919,210 B, FDT v17) | ground truth for every property of the touch node |
+| 2 | 20G81 kernelcache | `img4` decompress | 48,644,096 B, `/mnt/e/hackios/UniXNU/out/ipsw/20G81/kernelcache.decompressed` | confirmed there is no `IOHIDEventSystemClientCreateWithType` (userland goes through HID.framework) |
+| 3 | pong protocol core | `git show FETCH_HEAD:bsd/dev/pong_goodix.c` | 36,603 B original patch `scratch/pong-drivers/…pong-touch-console.patch` | source of the protocol core |
 
-## 真机数据
+## Device data
 
-| # | 数据 | 值 | 来源 |
+| # | Data | Value | Source |
 |---|---|---|---|
-| 1 | 触摸 SPI 控制器 | `spi@990000`，QUPV3_1 SE0 | live FDT |
-| 2 | 中断号 | GPIO 21 → GIC SPI **605** | `GOODIX-TOUCH-PORT.md §3.4` |
-| 3 | 显示面板 | 1440×3200，DSI0 `0x0ae94000` | 内核日志 `K60 PANEL: DSI0 version=0x20060000` |
-| 4 | 首次上机日志 | `Pong touch: missing/incompatible Pong DT; SKIP`（ADT 无节点）→ 补节点后 `Pong touch HID: real touch device unavailable (Operation timed out)`（用户态等 `/dev/pong-touch` 30 s 超时） | `evidence/usblog-20261108-180257`、`usblog-20261108-210018` |
+| 1 | touch SPI controller | `spi@990000`, QUPV3_1 SE0 | live FDT |
+| 2 | interrupt number | GPIO 21 → GIC SPI **605** | `GOODIX-TOUCH-PORT.md §3.4` |
+| 3 | display panel | 1440×3200, DSI0 `0x0ae94000` | kernel log `K60 PANEL: DSI0 version=0x20060000` |
+| 4 | first on-device log | `Pong touch: missing/incompatible Pong DT; SKIP` (no ADT node) → after adding the node `Pong touch HID: real touch device unavailable (Operation timed out)` (userland waited 30 s on `/dev/pong-touch` and timed out) | `evidence/usblog-20261108-180257`, `usblog-20261108-210018` |
 
-## 缺口
+## Gaps
 
-- ❌ 未反编译 K60 Android 的 `goodix_ts.ko`（原厂驱动），因为本机没有 Android 分区 dump。
-- ❌ 未提取 `goodix_firmware_m11a` 固件二进制。
+- ❌ K60 Android's `goodix_ts.ko` (the factory driver) was not decompiled, because this machine has no Android partition dump.
+- ❌ the `goodix_firmware_m11a` firmware binary was not extracted.
 
-## 2026-11-09 00:05 — 固件已从真机提取（重大补充）
+## 2026-11-09 00:05 — firmware extracted from the device (major addition)
 
-设备回到 Android 后通过 adb 直接提取，**sha256 与设备端完全一致**：
+Once the device was back on Android it was pulled directly over adb, and **the sha256 matches the device exactly**:
 
-| 文件 | 大小 | sha256 | 设备路径 |
+| File | Size | sha256 | Device path |
 |---|---|---|---|
 | `goodix_firmware_m11a.bin` | 223,744 B | `1e647510cdc4c0293aa06fa7cb5d0a2f3558fcc151ac2785786fa6c31b560509` | `/vendor/firmware/` |
 | `goodix_cfg_group_m11a.bin` | 1,627 B | `a730e3f1238d651c531bc375fb477c6036f7112570cbc98220bf5e50a6f8af79` | `/vendor/firmware/` |
 
-本地副本：`/mnt/e/k60-work/scratch/goodix-fw/`
+Local copies: `/mnt/e/k60-work/scratch/goodix-fw/`
 
-**头部解析**：
+**Header parse**:
 ```
-offset 0x00: f8 69 03 00   (长度?)
+offset 0x00: f8 69 03 00   (length?)
 offset 0x04: 67 54 5b 78
-offset 0x08: "BERLIN"       ← 芯片系列确认
+offset 0x08: "BERLIN"       ← chip family confirmed
 offset 0x0E: 02 00
 offset 0x10: 04 39 39 31 36 52   ← "9916R" = GT9916
 ```
-→ **Goodix Berlin-D / GT9916**，与 pong 驱动的协议目标一致。
+→ **Goodix Berlin-D / GT9916**, matching the protocol target of the pong driver.
 
-**意义**：之前 `goodix: no valid firmware version: 00 00 ...` 的原因是芯片未被正确初始化（时钟/SE 模式），但**固件本身现在在手**，可以在驱动里加 firmware download 路径（参考 Linux `goodix.c` 的 `goodix_firmware_download`）。
+**Significance**: the earlier `goodix: no valid firmware version: 00 00 ...` happened because the chip was never correctly initialised (clock/SE mode), but **the firmware itself is now in hand**, so a firmware download path can be added to the driver (cf. `goodix_firmware_download` in Linux `goodix.c`).
 
-**其他 Android 实测（同时验证了其他子 agent 的假设）**：
-- `/vendor/firmware_mnt/image/slpi.b00…b08` **存在** → sensors-porter 的 SLPI 假设成立
-- `/vendor/firmware/wlan/qca_cld/qca6490/` **存在** → wifi-porter 的固件路径假设成立
-- `/vendor/etc/sensors/config/{lsm6dso,qmc6308,stk3bcx}_0.json` **存在** → sensors-porter 的型号正确
+**Other Android measurements (they also confirmed other sub-agents' hypotheses)**:
+- `/vendor/firmware_mnt/image/slpi.b00…b08` **exists** → the sensors-porter's SLPI hypothesis holds
+- `/vendor/firmware/wlan/qca_cld/qca6490/` **exists** → the wifi-porter's firmware path hypothesis holds
+- `/vendor/etc/sensors/config/{lsm6dso,qmc6308,stk3bcx}_0.json` **exists** → the sensors-porter's part numbers are right

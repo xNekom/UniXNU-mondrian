@@ -1,487 +1,487 @@
-# K60 iOS 移植 — 问题与踩坑记录（ISSUES）
+# K60 iOS port — issues and pitfall log (ISSUES)
 
-> **用途**：问题台账——**「现在卡在哪 / 什么还没解」的唯一权威源（SSOT）**。
-> **谁该读**：新 agent 进场必读三份之一；要知道当前阻塞点先看「未解决」区。
-> **边界**：已拍板的方向归 DECISIONS.md；防复发判定归 PITFALLS*.md。引用结论写 I-编号。
-> 字段固定：现象 / 证据 / 根因 / 修复 / 验证 / 影响面 / 遗留风险。
-> **未解决在前，已解决在后（各自时间倒序）。** 问题一解决就追加，不等收尾。
-> 条目编号：I-YYYYMMDD-NN。无实物证据的一律标「待验证」。
+> **Purpose**: the issue log — **the single authoritative source (SSOT) for "where we are stuck / what is still unsolved"**.
+> **Who should read it**: one of the three documents every new agent must read on entry; to find the current blocker, read the "Unresolved" section first.
+> **Boundary**: decided direction belongs in DECISIONS.md; recurrence-prevention criteria belong in PITFALLS*.md. When citing a conclusion, write the I- id.
+> Fixed fields: symptom / evidence / root cause / fix / verification / impact / residual risk.
+> **Unresolved first, resolved after (each in reverse chronological order).** Append as soon as an issue is resolved; do not wait for wrap-up.
+> Entry ids: I-YYYYMMDD-NN. Anything without physical evidence is marked "pending verification".
 
 ---
 
-## 未解决
+## Unresolved
 
-### I-20261104-09 cdc3 上机零 `K60 USBLOG:` 行：worker 执行到哪一站不可见（arg/hook 已实证在位，待 E-worker-state 周期状态行实验分流）
+### I-20261104-09 cdc3 on device: zero `K60 USBLOG:` lines — which stage the worker reached is invisible (arg/hook proven present, awaiting the E-worker-state periodic status-line experiment to split the cases)
 
-- **日期**：2026-11-04 晚
-- **现象**：`boot-usb-cdc3-20261104.img` 上机越过 `:921`（B 决策生效）、推进到 init 四条 SKIP；尾帧零 `K60 USBLOG:` 行；宿主 120 s 无新 COM 口（`VID_1209` 未枚举）。
-- **已实证排除**：挂接点（`arm_init.c:675-676`、`bsd_init.c:1322-1323`）在且位置正确；符号实体（`_k60_usblog_init/_start/_mode`）在 unstripped；`conf/files` 编入；arg 在镜像 cmdline；`PE_parse_boot_argn` 机制在调用点可用；编译门宏共用且已证生效。详见 `references/USBM-LOG-CHANNEL-AUDIT.md` §18。
-- **未决**：worker 到底跑到哪一站——**「尾帧无行」按坑表 #48（滚屏）与 I-20261104-07（console 静默死亡）都不能证明「没跑」**；DarwinBoot `CommandLine[1024]` 不触顶使 arg 截断可能性较低，但「arg 实际送达」离线不可证。
-- **下一步**：E-worker-state 实验（worker 入口行 + poll 循环 ~2 s 周期 `st=` 状态行，净增 ≤6 行，一次 boot 一个变量）——帧内高密度留痕直接读出停在 waiting-ufs / plan / configure / soft-reset / endpoints / qscratch / running 哪一站（审计 §18.3，**待用户拍板**）。
+- **Date**: 2026-11-04, evening
+- **Symptom**: `boot-usb-cdc3-20261104.img` on device gets past `:921` (decision B in effect) and advances to init's four SKIPs; the tail frame has zero `K60 USBLOG:` lines; the host sees no new COM port for 120 s (`VID_1209` never enumerates).
+- **Ruled out with evidence**: the hook points (`arm_init.c:675-676`, `bsd_init.c:1322-1323`) are present and correctly placed; the symbol entities (`_k60_usblog_init/_start/_mode`) are in the unstripped image; `conf/files` compiles them in; the arg is in the image cmdline; the `PE_parse_boot_argn` mechanism is available at the call site; the compile gate macro is shared and proven to take effect. Details in `references/USBM-LOG-CHANNEL-AUDIT.md` §18.
+- **Open**: which stage the worker actually reached — **"no lines in the tail frame" proves nothing about "it did not run", per pitfall #48 (scrolling) and I-20261104-07 (console dying silently)**; DarwinBoot's `CommandLine[1024]` not hitting its ceiling makes arg truncation unlikely, but "the arg actually arrives" cannot be proven offline.
+- **Next step**: the E-worker-state experiment (worker entry line + a `st=` status line every ~2 s from the poll loop, net increase ≤6 lines, one variable per boot) — dense in-frame traces read out directly which stage it stopped at: waiting-ufs / plan / configure / soft-reset / endpoints / qscratch / running (audit §18.3, **pending the user's decision**).
 
-### I-20261104-08 cdc2 复发静态 trust cache 装载 panic（`:921`）——根因已定位：v4「B 决策」未入 series，新鲜 clone 不携带
+### I-20261104-08 cdc2 recurs the static trust cache load panic (`:921`) — root cause located: the v4 "decision B" never entered the series, so a fresh clone does not carry it
 
-- **现象**（2026-11-04 晚，用户核对屏摄读数）：`boot-usb-cdc2-20261104.img`（sha `5606aabd…`）boot 屏两行：
-  1. `Attempt to take mutex 0xfffffff007ad3ac0 with preemption disabled (1) @lock_mtx.c:194`（**警告，非死因**）；
-  2. `panic(cpu 0 caller 0xfffffff007772940): failed to load static trust cache module: 0 @kern_trustcache.c:921`（**真 panic**）。
-- **根因**（文档+实测级）：cdc2 = 新鲜 clone 主线 `3c1bea3` + 0300 + 0301–0305 探针；`3c1bea3` 的 repo 真值 = `CONFIG_XNU_NATIVE_TRUST_CACHE=y`、`CONFIG_XNU_TRUST_CACHE_RUNTIME=y`、`board.toml trust_cache_sha256=["344ae644…"]`（`git show` 实测），miniamfi = pong 原文 `kTCReturnUnsupported`；而 v5 不 panic 靠的是 **v4「B 决策」**（摘掉整条 tc 路径，D-2026-11-04-04），该决策只存于 `E:\k60-work\diffs\v4-baseline-*.patch` + 构建树，**未入 series/未入库**，新鲜 clone 天然丢失。「0301–0305 = v5 事实补丁面」口径错误（INDEX §7 11-04 cdc2 条，已更正）。
-- **离线实证**（不需上机）：`grep -a -c trust_cache_init`：cdc2 boot img=1、v5 boot img=0（该串在 `startup.c:742` 的 `#if … XNU_NATIVE_TRUST_CACHE` 块内，是有无该路径的编译期指纹）。
-- **修复**：cdc3 = cdc2 构建面 + `diffs/v4-baseline-config.patch` + `v4-baseline-miniamfi-revert.patch`（其余不动）；根治 = 两件入 series（待拍板，D-2026-11-04-04 ③）。
-- **最小验证判据表**：
+- **Symptom** (2026-11-04 evening, user checked the screen-photo readings): `boot-usb-cdc2-20261104.img` (sha `5606aabd…`) shows two lines on the boot screen:
+  1. `Attempt to take mutex 0xfffffff007ad3ac0 with preemption disabled (1) @lock_mtx.c:194` (**a warning, not the cause of death**);
+  2. `panic(cpu 0 caller 0xfffffff007772940): failed to load static trust cache module: 0 @kern_trustcache.c:921` (**the real panic**).
+- **Root cause** (document + measurement grade): cdc2 = a fresh clone of mainline `3c1bea3` + 0300 + 0301–0305 probes; the repo truth at `3c1bea3` = `CONFIG_XNU_NATIVE_TRUST_CACHE=y`, `CONFIG_XNU_TRUST_CACHE_RUNTIME=y`, `board.toml trust_cache_sha256=["344ae644…"]` (measured with `git show`), miniamfi = pong's original `kTCReturnUnsupported`; what keeps v5 from panicking is **v4 "decision B"** (removing the whole tc path, D-2026-11-04-04), and that decision exists only in `E:\k60-work\diffs\v4-baseline-*.patch` + the build tree, **not in the series, not in the repository**, so a fresh clone loses it by construction. The claim "0301–0305 = the v5 factual patch surface" is wrong (INDEX §7, 11-04 cdc2 entry, already corrected).
+- **Offline proof** (no device needed): `grep -a -c trust_cache_init`: cdc2 boot img=1, v5 boot img=0 (that string sits inside the `#if … XNU_NATIVE_TRUST_CACHE` block at `startup.c:742`, so it is a compile-time fingerprint of whether the path exists).
+- **Fix**: cdc3 = cdc2 build surface + `diffs/v4-baseline-config.patch` + `v4-baseline-miniamfi-revert.patch` (nothing else touched); the real cure = get both into the series (pending decision, D-2026-11-04-04 ③).
+- **Minimal verification criteria table**:
 
-| # | 判据 | 通过形态 | 证据等级 |
+| # | Criterion | Pass shape | Evidence grade |
 |---|---|---|---|
-| 1 | 构建配置（离线） | 构建树 defconfig `TRUST_CACHE=n/n`；board.toml `trust_cache_sha256=[]` | 实测（读文件） |
-| 2 | payload（离线） | `payload.json` 无 `trust_cache_sha256` 非空值；Payloads/ 内**无** `kernel.macho.trustcache` | 实测（mcopy/mdir） |
-| 3 | boot img 指纹（离线） | `grep -a -c trust_cache_init <img>` == **0** | 实测（本轮已建基准：v5=0/cdc2=1） |
-| 4 | 上机 | 无 `failed to load static trust cache module` panic；进度 ≥ v5 阶段 | 屏摄 |
-| 5 | 若 1–3 全过仍 panic `:921` | 补丁没作用到实际构建树 → 回查构建树 `startup.c` 块与 defconfig 真值 | — |
+| 1 | build configuration (offline) | build tree defconfig `TRUST_CACHE=n/n`; board.toml `trust_cache_sha256=[]` | measured (file read) |
+| 2 | payload (offline) | `payload.json` has no non-empty `trust_cache_sha256`; Payloads/ contains **no** `kernel.macho.trustcache` | measured (mcopy/mdir) |
+| 3 | boot img fingerprint (offline) | `grep -a -c trust_cache_init <img>` == **0** | measured (baseline established this round: v5=0/cdc2=1) |
+| 4 | on device | no `failed to load static trust cache module` panic; progress ≥ v5's stage | screen photo |
+| 5 | if 1–3 all pass and it still panics at `:921` | the patch never reached the actual build tree → re-check the build tree's `startup.c` block and the defconfig truth | — |
 
-- **mutex 行归属**：与 panic 同屏但非死因（真 panic 在其后）；`0xfffffff007ad3ac0` 经 USB 线符号化 = `_vm_page_locks+0x80` 既有打印路径级联（伴生噪声，审计 §15），不阻塞本修复。
-- **影响面**：USB 通道第二轮上机（HANDOFF §2）；其余线无涉。
-- **遗留风险**：v4 两件一日不入库，任何新鲜 clone 构建都会复发（第 47 条）。
+- **Which line the mutex belongs to**: it shares the screen with the panic but is not the cause of death (the real panic follows it); symbolicated over the USB line, `0xfffffff007ad3ac0` = `_vm_page_locks+0x80`, a cascade from the existing print path (incidental noise, audit §15), and it does not block this fix.
+- **Impact**: the second on-device round of the USB channel (HANDOFF §2); other lines are unaffected.
+- **Residual risk**: as long as the two v4 pieces stay out of the repository, any fresh-clone build recurs it (item 47).
 
-### I-20261104-07 屏幕 console 静默死亡（显示侧丢字；写路径无阻塞，内核日志在 ramoops 门前进环）
+### I-20261104-07 the screen console dies silently (characters lost on the display side; the write path never blocks, kernel log enters the ring before the ramoops gate)
 
-- **症状**：boot 中段屏幕停更（v9alias 停在 `write-check done`、v6/v7probe 停在 4 条 SKIP，**停止点逐版漂移**），设备随后重启回 Android；无 panic 屏。
-- **已证事实**：
-  - `/pong/status.txt` 39 B token 全链（`A0…D2…E1`）⇒ init 跑完并 exec launchd（I-20261104-06）⇒ **所有 printf 都返回了**，写路径**无阻塞**（vcputc_lock 死锁、ramoops 写阻塞均据此排除）。
-  - launchd 痕迹：`/codes`、`/containers/{Bundle,Data,Shared,Temp}`、`/installd`、`/keybags`、`/db/com.apple.xpc.launchd` 的 mtime 均为 **epoch+35/36s**（时钟未校准段，早于 init trace 建 status.txt 的 44s）⇒ **launchd 起到 installd 层**（T1/T2 任务判定）。
-  - T1/T2 快照（间隔约 50 min，Android 中）：头区（sha `a1ce6709…`）与尾区（sha `73324ee1…`）逐字节一致 ⇒ 窗口内卷**静态**（Android 不写 sda38；但此结果**不能**否定 13:56 boot 内 launchd 动过——彼时 iOS 已退出）。
-- **链路（源码走读，progress-bar-20261102 树）**：`cnwrite`（bsd/dev/arm/cons.c:76）→ tty → `kmstart`（bsd/dev/arm/km.c:299）→ `kmoutput`（:347）→ `kmputc`（:272，**G1 门** `!disableConsoleOutput && initialized` :275）→ `console_write_char`（serial_console.c:612）→ `console_write`（:517，**先写 ramoops :520**，再走 :528 直写/环形缓冲；**G2 门** `console_io_allowed` :542 → arm64 interrupt-disabled 直接 **panic** :161-175）→ `_cnputs`（:269，**G3 门** `disableConsoleOutput` :274）→ `_cnputc`（:240）→ cons_ops → `vcputc_options`（video_console.c:1239，**G4 门** `gc_initialized && gc_enabled` :1241）→ `gc_putchar` → 帧缓冲。
-- **静默门与开关者**：`disableConsoleOutput` 置位 = video_console.c:362（`gc_enable(FALSE)`）、:2800（`gc_pause(TRUE)`），清零 = :453/:2912/arm_init.c:723；`gc_enabled` 置/清 = :364/:452/:2801。驱动 op：`kPEAcquireScreen`(:2997-3025)/`kPEDisableScreen`(:3027-3031)/`kPEReleaseScreen`(:3059-3062)。**注意**：ARM 侧**未发现** `kPEDisableScreen`/`kPEReleaseScreen` 的实际调用者（IOPlatformExpert.cpp:385-389 已注释）；`-v` 文本路径（pexpert/arm/pe_init.c:542-558）下 acquire 后 console 是 ENABLED——**「被显示接管关闭」目前缺触发源，待查**。
-- **三处断点候选（按可能性）**：
-  1. **渲染到面板不再扫描的内存**（映射/滚动区状态错乱）：video_console.c:2956-2967（`pmap_remove` 旧帧缓冲映射、`lastVideoVirt` 重映射；`kPEBaseAddressChange` 在 ARM 无调用者）、`gc_scroll_up`（:1114，触发点 :644/:899/:928）、`vc_paint_char`——内核照常画、画进不可见区域；进程安全、停止点随打印量漂移，**与现场吻合最好**。
-  2. **disableConsoleOutput/gc_enabled 被关**（门族如上）——机制存在但**触发源未明**（待查：谁发 disable/release op；IOPM/IODisplayWrangler 电源回调 IOPMrootDomain.cpp:5924/:7190 仅电源管理）。
-  3. **console_io_allowed 的 arm64 panic 分支**（serial_console.c:161-175）——interrupt-disabled 打印 → panic（可能解释**设备为何重启回 Android**；控制台已死时 panic 屏同样不可见）；与「静默」是并列事件，非同一事件。
-  - **排除**：`vcputc_lock` 死锁（:161；持锁挂会阻塞写者 → 与 E1 矛盾）、`pong_ramoops_console_write` 阻塞（arm_init.c:117-173 无阻塞原语，busy 仅丢字节 :121）、`gc_scroll_up` data abort（会 panic）。
-- **关键推论（环形区）**：内核 printf 路径（osfmk/kern/printf.c:849/863/915 → `console_write_char` → `console_write:517` → **ramoops :520**）在任何显示门**之前**写环形区 ⇒ **屏幕死后内核日志极可能仍进环**；init 用户态打印过 G1（kmputc:275），`disableConsoleOutput` 后**不进环**。区分二者即定「显示死」vs「写路径死」。
-- **区分实验（设计，不上机）**：
-  - 读环通道（按工作量）：① 内核 sysctl 导出（~30 行；复用现成 accessor arm_init.c:175-191 `pong_ramoops_debug_base/start/size`，读头+尾 N 字节，**不碰写路径**）；② CONSOLE-FULL-CAPTURE 的 drainer（`drainer-for-v8.patch` 草稿）：内核线程周期把环增量追加 `/private/var/pong/dbc.log`（限容轮转），之后任意盘侧块读（sidecar 流程）即可；③ TWRP `/dev/mem`——**不可用**（PITFALLS 16）。
-  - **init 内读环（用户点名评估）**：**不可行**——init 是用户态进程，无 phys 通道（无 /dev/mem、无 sysctl 暴露环形区）；只能内核侧导出（①或②）。最小改动选 ②（不依赖任何用户态存活）。
-  - 判定规则：屏幕死亡点之后环尾若有**内核**新行（与 init trace token 停止点对表）⇒ 显示侧死坐实，排水器升唯一通道；若环同停 ⇒ 查 G1/`console_suspend`（serial_console.c:151/:482；调用者 IOCPU.cpp:280、AppleARMSMP.cpp:468）。
-- **影响**：修好前**屏摄仅作辅助**（PITFALLS 44）；一切 boot 判读走盘侧通道。
+- **Symptom**: mid-boot the screen stops updating (v9alias stops at `write-check done`, v6/v7probe stop at the 4 SKIPs, **the stop point drifts version by version**), then the device reboots back into Android; no panic screen.
+- **Established facts**:
+  - `/pong/status.txt` holds the full 39 B token chain (`A0…D2…E1`) ⇒ init ran to completion and exec'd launchd (I-20261104-06) ⇒ **every printf returned**, so the write path **never blocks** (this rules out both the vcputc_lock deadlock and a blocking ramoops write).
+  - launchd traces: the mtimes of `/codes`, `/containers/{Bundle,Data,Shared,Temp}`, `/installd`, `/keybags`, `/db/com.apple.xpc.launchd` are all **epoch+35/36s** (the uncalibrated-clock segment, earlier than the 44s when the init trace created status.txt) ⇒ **launchd got as far as installd** (T1/T2 task verdict).
+  - T1/T2 snapshots (about 50 min apart, in Android): the head region (sha `a1ce6709…`) and the tail region (sha `73324ee1…`) are byte-identical ⇒ the volume inside the window is **static** (Android does not write sda38; but this result **cannot** refute launchd having touched it during the 13:56 boot — iOS had already exited by then).
+- **The chain (source walk, progress-bar-20261102 tree)**: `cnwrite` (bsd/dev/arm/cons.c:76) → tty → `kmstart` (bsd/dev/arm/km.c:299) → `kmoutput` (:347) → `kmputc` (:272, **gate G1** `!disableConsoleOutput && initialized` :275) → `console_write_char` (serial_console.c:612) → `console_write` (:517, **writes ramoops first :520**, then goes to :528 direct write / ring buffer; **gate G2** `console_io_allowed` :542 → on arm64 with interrupts disabled this **panics** directly :161-175) → `_cnputs` (:269, **gate G3** `disableConsoleOutput` :274) → `_cnputc` (:240) → cons_ops → `vcputc_options` (video_console.c:1239, **gate G4** `gc_initialized && gc_enabled` :1241) → `gc_putchar` → framebuffer.
+- **The silent gates and who flips them**: `disableConsoleOutput` set = video_console.c:362 (`gc_enable(FALSE)`), :2800 (`gc_pause(TRUE)`), cleared = :453/:2912/arm_init.c:723; `gc_enabled` set/cleared = :364/:452/:2801. Driver ops: `kPEAcquireScreen`(:2997-3025)/`kPEDisableScreen`(:3027-3031)/`kPEReleaseScreen`(:3059-3062). **Note**: no actual caller of `kPEDisableScreen`/`kPEReleaseScreen` was found on the ARM side (IOPlatformExpert.cpp:385-389 is commented out); under the `-v` text path (pexpert/arm/pe_init.c:542-558) the console is ENABLED after acquire — **"shut down by the display takeover" currently has no trigger source, still to be found**.
+- **Three breakpoint candidates (in order of likelihood)**:
+  1. **Rendering into memory the panel no longer scans out** (mapping/scroll-region state confusion): video_console.c:2956-2967 (`pmap_remove` of the old framebuffer mapping, `lastVideoVirt` remap; `kPEBaseAddressChange` has no caller on ARM), `gc_scroll_up` (:1114, triggered at :644/:899/:928), `vc_paint_char` — the kernel keeps drawing, into an invisible region; the process stays safe and the stop point drifts with the print volume, **which fits the scene best**.
+  2. **disableConsoleOutput/gc_enabled turned off** (the gate family above) — the mechanism exists but **the trigger source is unknown** (to check: who issues the disable/release op; the IOPM/IODisplayWrangler power callbacks IOPMrootDomain.cpp:5924/:7190 are power management only).
+  3. **the arm64 panic branch of console_io_allowed** (serial_console.c:161-175) — a print with interrupts disabled → panic (this may explain **why the device reboots back into Android**; with the console already dead the panic screen is equally invisible); it is a parallel event to "silence", not the same event.
+  - **Ruled out**: the `vcputc_lock` deadlock (:161; hanging while holding the lock would block the writer → contradicts E1), a blocking `pong_ramoops_console_write` (arm_init.c:117-173 has no blocking primitive, busy only drops bytes :121), and a `gc_scroll_up` data abort (that would panic).
+- **Key inference (ring region)**: the kernel printf path (osfmk/kern/printf.c:849/863/915 → `console_write_char` → `console_write:517` → **ramoops :520**) writes the ring region **before** any display gate ⇒ **after the screen dies the kernel log very likely still enters the ring**; init's userland prints passed G1 (kmputc:275), and after `disableConsoleOutput` they **do not enter the ring**. Telling the two apart settles "display dead" vs "write path dead".
+- **Discriminating experiments (design only, no device)**:
+  - Ring-read channels (by effort): ① kernel sysctl export (~30 lines; reuse the existing accessors arm_init.c:175-191 `pong_ramoops_debug_base/start/size`, read head + last N bytes, **touching no write path**); ② the CONSOLE-FULL-CAPTURE drainer (`drainer-for-v8.patch` draft): a kernel thread periodically appends the ring delta to `/private/var/pong/dbc.log` (size-capped rotation), after which any disk-side block read (sidecar flow) works; ③ TWRP `/dev/mem` — **not available** (PITFALLS 16).
+  - **Reading the ring from inside init (user asked for an assessment)**: **not feasible** — init is a userland process with no phys channel (no /dev/mem, no sysctl exposing the ring region); only a kernel-side export works (① or ②). The smallest change is ② (it does not depend on any userland staying alive).
+  - Decision rule: if after the screen-death point the ring tail has **kernel** lines (cross-checked against where the init trace tokens stopped) ⇒ the display side is confirmed dead and the drainer becomes the only channel; if the ring stops too ⇒ check G1/`console_suspend` (serial_console.c:151/:482; callers IOCPU.cpp:280, AppleARMSMP.cpp:468).
+- **Impact**: until this is fixed **screen photos are auxiliary only** (PITFALLS 44); every boot verdict goes through the disk-side channel.
 
-**分工（2026-11-04 用户拍板）**：
-- **当前关键路径 = 观测通道**（USB 日志通道上机验证 → console 排水器 drainer）——这是唯一阻塞项；本条所列「读环/区分实验」沿该路径推进。
-- **不在当前关键路径（另开平行线）**：显示侧根因修复（断点候选 1 的帧缓冲映射重建/滚屏区错乱、候选 2 的 disable 触发源追查）——修好前屏摄只作辅助，**不修显示不阻塞主线**；主线判读一律盘侧（`references/BOOT-PROGRESS-MARKERS.md`）。
-- **init 禁改**：尺寸硬上限 35,160 B（PITFALLS 46），v10guard 已 34,880 B（余量 280 B）；停止在 init 上加任何探针（链路已证全通，I-20261104-06）。
+**Division of work (user decision, 2026-11-04)**:
+- **The current critical path = the observation channel** (USB log channel verified on device → console drainer) — this is the only blocker; the "ring read / discriminating experiment" items listed in this entry advance along that path.
+- **Not on the current critical path (a separate parallel line)**: the display-side root-cause fix (framebuffer mapping rebuild / scroll-region confusion for candidate 1, chasing the disable trigger source for candidate 2) — until it is fixed screen photos are auxiliary only, and **not fixing the display does not block the mainline**; mainline verdicts always come from the disk side (`references/BOOT-PROGRESS-MARKERS.md`).
+- **Do not modify init**: hard size ceiling 35,160 B (PITFALLS 46), and v10guard is already 34,880 B (280 B of headroom); stop adding any probe to init (the chain is proven fully connected, I-20261104-06).
 
-**显示交接（2026-11-04 增补，新现场事实吸收）**：
-- **新现场事实（用户确认）**：屏**停在最后一帧控制台文字**（非黑屏非白屏），**无苹果标、无进度条**——内核控制台仍持有帧缓冲，画面不再刷新；与盘侧「launchd/installd/SpringBoard/Setup 均运行时新写」**一致且不矛盾：系统在跑，显示没交出去**。
-- **交接链路（源码走读）**：iOS 用户态画面（backboardd/SpringBoard → IOSurface → `IOMobileFramebufferUserClient` → swap）到达显示驱动时，在 [MiniIOMobileFramebuffer.cpp:1008-1012](file:///E:/k60-work/git/progress-bar-20261102/iokit/Kernel/MiniIOMobileFramebuffer.cpp#L1008-L1012) 触发**唯一交接点**：`fGraphics=true` + `PE_initialize_console(NULL, kPEGraphicsMode)` + `drawLayer(...)`——首帧后内核文字让位、UI 上屏。
-- **`k60_textonly` 作用点（实测）**：定义于 [MiniIOMobileFramebuffer.cpp:138](file:///E:/k60-work/git/progress-bar-20261102/iokit/Kernel/MiniIOMobileFramebuffer.cpp#L138)（`TUNABLE(uint32_t, gK60TextOnly, "k60_textonly", 0)`，默认 0）；拦截于 [:999-1007](file:///E:/k60-work/git/progress-bar-20261102/iokit/Kernel/MiniIOMobileFramebuffer.cpp#L999-L1007)——`if (gK60TextOnly != 0) { continue; }`：每个 UI 帧被跳过（只计数不绘制），`fGraphics` 永不置位 ⇒ **交接永不发生，内核文本独占面板**。在役 cmdline 实证含 `-v … k60_textonly=1 …`（[4g-quiet/extracted/unixnu.toml:12](file:///E:/k60-work/candidates/4g-quiet/extracted/unixnu.toml#L12)）。
-- **「无苹果标/进度条」归因**：① 内核进度条/苹果标——`-v` 文本路径（pexpert/arm/pe_init.c:542-558）下 vc_progress 不激活，**本来就不画**；② 用户态画面——被 `k60_textonly=1` 拦下。两者都是**有意设置的诊断位**，与「停在最后一帧文字」完全互洽。
-- **A/B 判定**：
-  - **A（`k60_textonly=1` 是用户态画面的唯一拦路点）——成立（实测级）**：机制见上；显示驱动**存在**（B 不成立——MiniIOMobileFramebuffer start() :390-483 起线程/发布 UserClient/报模式，MiniIOSurface.cpp:2050 启动；软件合成 CPU 绘制，不依赖 GPU/Adreno DPU）。**修正判据措辞**：去掉后看到的**不是苹果标**（苹果标属 iBoot/内核进度 UI 阶段，-v 模式本无），而是 **SpringBoard/purplebuddy 的 UI**（Hello 屏或 Setup 完成后的画面）。
-  - **B（iOS 侧显示驱动缺失）——不成立（实测级）**：驱动在内核内完整存在并运行。
-  - **唯一剩余不确定项（推断级）**：SpringBoard/backboardd 是否真在提交 swap 帧——盘侧只证明其写了 prefs，未证明「提交过画面帧」。零成本旁证：屏摄里 5s 摘要区（`K60 DISPLAY: first frame presented` / swap 帧统计行，MiniIOMobileFramebuffer.cpp:1019/:1027/:1040 附近）若已有帧计数 ⇒ swap 一直在提交、只是被拦。
-- **实验设计（只设计，不上机）**：变量 = 仅 `k60_textonly=1 → 0`（或删该 arg，默认即 0），其余 boot-arg 逐字不变；走现有打包流程出新 boot.img，**只 `fastboot boot` 不 flash**。判据：① 屏从文字切到图形 UI（Hello/Setup 完成画面）⇒ A 成立；② 切到 graphics 但全黑 ⇒ 交接发生但无帧提交（查 backboardd/WindowServer 存活，非驱动问题）；③ 仍停文字帧 ⇒ 交接未触发（查 UserClient/swap 路径，`fbtrace=N` 打开）。回退：只 boot，无持久影响。
-- **实验已执行（2026-11-04 15:41:02）**：cmdline 补丁版 `boot-ios16-4g-quiet-v5-gfx.img`（201,883,648 B / sha `65D8F295…`；全镜像唯一字节差 = `k60_textonly=1→0`，等长单字符替换 @0x349B586，不重编、header/kernel 段/trailer 全部相同）已 `fastboot boot` 下发（OKAY 4.538s/0.152s）。**等屏摄判读**（三判据见上；原始返回与校验细节见 HISTORY-LEDGER 2026-11-04 gfx 条）。
-- **gfx 判读结果（用户回报）= 判据 3：交接未触发**——屏依旧停在 Pong init 文字帧，`fGraphics` 从未置位 ⇒ **没有任何进程提交过第一帧**。转「GUI 进程在跑/崩过」盘侧取证（T3 快照，xid 15→16，sidecar 更新于 `evidence/data-live-20261104/SIDECAR.json`）。
-- **盘侧 GUI 进程取证（T3，实测）**：
-  - **崩溃证据全空**：`/cores` 0 项；`/mobile/Library/Logs/CrashReporter/DiagnosticLogs` 0 项（无 `.ips`/`.crash`/`.panic`）；`/log/asl`、`/log/com.apple.xpc.launchd` 0 项；`/db/diagnostics` 0 项；`/db/uuidtext` 不存在。
-  - **GUI 痕迹**：`/mobile/Library/Caches` 0 项（无 SpringBoard/backboardd 缓存）；`/containers/{Bundle,Data/System,Shared/SystemGroup,Temp}` 骨架在（epoch+35s）但**内容全空**（无 app 容器入驻）；`/tmp`、`/run` 0 项。
-  - **launchd 状态**：`/db/com.apple.xpc.launchd/` 仍仅 {config（空）, disabled.plist}；**`disabled.plist`、`purplebuddy.plist`、`springboard.plist` 的 mtime 从 epoch+39s 推进到 epoch+45s**——gfx boot 内三件被**同内容重写**（新 checkpoint，数据块 4096025→4096029-31；内容逐键相同）。
-- **判定（三选一定案）= ② 有启动痕迹但无崩溃记录**：SpringBoard/purplebuddy/launchd 在 gfx boot 内**重新持久化了各自状态**（证明这些进程在跑），但零崩溃报告、零帧提交 ⇒ **进程活着但没提交帧**。下一步方向：查 swap 调用方（backboardd/WindowServer 的 IOMobileFramebuffer 打开与提交路径）——盘侧对此无直接证据，候选通道 = `fbtrace=N`（MiniIOMobileFramebuffer.cpp:162 调试位）或内核日志出口（drainer/USB，见本条目「区分实验」）。**不是显示驱动问题**（驱动存在且被调通，见前 A/B 判定）。
+**Display handover (added 2026-11-04, absorbing new on-site facts)**:
+- **New on-site fact (user confirmed)**: the screen **stops on the last frame of console text** (not black, not white), **no Apple logo, no progress bar** — the kernel console still holds the framebuffer and the picture never refreshes; this is **consistent and not contradictory** with the disk side showing "launchd/installd/SpringBoard/Setup all freshly written at runtime: the system is running, the display was never handed over".
+- **The handover chain (source walk)**: when the iOS userland picture (backboardd/SpringBoard → IOSurface → `IOMobileFramebufferUserClient` → swap) reaches the display driver, it hits the **single handover point** at [MiniIOMobileFramebuffer.cpp:1008-1012](file:///E:/k60-work/git/progress-bar-20261102/iokit/Kernel/MiniIOMobileFramebuffer.cpp#L1008-L1012): `fGraphics=true` + `PE_initialize_console(NULL, kPEGraphicsMode)` + `drawLayer(...)` — after the first frame the kernel text gives way and the UI goes on screen.
+- **Where `k60_textonly` bites (measured)**: defined at [MiniIOMobileFramebuffer.cpp:138](file:///E:/k60-work/git/progress-bar-20261102/iokit/Kernel/MiniIOMobileFramebuffer.cpp#L138) (`TUNABLE(uint32_t, gK60TextOnly, "k60_textonly", 0)`, default 0); intercepted at [:999-1007](file:///E:/k60-work/git/progress-bar-20261102/iokit/Kernel/MiniIOMobileFramebuffer.cpp#L999-L1007) — `if (gK60TextOnly != 0) { continue; }`: every UI frame is skipped (counted, never drawn), `fGraphics` is never set ⇒ **the handover never happens and kernel text owns the panel**. The in-service cmdline demonstrably contains `-v … k60_textonly=1 …` ([4g-quiet/extracted/unixnu.toml:12](file:///E:/k60-work/candidates/4g-quiet/extracted/unixnu.toml#L12)).
+- **Attributing "no Apple logo / no progress bar"**: ① kernel progress bar / Apple logo — under the `-v` text path (pexpert/arm/pe_init.c:542-558) vc_progress never activates, so it **is never drawn anyway**; ② the userland picture — blocked by `k60_textonly=1`. Both are **deliberately set diagnostic bits**, fully consistent with "stops on the last frame of text".
+- **A/B verdict**:
+  - **A (`k60_textonly=1` is the only thing blocking the userland picture) — holds (measurement grade)**: mechanism above; the display driver **exists** (B does not hold — MiniIOMobileFramebuffer start() :390-483 starts threads/publishes the UserClient/reports the mode, MiniIOSurface.cpp:2050 starts up; software composition draws on the CPU, with no dependence on the GPU/Adreno DPU). **Corrected criterion wording**: what appears after removing it is **not the Apple logo** (that belongs to the iBoot/kernel progress UI stage and is absent in -v mode by definition) but **the SpringBoard/purplebuddy UI** (the Hello screen, or the post-Setup screen).
+  - **B (the iOS-side display driver is missing) — does not hold (measurement grade)**: the driver exists in full inside the kernel and runs.
+  - **The one remaining unknown (inference grade)**: whether SpringBoard/backboardd actually submits swap frames — the disk side only proves it wrote prefs, not that it "ever submitted a picture frame". Zero-cost corroboration: if the 5s summary area in the screen photo (`K60 DISPLAY: first frame presented` / the swap frame counter lines, around MiniIOMobileFramebuffer.cpp:1019/:1027/:1040) already shows a frame count ⇒ swap has been submitting all along and was merely blocked.
+- **Experiment design (design only, no device)**: the only variable is `k60_textonly=1 → 0` (or delete the arg, 0 is the default), every other boot-arg byte-for-byte unchanged; run the existing packaging flow to produce a new boot.img and **only `fastboot boot`, never flash**. Criteria: ① the screen switches from text to the graphical UI (Hello / post-Setup screen) ⇒ A holds; ② it switches to graphics but stays all black ⇒ the handover happened but no frames are submitted (check backboardd/WindowServer liveness, not a driver problem); ③ it still stops on the text frame ⇒ the handover never triggered (check the UserClient/swap path, turn on `fbtrace=N`). Rollback: boot only, no persistent effect.
+- **Experiment executed (2026-11-04 15:41:02)**: the cmdline-patched `boot-ios16-4g-quiet-v5-gfx.img` (201,883,648 B / sha `65D8F295…`; the only byte difference in the whole image = `k60_textonly=1→0`, an equal-length single-character replacement @0x349B586, no recompile, header/kernel segment/trailer all identical) was pushed with `fastboot boot` (OKAY 4.538s/0.152s). **Awaiting the screen-photo verdict** (three criteria above; raw return and verification details in the HISTORY-LEDGER 2026-11-04 gfx entry).
+- **gfx verdict (user report) = criterion 3: the handover never triggered** — the screen still stops on the Pong init text frame, `fGraphics` was never set ⇒ **no process ever submitted a first frame**. Switching to disk-side evidence on "GUI processes running / have crashed" (T3 snapshot, xid 15→16, sidecar updated at `evidence/data-live-20261104/SIDECAR.json`).
+- **Disk-side GUI process evidence (T3, measured)**:
+  - **Crash evidence entirely empty**: `/cores` 0 entries; `/mobile/Library/Logs/CrashReporter/DiagnosticLogs` 0 entries (no `.ips`/`.crash`/`.panic`); `/log/asl`, `/log/com.apple.xpc.launchd` 0 entries; `/db/diagnostics` 0 entries; `/db/uuidtext` does not exist.
+  - **GUI traces**: `/mobile/Library/Caches` 0 entries (no SpringBoard/backboardd cache); the `/containers/{Bundle,Data/System,Shared/SystemGroup,Temp}` skeleton exists (epoch+35s) but is **entirely empty** (no app container moved in); `/tmp`, `/run` 0 entries.
+  - **launchd state**: `/db/com.apple.xpc.launchd/` still holds only {config (empty), disabled.plist}; **the mtimes of `disabled.plist`, `purplebuddy.plist`, `springboard.plist` advanced from epoch+39s to epoch+45s** — all three were **rewritten with identical content** during the gfx boot (a new checkpoint, data blocks 4096025→4096029-31; content identical key by key).
+- **Verdict (one of three) = ② start traces present but no crash records**: SpringBoard/purplebuddy/launchd **re-persisted their own state** during the gfx boot (proof those processes were running), but zero crash reports and zero submitted frames ⇒ **the processes are alive but submit no frames**. Next direction: find the swap caller (backboardd/WindowServer's IOMobileFramebuffer open and submit paths) — the disk side has no direct evidence of this, so candidate channels = `fbtrace=N` (MiniIOMobileFramebuffer.cpp:162 debug bit) or the kernel log outlet (drainer/USB, see "discriminating experiments" in this entry). **It is not a display driver problem** (the driver exists and was proven callable, see the A/B verdict above).
 
-### I-20261104-06 写盘能力验证（实读卷目录）：写盘可用已证实；「hang」叙事翻转——console 静默死亡是真故障，新前线在 launchd/console
+### I-20261104-06 write capability verified (real volume-directory read): writes work, proven; the "hang" narrative flips — the silent console death is the real fault, and the new front is launchd/console
 
-- **任务**：重估「这个卷到底能不能写」前提——设备现读 OwnerData 卷目录项，判定 `.pong-write-check`/`status.txt`/`pong/init` 存在性（只读，未写盘未 boot）。
-- **证据（全部实测；sidecar `E:\k60-work\evidence\data-live-20261104\SIDECAR.json`）**：容器头 128 MiB（skip=2494976 count=32768，sha `a1ce6709…`）+ 尾区 334 MiB（skip=7623424 count=81664，含现行 omap 根块 5128782——容器经扩容，omap 在高块，sha `73324ee1…`）dd 拉取，设备/主机双 sha 一致；稀疏装配 + **读护栏**解析（任何越出证据区的块读即报错；枚举共 83 次块读全部在界内）。
-- **目录项关键事实**（live xid=15 vs 基线 xid=7；files 42 vs 37、dirs 178 vs 163、symlinks 2 vs 1）：
-  - `/pong` = { `init`, **`status.txt`** }；`/pong/init` 实读 36864 B sha `ed6c3bf1…`（== Gate3 段值）、前 34880 B sha `db7e4eee…`（== init-v10guard）——「init 从 `/private/var/pong/init` 加载」在 FS 层证实。**注意**：inode.size 字段残留 35160（raw 覆写不更新 inode，PITFALLS 46）。
-  - `/pong/status.txt` 39 B（uid 0 mode 644），内容 = **`A0 A1 A2 B0 B1 B4a B4e B4s C1 D1 D2 E1`**（12 token 全链，sha `b823e52c…`）——**E1 是 execve 前最后一 token：v9alias 完整跑完整个 init 并 exec 了 launchd**（A2 后无 A3/A4 = var.skel 缺席按设计早退；B4e+B4s = 第 5 条走 stock-skip；D2 = libpong-ui 缺席 SKIP）。
-  - init 运行时写入全部跨重启持久：`/cores`（mode 1775 uid 0）、`/mobile/Library/CoreDuet/Knowledge`、`/mobile/Library/IdentityServices/PDS`（uid 501 mode 700）、`/db/timezone/{zoneinfo→/usr/share/zoneinfo.default, localtime→/var/db/timezone/zoneinfo/UTC}` 双链接——对照基线（均缺）证实为 init 所建。
-  - `/codes`、`/containers`（uid 0，基线无，非 init 产物）——疑似 launchd 早期启动痕迹，**待查**。
-  - `/.pong-write-check` 缺席——**按 `unlink` 设计本应缺席，不构成写失败证据**。
-- **裁决（用户 A/B/C 框架）**：**A（修正判据版）——用户态写盘可用**：建文件（status.txt）+ 建目录（cores/CoreDuet/IdentityServices）+ 建链接（timezone）三重证据跨重启持久；`.pong-write-check` 缺席系设计使然。
-- **对既有结论的冲击（三条旧条目据此关闭并移已解决区）**：
-  - I-20261104-05「trace 写盘挂住」**前提错误**：status.txt 实际生成且写满 12 token；早前「零痕迹」是 strings 扫描未覆盖高块区（现行 omap/jtree 在 ~5.1M 块区）的**覆盖假象**（PITFALLS 45）。
-  - I-20261104-04「第 5 条 mount 死锁」**证伪**：B4e+B4s+C1 = 第 5 条走 stock-skip、循环完整结束，mount 从未到达。
-  - I-20261104-03「死点在第 5 条迭代内」**证伪**：真实进度到 D2/E1。
-  - **真正故障 = 屏幕 console 静默死亡**（v9alias 屏停在 write-check done、v7probe/v6 屏停在 4 条 SKIP，而进程都跑到了 configure_ui_library 乃至 execve）——CONSOLE 调查 S2 假设（静默吞写盲跑）实锤；**「屏上最后可见行 ≠ 进程死点」**（PITFALLS 44）。
-- **新前线**：(i) console 静默死亡根因与修复（gc_pause/滚动路径，CONSOLE-FULL-CAPTURE.md 排水器路线升为主线）；(ii) launchd exec 之后走到哪层（`/codes`、`/containers` 谁建的、SpringBoard 差距按 GAP-TO-SPRINGBOARD 重新对表）——**屏摄证据降级为辅助，盘痕迹升为唯一可信通道**。
-- **v11markers 立项结论**：**可行**——写盘能力已证；但标记读回必须走盘侧实读而非程序自报（PITFALLS 43），且不得在嫌疑域内新增未验证写路径而不先单测（PITFALLS 41）。
+- **Task**: re-examine the premise "can this volume be written at all" — read the OwnerData volume directory entries off the device and determine the existence of `.pong-write-check`/`status.txt`/`pong/init` (read-only; nothing written, no boot).
+- **Evidence (all measured; sidecar `E:\k60-work\evidence\data-live-20261104\SIDECAR.json`)**: container head 128 MiB (skip=2494976 count=32768, sha `a1ce6709…`) + tail region 334 MiB (skip=7623424 count=81664, containing the current omap root block 5128782 — the container was grown, omap sits in a high block, sha `73324ee1…`) pulled with dd, device/host shas identical; sparse assembly + **read guardrail** parsing (any block read outside the evidence region errors out; 83 block reads enumerated, all in bounds).
+- **Key directory-entry facts** (live xid=15 vs baseline xid=7; files 42 vs 37, dirs 178 vs 163, symlinks 2 vs 1):
+  - `/pong` = { `init`, **`status.txt`** }; `/pong/init` really reads 36864 B sha `ed6c3bf1…` (== the Gate3 segment value), first 34880 B sha `db7e4eee…` (== init-v10guard) — "init is loaded from `/private/var/pong/init`" is confirmed at the FS layer. **Note**: the inode.size field still says 35160 (a raw overwrite does not update the inode, PITFALLS 46).
+  - `/pong/status.txt` 39 B (uid 0 mode 644), content = **`A0 A1 A2 B0 B1 B4a B4e B4s C1 D1 D2 E1`** (the full 12-token chain, sha `b823e52c…`) — **E1 is the last token before execve: v9alias ran the whole of init and exec'd launchd** (no A3/A4 after A2 = var.skel absent, an early exit by design; B4e+B4s = item 5 took the stock-skip; D2 = libpong-ui absent, SKIP).
+  - everything init wrote at runtime persists across reboots: `/cores` (mode 1775 uid 0), `/mobile/Library/CoreDuet/Knowledge`, `/mobile/Library/IdentityServices/PDS` (uid 501 mode 700), and the two links `/db/timezone/{zoneinfo→/usr/share/zoneinfo.default, localtime→/var/db/timezone/zoneinfo/UTC}` — against the baseline (all missing) this confirms init created them.
+  - `/codes`, `/containers` (uid 0, absent in the baseline, not init's product) — suspected early launchd traces, **still to be checked**.
+  - `/.pong-write-check` is absent — **by its `unlink` design it should be absent, so this is not evidence of a write failure**.
+- **Ruling (user's A/B/C framework)**: **A (corrected-criteria version) — userland can write to disk**: three kinds of evidence persist across reboots — file creation (status.txt) + directory creation (cores/CoreDuet/IdentityServices) + link creation (timezone); `.pong-write-check` is absent by design.
+- **Fallout for existing conclusions (three old entries close and move to the resolved section on this basis)**:
+  - I-20261104-05 "the trace write hangs" — **the premise is wrong**: status.txt really is created and filled with all 12 tokens; the earlier "zero traces" was a **coverage illusion** from a strings scan that did not cover the high block region (the current omap/jtree sit around block 5.1M) (PITFALLS 45).
+  - I-20261104-04 "item 5's mount deadlocks" — **disproven**: B4e+B4s+C1 = item 5 took the stock-skip and the loop ended cleanly; the mount was never reached.
+  - I-20261104-03 "the death point is inside the item-5 iteration" — **disproven**: real progress reaches D2/E1.
+  - **The real fault = the screen console dying silently** (v9alias's screen stops at write-check done, v7probe/v6 stop at the 4 SKIPs, while the processes all reached configure_ui_library and even execve) — the CONSOLE investigation's S2 hypothesis (it silently swallows writes and keeps running blind) is confirmed; **"the last visible line on screen ≠ the process's death point"** (PITFALLS 44).
+- **New front**: (i) root cause and fix of the silent console death (gc_pause/scroll path; the drainer route in CONSOLE-FULL-CAPTURE.md is promoted to the mainline); (ii) how far past the launchd exec we get (who created `/codes` and `/containers`, re-tabulating the SpringBoard gap against GAP-TO-SPRINGBOARD) — **screen-photo evidence is demoted to auxiliary and disk traces are promoted to the only trusted channel**.
+- **v11markers go/no-go**: **feasible** — write capability is proven; but reading the markers back must go through a real disk-side read, never the program's self-report (PITFALLS 43), and no unverified write path may be added inside the suspect domain without a unit test first (PITFALLS 41).
 
-### I-20261104-02 设备上 `/pong/init` 常驻覆盖风险（手工 extent 未登记分配）
+### I-20261104-02 on-device risk of the resident `/pong/init` being overwritten (a hand-written extent outside the allocator's books)
 
-- **现象**：设备 Data 卷的 `/pong/init` 随时可能被运行时 RW 分配覆盖，而覆盖前无任何征兆。
-- **证据**：
-  - 设备窗 `data-window-20354.img`：`/pong/init` ino=216 extent `[(0,36864,6135)]`，但该 extent 是 11-03「手工 dd 写 9 块」塞入，**未经过正常 APFS 分配路径**，spaceman 位图中块 6135-6143 为 free。
-  - 对照组：11-02 cp -a 写的 36 个文件 extent 物理块 5970-6134 连续止于 6134，证实 6135 起 free（apfs.py 只读核实，无 spaceman 解析器，用「分配器连续止于 6134」+「apfs.ko 实际复用 6135」双观测互证）。
-  - 复现：pong 种子注入轮在副本上 apfs.ko `cp -a` 把 var.skel 分配到块 6135，inode 216 extent 被改写为 `(0,16384,6135)`，`/pong/init` lookup 变 None——init 被吃（详见 PITFALLS 第 24 条）。
-- **根因**：手工 extent 写与正常 APFS 分配是两套互不知情的记账；spaceman 不知道 6135-6143 已被 init 占用。**（2026-11-04 补：6135-6143 的 free 判定降级为「推断」**——无 spaceman 位图解析器，两条竞争假设并列：(i) 设备真把该区标为 free（则 init 随时可能被运行时 RW 覆盖）；(ii) apfs.ko 在副本上误读 spaceman 位图才复用 6135（设备实际未必如此标）。**证据倾向 (ii)**：锚点实测（PITFALLS 26）init-v6 在 LBA 2501111 完好、iOS 多次 RW 写入（6400 keybag 等）从未碰该区——若设备真标 free，运行时应早已覆盖它，故「设备标 free」存疑。本条目风险等级相应下调，但仍需在迁移到 apfs.ko 正常分配前保持关注。**）**
-- **修复（已按 D-2026-11-04 方向 A 落地）**：init 改由 apfs.ko 正常分配（rm 手工 extent 文件 + cp 正常写入），20354 工作副本上 init 新 extent = `(0,36864,6144)`，分配探测（probe 块 6159）证实不重叠、不回落 6135-6143；后续 init 更新走**已分配 extent 内同长原地覆盖**，不再引入新的手工 extent。
-- **验证**：副本四道门全过（apfsck rc=0；ro 抽读 init sha=init-v6 `25d23885…`、var.skel sha `2fa76a69…`；`/pong`+`/pong/etc` 全枚举无缺漏；5 个骨架文件完好）；**设备侧尚未写入（第 2 步前不碰设备）**。
-- **影响面**：若设备某次开机屏上**完全无 Pong init 输出**，第一件事先核对 init 现址内容是否仍为 init（回读 sha 对 init-v6 `25d23885…`），**而不是另开排查线**——这是「开机无输出」被误判成新死点的最大来源。**核对锚点**：init 现址（手工 extent，迁移前）= 容器块 6135-6143 → 窗内块 6391-6399 → **设备 LBA 2501111-2501119**（`dd bs=4096 skip=2501111 count=9`，bare-34872 sha 应 == `25d23885…`；2026-11-04 锚点实测 MATCH，覆盖风险**尚未触发**）；迁移到 apfs.ko 正常分配后新址 = 容器块 6144-6152 → 窗内块 6400-6408 → **设备 LBA 2501120-2501128**。坐标算式见 PITFALLS 第 26 条（base=2494720，勿再加容器偏移两次）。
-- **遗留风险**：设备侧在迁移到「apfs.ko 正常分配的 init」之前，该常驻风险一直存在；迁移后 init 物理块从 6135 变 6144，依赖固定块号的任何外部假设（如 pong_init_path 内核钩子按物理地址找 init）需重新核对。
+- **Symptom**: `/pong/init` on the device Data volume can be overwritten by a runtime RW allocation at any moment, with no warning beforehand.
+- **Evidence**:
+  - device window `data-window-20354.img`: `/pong/init` ino=216 extent `[(0,36864,6135)]`, but that extent was stuffed in on 11-03 by "hand dd-writing 9 blocks", **never through the normal APFS allocation path**, and blocks 6135-6143 are free in the spaceman bitmap.
+  - Control group: the 36 files written by `cp -a` on 11-02 have extents on physical blocks 5970-6134, ending contiguously at 6134, which confirms 6135 onward is free (verified read-only with apfs.py; there is no spaceman parser, so two observations corroborate each other: "the allocator ends contiguously at 6134" + "apfs.ko really reuses 6135").
+  - Reproduction: during the pong seed-injection round, an apfs.ko `cp -a` on the copy allocated var.skel at block 6135, inode 216's extent was rewritten to `(0,16384,6135)`, and the `/pong/init` lookup turned None — init got eaten (see PITFALLS item 24).
+- **Root cause**: hand-written extents and normal APFS allocation are two sets of books that know nothing about each other; spaceman does not know 6135-6143 is already taken by init. **(Added 2026-11-04: the "free" verdict for 6135-6143 is downgraded to "inference"** — there is no spaceman bitmap parser, so two competing hypotheses stand side by side: (i) the device really does mark that region free (in which case init can be overwritten by a runtime RW allocation at any moment); (ii) apfs.ko merely misread the spaceman bitmap on the copy and reused 6135 (the device may not mark it that way at all). **The evidence leans to (ii)**: the anchor measurement (PITFALLS 26) found init-v6 intact at LBA 2501111, and several iOS RW writes (the 6400 keybag and others) never touched that region — if the device really marked it free, the runtime would have overwritten it long ago, so "the device marks it free" is doubtful. The risk level of this entry drops accordingly, but it still needs watching until the migration to normal apfs.ko allocation is done.**)**
+- **Fix (landed per D-2026-11-04 direction A)**: init is now allocated normally by apfs.ko (rm the hand-extent file + a normal cp write); on working copy 20354 init's new extent = `(0,36864,6144)`, and an allocation probe (probe block 6159) confirms no overlap and no falling back into 6135-6143; future init updates overwrite **in place, same length, inside the already allocated extent**, and introduce no new hand-written extents.
+- **Verification**: all four gates pass on the copy (apfsck rc=0; read-only spot reads give init sha=init-v6 `25d23885…` and var.skel sha `2fa76a69…`; full enumeration of `/pong`+`/pong/etc` with nothing missing; the 5 skeleton files intact); **nothing has been written to the device yet (the device is untouched before step 2)**.
+- **Impact**: if a device boot ever shows **no Pong init output at all** on screen, the first thing is to check whether the content at init's current address is still init (read back the sha against init-v6 `25d23885…`), **not to open a separate investigation line** — this is the biggest source of "boot shows no output" being misdiagnosed as a new death point. **Check anchors**: init's current address (hand-written extent, pre-migration) = container blocks 6135-6143 → window blocks 6391-6399 → **device LBA 2501111-2501119** (`dd bs=4096 skip=2501111 count=9`, the bare-34872 sha should == `25d23885…`; the 2026-11-04 anchor measurement was a MATCH, so the overwrite risk **has not triggered** yet); after migrating to normal apfs.ko allocation the new address = container blocks 6144-6152 → window blocks 6400-6408 → **device LBA 2501120-2501128**. The coordinate arithmetic is in PITFALLS item 26 (base=2494720, do not add the container offset twice).
+- **Residual risk**: on the device side the resident risk stays until the migration to "init allocated normally by apfs.ko"; after the migration init's physical block moves from 6135 to 6144, so any external assumption that depends on a fixed block number (such as the pong_init_path kernel hook finding init by physical address) needs re-checking.
 
-### I-20261104-01 内核日志旁路（ramoops）存在但设备侧无法读取
+### I-20261104-01 the kernel log bypass (ramoops) exists but cannot be read from the device side
 
-- **现象**：XNU 冻结后想抢救内核日志，ramoops 通道在内核侧真实存在、设备侧却无任何读取手段。
-- **证据**：
-  - 写入侧：`osfmk/console/serial_console.c:517-575` `console_write` 逐字节先调 `pong_ramoops_console_write`（物理地址 `0xA7000000` 起 2 MiB 环形区，`DBGC` 头），再走屏幕——本项目唯一内核日志旁路。
-  - 读取侧：TWRP（Fuutao 5.10.237）无 `/dev/mem`、无 `/dev/kmem`；`/proc/kcore`、`devmem`、busybox devmem 均未验证成功。
-  - 失败实录（2026-11-04 06:03）：`fastboot reboot recovery` 进 TWRP 后 1 秒内查两个设备节点均 No such file or directory，随后 TWRP adb 掉线。
-- **根因（结论：通道结构性不可用，非时效问题）**：ramoops 区是 DRAM 普通内存；**XNU 重启/复位后其内容在任何后续系统里都读不到——TWRP 读不到，进 Android 也读不到（用户 2026-11-04 现场确认）**。读取日志的前置动作本身就是重启，重启必清 DRAM，故本通道在我们的流程里**不存在可用窗口**；叠加 TWRP 用户态无 devmem 类接口的硬约束。
-- **已失败路径清单（禁止重试）**：`/dev/mem`、`/dev/kmem`（TWRP 不存在）；`/proc/kcore`、`devmem`、busybox devmem（未验证成功）；**XNU 复位后进 Android 读取（用户现场确认读不到）**。
-- **修复方向（唯一可行解法，用户原话确认：「除非打通 XNU 里的 USB 日志通道。」）**：复位前内核自己把 console 流从 USB 吐出，不依赖任何重启后的读取。已知死亡点：`k60_usblog.c` SMMU 路径——apps_smmu stream 0 无 context → TZ 强制复位（I-20261103-04）；破法已有草案（SMMU stream 0 context 设计）。**标为主线并行必需项（调试放大器）**：直接决定每轮试错信息量（现状一轮 = 一张屏摄）。（flash 持久化路线否决：需写盘能力与已发布驱动，现状不具备。）在此之前证据采集固定为屏摄（PITFALLS P-10、RECORDING-RULES §7）。
-- **验证**：不适用（结论性封案，见 D-2026-11-04-01）；USB 通道打通判据 = 主机侧收到 XNU console 流。
-- **影响面**：所有 XNU 冻结类问题的取证方式；排查计划里不得再出现「读 ramoops」步骤。
-- **遗留风险**：USB 日志通道若确认不可行，需追加 DECISIONS 重议取证路线（屏摄保底不变）。
+- **Symptom**: after XNU freezes we want to salvage the kernel log; the ramoops channel genuinely exists on the kernel side, yet there is no way to read it from the device side.
+- **Evidence**:
+  - Write side: `osfmk/console/serial_console.c:517-575` `console_write` byte by byte calls `pong_ramoops_console_write` first (a 2 MiB ring region starting at physical address `0xA7000000`, `DBGC` header), then goes to the screen — the only kernel log bypass in this project.
+  - Read side: TWRP (Fuutao 5.10.237) has no `/dev/mem` and no `/dev/kmem`; `/proc/kcore`, `devmem` and busybox devmem were never verified to work.
+  - Failure transcript (2026-11-04 06:03): within 1 second of `fastboot reboot recovery` into TWRP, both device nodes returned No such file or directory, and then TWRP adb dropped.
+- **Root cause (conclusion: the channel is structurally unusable, not a timing problem)**: the ramoops region is ordinary DRAM; **after an XNU reboot/reset its contents cannot be read from any subsequent system — not from TWRP, not from Android (user confirmed on site, 2026-11-04)**. The prerequisite for reading the log is itself a reboot, and a reboot always clears DRAM, so in our flow this channel **has no usable window**; add the hard constraint that TWRP userland has no devmem-class interface.
+- **List of failed paths (do not retry)**: `/dev/mem`, `/dev/kmem` (absent in TWRP); `/proc/kcore`, `devmem`, busybox devmem (never verified to work); **reading from Android after an XNU reset (user confirmed on site that it cannot be read)**.
+- **Fix direction (the only viable solution, confirmed in the user's own words: "unless you get the USB log channel inside XNU working.")**: before the reset, the kernel itself spits the console stream out over USB, with no dependence on reading anything after a reboot. Known death point: the `k60_usblog.c` SMMU path — apps_smmu stream 0 has no context → TZ forces a reset (I-20261103-04); a way through already has a draft (the SMMU stream 0 context design). **Marked as a mainline parallel requirement (debug amplifier)**: it directly sets how much information each trial round yields (today one round = one screen photo). (The flash-persistence route is rejected: it needs write capability and a published driver, which we do not have.) Until then evidence collection is fixed as screen photos (PITFALLS P-10, RECORDING-RULES §7).
+- **Verification**: not applicable (a conclusive close, see D-2026-11-04-01); the criterion for the USB channel working = the host side receives the XNU console stream.
+- **Impact**: how evidence is gathered for every XNU-freeze-class problem; no investigation plan may contain a "read ramoops" step again.
+- **Residual risk**: if the USB log channel turns out to be infeasible, DECISIONS needs an addition to reopen the evidence route (screen photos remain the fallback).
 
-### I-20261103-11 `make-shngroot-manifest.py` LAYOUT 把规划尺寸当真值 → v2–v5 全系列 mount root 失败
+### I-20261103-11 `make-shngroot-manifest.py` LAYOUT treats planned sizes as truth → the whole v2–v5 series fails to mount root
 
-- **现象**：v2–v5 全部 boot 三窗 `found=3 prepared=0 published=0`，v5 panic `Failed to mount root device @IOKitBSDInit.cpp:971`；v1（用 05:17 正确清单 `33626441…`）正常进 launchd。
-- **证据**：`tools/make-shngroot-manifest.py` L22-26 写死 OS `4096`/6144 MiB、SystemOS `6145 MiB`/3584 MiB；设备真值 OS `0x100000`、SystemOS `0x12FE00000`（03:40 回滚清单 + `archive/rollback-v2-ponginit/rb-manifest.bin`）；17:05 生成的 `shngroot-v2.bin`（sha `5dfc7ea7…`）含错误几何，17:09 写入设备；PongUfsTransport 签名校验（OS/Data +512 `EFI PART`、SystemOS +32 `NXSB`）在错误偏移上必然失败。
-- **根因**：清单生成脚本把规划布局当设备真值；正确做法的正面先例 = 凌晨 `build-manifest.py` 从设备在役清单继承 OS/SystemOS 条目（产出 `33626441…` 几何全对）。
-- **修复（已定方案，待用户放行）**：以 `rb-manifest.bin`（`33626441…`）为底，仅替换 Data 条目 sha256（pong-init 镜像 `81a2662f…`，前提是该窗内容复核仍在位）并重算前 4064 字节自哈希，只重写清单块 4 KiB；脚本侧把 LAYOUT 改为从设备现清单/回滚解析并加落盘前断言（见 D-2026-11-03-18）。
-- **验证**：修复后 v5 同镜像 boot 应过签名校验、发布 root 媒体、越过 `IOKitBSDInit.cpp:971`。
-- **影响面**：v2 起全部主线候选镜像无法进 root；Data 窗 20 GiB 内容本身不受此 bug 影响。
-- **遗留风险**：`make-shngroot-manifest.py` 的 docstring 仍自称「the K60 unixnu layout」，不改掉还会再误导。
+- **Symptom**: every v2–v5 boot shows the three-window `found=3 prepared=0 published=0`, and v5 panics with `Failed to mount root device @IOKitBSDInit.cpp:971`; v1 (using the correct 05:17 manifest `33626441…`) reaches launchd normally.
+- **Evidence**: `tools/make-shngroot-manifest.py` L22-26 hardcodes OS `4096`/6144 MiB and SystemOS `6145 MiB`/3584 MiB; the device truth is OS `0x100000`, SystemOS `0x12FE00000` (03:40 rollback manifest + `archive/rollback-v2-ponginit/rb-manifest.bin`); `shngroot-v2.bin` generated at 17:05 (sha `5dfc7ea7…`) carries the wrong geometry and was written to the device at 17:09; PongUfsTransport's signature checks (OS/Data +512 `EFI PART`, SystemOS +32 `NXSB`) necessarily fail at the wrong offsets.
+- **Root cause**: the manifest generator treats the planned layout as device truth; the positive precedent for the right way = the early-hours `build-manifest.py`, which inherits the OS/SystemOS entries from the device's in-service manifest (producing `33626441…` with all geometry correct).
+- **Fix (decided, pending the user's go-ahead)**: start from `rb-manifest.bin` (`33626441…`), replace only the Data entry's sha256 (the pong-init image `81a2662f…`, provided re-checking shows that window's content is still in place) and recompute the self-hash over the first 4064 bytes, rewriting only the 4 KiB manifest block; on the script side, change LAYOUT to parse from the device's current manifest/rollback and add a pre-write assertion (see D-2026-11-03-18).
+- **Verification**: after the fix, booting the same v5 image should pass the signature checks, publish the root media and get past `IOKitBSDInit.cpp:971`.
+- **Impact**: every mainline candidate image from v2 on cannot reach root; the 20 GiB of content in the Data window is itself unaffected by this bug.
+- **Residual risk**: `make-shngroot-manifest.py`'s docstring still calls itself "the K60 unixnu layout"; left unchanged it will mislead again.
 
-### I-20261103-13 写盘前备份范围 < 写入范围（17:09 只备了 Data 头 + 清单）
+### I-20261103-13 pre-write backup range < write range (at 17:09 only the Data head + manifest were backed up)
 
-- **现象**：17:09 v2 写盘前的回滚件只有 Data 窗头 16 MiB（`rb-head.bin`）+ 清单 4 KiB（`rb-manifest.bin`）；OS / SystemOS 窗无当轮独立备份，只能依赖 03:40 的 9.4 GiB 前段回滚。
-- **证据**：`archive/rollback-v2-ponginit/ROLLBACK-METADATA.json`；对照 `archive/unixnu-rollback-20261103-0330/ROLLBACK.json`。
-- **根因**：闸门设计只覆盖了「被写窗的头」而非「被写的完整范围 + 邻窗」。
-- **修复**：已立硬规矩（D-2026-11-03-18）——写入前备份将被覆盖的完整范围，sha256 双读一致后放行。
-- **验证**：下次写盘的 ROLLBACK 元数据中备份范围 ≥ 写入范围。
-- **影响面**：回滚精度；本轮若 OS/SystemOS 真受损，恢复基准是 03:40 回滚而非当轮备份。
-- **遗留风险**：无（制度已立，待执行验证）。
+- **Symptom**: the rollback material before the 17:09 v2 write was only the Data window head, 16 MiB (`rb-head.bin`), + the 4 KiB manifest (`rb-manifest.bin`); the OS / SystemOS windows had no independent backup for that round, so only the 03:40 9.4 GiB front-segment rollback was available.
+- **Evidence**: `archive/rollback-v2-ponginit/ROLLBACK-METADATA.json`; compare `archive/unixnu-rollback-20261103-0330/ROLLBACK.json`.
+- **Root cause**: the gate design covered only "the head of the written window", not "the full written range + adjacent windows".
+- **Fix**: a hard rule is now in place (D-2026-11-03-18) — back up the full range that will be overwritten before writing, and only proceed once two reads of the sha256 agree.
+- **Verification**: in the next write's ROLLBACK metadata the backup range ≥ the write range.
+- **Impact**: rollback precision; if OS/SystemOS really were damaged this round, the recovery baseline is the 03:40 rollback, not this round's backup.
+- **Residual risk**: none (the rule exists, pending verification by execution).
 
-### I-20261103-08 `patch-sandbox-label-update.py` 缺失：payload 沙盒二进制补丁静默跳过
+### I-20261103-08 `patch-sandbox-label-update.py` is missing: the payload sandbox binary patch is silently skipped
 
-- **现象**：fork `scripts/unixnu/payload.py:148-153` 引用 `scripts/patch-sandbox-label-update.py`，但该脚本不存在于任何检出；`is_file()` 守护使构建不报错，**沙盒补丁（强制 `mpo_cred_label_update_execve` 返回 0）实际从未生效**。
-- **证据**：`ls scripts/unixnu/patch-sandbox-label-update.py` → No such file；payload.py 提交 `066a3da` 内联注释说明意图（消除 launchd execve → SIGKILL / `OS_REASON_EXEC/EXEC_EXIT_REASON_SECURITY_POLICY`）。
-- **根因**：脚本从未编写；意图由 P2-lite 调查（sandbox MAC 钩子拒 execve 假设）提出，该假设后被 sig=6/5 归因部分证伪，优先级下降。
-- **修复（何时需要补）**：当 spawn EACCES（I-20261103-05，site=1）排查落到 MAC 钩子段内时，编写该工具——在 kernel.macho 中定位沙盒策略的 `mpo_cred_label_update_execve` 入口并改为 `return 0`；补写后无需改 payload.py（自动生效）。
-- **影响面**：当前零影响（守护下静默跳过）；但"沙盒钩子是否拒源"这一变量在 v2 轮（D-2026-11-03-03）仍未被实验排除。
+- **Symptom**: the fork's `scripts/unixnu/payload.py:148-153` references `scripts/patch-sandbox-label-update.py`, but that script exists in no checkout; the `is_file()` guard keeps the build from erroring, so **the sandbox patch (forcing `mpo_cred_label_update_execve` to return 0) never actually took effect**.
+- **Evidence**: `ls scripts/unixnu/patch-sandbox-label-update.py` → No such file; the inline comment in payload.py commit `066a3da` states the intent (eliminate launchd execve → SIGKILL / `OS_REASON_EXEC/EXEC_EXIT_REASON_SECURITY_POLICY`).
+- **Root cause**: the script was never written; the intent came out of the P2-lite investigation (the hypothesis that a sandbox MAC hook rejects execve), which the sig=6/5 attribution later partly disproved, so its priority dropped.
+- **Fix (when it needs writing)**: when the spawn EACCES investigation (I-20261103-05, site=1) lands inside the MAC hook segment, write that tool — locate the sandbox policy's `mpo_cred_label_update_execve` entry in kernel.macho and change it to `return 0`; once written, payload.py needs no change (it picks it up automatically).
+- **Impact**: zero impact today (silently skipped under the guard); but the variable "does the sandbox hook reject the source" was still not experimentally excluded in the v2 round (D-2026-11-03-03).
 
-### I-20261103-09 `unixnu.lock` xnu pin `d8b80295` 身份未明，未采用
+### I-20261103-09 the `unixnu.lock` xnu pin `d8b80295` is unidentified and was not adopted
 
-- **现象**：mondrian 工作区的 `unixnu.lock` 曾把 `[source."xnu"]` 从 `1b191cb58250d0705d8a51287127505aa4bc0789`（xnu-8796.141.3，现役构建基线）改为 `d8b80295118ef25ac3a784134bcf95cd8e88109f`。
-- **证据**：`d8b80295` 在 feeds 缓存中无法定位（xnu-c465a9f8 无此对象；xnu-b7545ced 有同名前缀 commit 但身份未核实）；现役 xnu-work 与归档分支 `progress-bar-20261102` 均基于 `1b191cb`。
-- **处置（2026-11-03，用户决定）**：**不提交该 pin**；提交前已把该行恢复原值 `1b191cb`（唯一允许改内容的例外），`unixnu.lock` 实际提交（`c28f5e8`）仅新增 PongUfs pin `c959284`。
-- **遗留**：`d8b80295` 的来源（何时何因写入 lock）未查清；若将来 darwin24/17.7.11 线重启，需先核实其身份再决定是否采用。
+- **Symptom**: the mondrian workspace's `unixnu.lock` once changed `[source."xnu"]` from `1b191cb58250d0705d8a51287127505aa4bc0789` (xnu-8796.141.3, the in-service build baseline) to `d8b80295118ef25ac3a784134bcf95cd8e88109f`.
+- **Evidence**: `d8b80295` cannot be located in the feeds cache (xnu-c465a9f8 does not have that object; xnu-b7545ced has a commit with the same prefix but its identity is unverified); the in-service xnu-work and the archived branch `progress-bar-20261102` are both based on `1b191cb`.
+- **Disposition (2026-11-03, user decision)**: **do not commit that pin**; before committing, the line was restored to its original value `1b191cb` (the one permitted exception to editing content), so the actual `unixnu.lock` commit (`c28f5e8`) only adds the PongUfs pin `c959284`.
+- **Open**: where `d8b80295` came from (when and why it entered the lock) is unresolved; if the darwin24/17.7.11 line restarts later, verify its identity first and only then decide whether to adopt it.
 
-### I-20261103-07 主线镜像（302a001b）在新 Data 环境 K60SELF panic：Data 挂载 -EINVAL stage 0
+### I-20261103-07 mainline image (302a001b) K60SELF panics in the new Data environment: Data mount -EINVAL stage 0
 
-- **现象**：2026-11-03 11:51 boot 归档主线「进度条版」快照（sha `302A001B…`）到当前设备（新 20 GiB Data 窗 + 新清单），未跑码即 panic stall：`K60SELF novar … sig=43474244 datastage=0 dataerr=-22 @kern_exec.c:8019`，嵌套 lock_mtx 级联 → stall。
-- **证据**：屏摄 `evidence/screen-4g-quiet-a1-panic-20261103.png`（sha `54B80ECC…`）；自检代码主线 kern_exec.c:8099-8131（`k60_data_attempt && native_owner_data_status != 0` 即 panic）；同设备今晨 A 档内核（argfix→0305）在**同一新 Data** 上挂载成功（`dw=20354 dm=1`、block count 5210112）。
-- **根因**：未定。已知：镜像昨日同设备健康（backboardd 首帧）；新 Data 窗/清单今晨写入（D-2026-11-03-04）。差异点在主线与 A 档的 Data 校验路径（候选：窗口几何/offset（旧 7420 vs 新 9745）、APFS 卷 UUID、或主线私有校验阶段）。**推断：主线内核期望旧 Data 布局/种子**。
-- **复核进展（2026-11-03，DECISIONS D-2026-11-03-10）**：基线后全部改动逐项复核——无任何一条触碰显示/spawn 功能路径（三主线诊断文件 diff 零功能；args 已对齐；`k60_usblog` 除 usblog2 外全惰性，已排除）；未排除项仅剩 ①本条（新 Data）②A 档打包链字节级差异（未审计，A2 后复测定夺）。
-- **修复**：A2——回滚件 `archive/unixnu-rollback-20261103-0330/rollback-0-0x24FB00000.bin`（sha `fca1ffaa…`）写回旧 Data 后同镜像重 boot 验证；若回归则实锤环境差异，再决定主线 Data 校验是否放宽到新布局。
-- **验证**：A2 后 K60SELF 通过 + 进度条出现。
-- **影响面**：主线观测平台（backboardd 可达）当前不可用；线 A 二分推进。
-- **遗留风险**：旧 Data 回写后，今晨新 20 GiB 布局暂时失效（可再次按 D-2026-11-03-04 重写，镜像在库）。
+- **Symptom**: booting the archived mainline "progress bar" snapshot (sha `302A001B…`) at 2026-11-03 11:51 onto the current device (new 20 GiB Data window + new manifest) panics and stalls before any code scrolls: `K60SELF novar … sig=43474244 datastage=0 dataerr=-22 @kern_exec.c:8019`, with a nested lock_mtx cascade → stall.
+- **Evidence**: screen photo `evidence/screen-4g-quiet-a1-panic-20261103.png` (sha `54B80ECC…`); the self-check code in mainline kern_exec.c:8099-8131 (panics when `k60_data_attempt && native_owner_data_status != 0`); that same morning's A-tier kernel (argfix→0305) mounted **the same new Data** successfully (`dw=20354 dm=1`, block count 5210112).
+- **Root cause**: undetermined. Known: the image was healthy on the same device yesterday (backboardd first frame); the new Data window/manifest were written this morning (D-2026-11-03-04). The difference lies in the Data validation path of the mainline versus the A tier (candidates: window geometry/offset (old 7420 vs new 9745), the APFS volume UUID, or a mainline-private validation stage). **Inference: the mainline kernel expects the old Data layout/seed**.
+- **Review progress (2026-11-03, DECISIONS D-2026-11-03-10)**: every change since the baseline was reviewed one by one — none touches the display/spawn functional paths (the three mainline diagnostic files diff to zero function; args are aligned; `k60_usblog` is inert except usblog2, already excluded); the only unexcluded items left are ① this entry (new Data) and ② byte-level differences in the A-tier packaging chain (unaudited; a re-test after A2 decides).
+- **Fix**: A2 — write the rollback file `archive/unixnu-rollback-20261103-0330/rollback-0-0x24FB00000.bin` (sha `fca1ffaa…`) back over the old Data and re-boot the same image to verify; if it works again, the environment difference is nailed down, and then decide whether to relax the mainline Data validation to the new layout.
+- **Verification**: after A2, K60SELF passes + the progress bar appears.
+- **Impact**: the mainline observation platform (backboardd reachable) is currently unusable; line A advances by bisection.
+- **Residual risk**: after writing the old Data back, this morning's new 20 GiB layout is temporarily void (it can be rewritten per D-2026-11-03-04; the images are in the archive).
 
-### I-20261103-05 A 档 argfix 内核：全部 launchd job 的 xpcproxy 以 exit=78 循环退出（屏停 KX! 300 限流）
+### I-20261103-05 A-tier argfix kernel: xpcproxy for every launchd job exits in a loop with exit=78 (the screen stops at the KX! 300 rate limit)
 
-- **现象**：P1（args 补齐）镜像 `310c25a8…` 上机：越过 vnode panic、Data/UFS/keybag 全过、`load_init_program` 拉起 launchd 后，`xpcproxy` 以 `exit=78 sig=0 ns=0 code=0x0 rf=0x0 jf=0x0` 全量循环退出（KX! 序号 269→300、pid 386→399 递增），打满 300 条限流后屏幕安静、不复位。
-- **证据**：2026-11-03 用户屏摄（已核对：mkdir 全 `[17]` EEXIST、`mem=actual=managed=4096` 三数一致）；限流代码 `kern_exit.c` L1640-1643（`_Atomic k60_reason_sequence`，`k60_record <= 300` 才打印，计数不停）→「停在 300」是限流，**不是卡死**。
-- **根因（最新定性，D-2026-11-03-08）**：**78 = posix_spawn 激活后属性段（px_sa block）内 EACCES(13)**。证据：`ler=13 lw=spawn`（0304 屏摄全行）、`KX? #200/#400 execerr=13 where=spawn`、0305 用户屏上直读 `site=1`（= `bad_px_sa:` 标签 kern_exec.c:4475）；`kxq==abn` 逐点相等（推翻"未到 exec"旧论）；`KX? comm=xpcproxy` 锁定失败在激活后子进程侧。候选：`proc_set_task_ruse_cpu`（L4459）或段内 MAC 钩子（setpgid/setsid/setsigvec 已按错误签名排除）；待 0306（goto 级 site=10..14 + psa_flags 打印）定点。
-- **根因（Sandbox stand-in 假设已于 2026-11-03 证伪）**：P2-lite 后 `K60 SANDBOX: stand-in policy registered` 已生效（用户确认；二进制证据 `kern_minimac.o` 含 `k60_sandbox`/注册串，kernel.macho 含 `k60_sandbox`），**但 78 风暴不变**（`KX#` 直方图 xpcproxy 96→1996 持续、占比 ~99.7%，零成功启动）→ ENOPOLICY 不是根因。修正方向：均匀失败位于 spawn/exec 边界（KE 行显示 exec 尝试路径完好；无任何目标进程名进入直方图 → 目标从未替换映像存活），下一步在 `kern_exec.c` 打 exec 失败错误码（namei 后/ `bad*` 出口）定位阶段（ENOENT/EACCES/mach-o/spawn-attr）。另注：路径「畸形」线索已撤销（PITFALLS P-08 挖孔截断）。
-- **修复**：P2-lite 已执行（2026-11-03，D-2026-11-03-03）：`0301-k60-sandbox-kx-histogram.patch`——`kern_minimac.c` 与主线逐字节同步（`k60_sandbox=1` 注册 stand-in）+ `kern_exit.c` 限流改首见表/KX# 直方图。镜像 `boot-ios16-4g-quiet-argfix2.img`（sha `b99064f1…`）。**0302（D-2026-11-03-05）追加观测**：exec 错误码打印（`KX? … execerr= where=exec|spawn`）+ KX! 补 `KXP <pid> <path>`（pid→path 128 槽滚动表），镜像 `boot-ios16-4g-quiet-20261103.img`（sha `9478a25f…`）；同补丁把 Data 2 GiB 上限抬到 24 GiB（认领 19.87 GiB 新窗口）。
-- **验证**：P2-lite 后 78 风暴应转变形态（daemons 起跑，进入主线已知 A/B/C 形态或前进到 backboardd）；不变则证伪 Sandbox 假设，转查 plist/域配置/amfi。
-- **影响面**：用户态零进展；阻塞 USB-B 档（ECM/UDP 日志流）前的环境对齐。
-- **遗留风险**：`exit=78` 也可能混有少量他因 job；限流放宽（KX! 改首见+直方图）未做前无法逐服务统计。
+- **Symptom**: the P1 (args completed) image `310c25a8…` on device: past the vnode panic, Data/UFS/keybag all pass, and after `load_init_program` starts launchd, `xpcproxy` exits in a loop for everything with `exit=78 sig=0 ns=0 code=0x0 rf=0x0 jf=0x0` (KX! sequence 269→300, pid 386→399 climbing); once the 300-entry rate limit fills, the screen goes quiet and it does not reset.
+- **Evidence**: the user's 2026-11-03 screen photo (cross-checked: every mkdir returns `[17]` EEXIST, and `mem=actual=managed=4096` agree); the rate-limit code in `kern_exit.c` L1640-1643 (`_Atomic k60_reason_sequence`, prints only while `k60_record <= 300`, counting never stops) → "stops at 300" is the rate limit, **not a hang**.
+- **Root cause (latest determination, D-2026-11-03-08)**: **78 = EACCES(13) inside the attribute segment (px_sa block) after posix_spawn activation**. Evidence: `ler=13 lw=spawn` (full line in the 0304 screen photo), `KX? #200/#400 execerr=13 where=spawn`, and `site=1` read straight off the screen on 0305 (= the `bad_px_sa:` label, kern_exec.c:4475); `kxq==abn` matches point for point (overturning the old "never reaches exec" claim); `KX? comm=xpcproxy` pins the failure to the child side after activation. Candidates: `proc_set_task_ruse_cpu` (L4459) or a MAC hook inside the segment (setpgid/setsid/setsigvec are already excluded by their error signatures); 0306 (goto-level site=10..14 + psa_flags printing) will pin it down.
+- **Root cause (the Sandbox stand-in hypothesis was disproved on 2026-11-03)**: after P2-lite, `K60 SANDBOX: stand-in policy registered` is in effect (user confirmed; binary evidence: `kern_minimac.o` contains `k60_sandbox`/the registration string, kernel.macho contains `k60_sandbox`), **yet the 78 storm is unchanged** (the `KX#` histogram keeps climbing for xpcproxy, 96→1996, ~99.7% share, zero successful starts) → ENOPOLICY is not the root cause. Corrected direction: the uniform failure sits on the spawn/exec boundary (the KE lines show the exec attempt path intact; no target process name ever enters the histogram → no target ever replaced the image and survived), so the next step is to print the exec failure errno in `kern_exec.c` (after namei / at the `bad*` exits) to locate the stage (ENOENT/EACCES/mach-o/spawn-attr). Also note: the "malformed path" clue is withdrawn (PITFALLS P-08 hole-punch truncation).
+- **Fix**: P2-lite executed (2026-11-03, D-2026-11-03-03): `0301-k60-sandbox-kx-histogram.patch` — `kern_minimac.c` byte-synced with the mainline (`k60_sandbox=1` registers the stand-in) + `kern_exit.c` rate limiting changed to a first-seen table / KX# histogram. Image `boot-ios16-4g-quiet-argfix2.img` (sha `b99064f1…`). **0302 (D-2026-11-03-05) adds observation**: exec error-code printing (`KX? … execerr= where=exec|spawn`) + KX! gains `KXP <pid> <path>` (a 128-slot rolling pid→path table), image `boot-ios16-4g-quiet-20261103.img` (sha `9478a25f…`); the same patch raises the Data 2 GiB cap to 24 GiB (claiming the 19.87 GiB new window).
+- **Verification**: after P2-lite the 78 storm should change shape (daemons get going, entering the mainline's known A/B/C shape or advancing to backboardd); if it does not change, the Sandbox hypothesis is disproved and the next checks are plist/domain configuration/amfi.
+- **Impact**: zero userland progress; it blocks environment alignment before USB tier B (ECM/UDP log stream).
+- **Residual risk**: `exit=78` may include a few jobs failing for other reasons; until the rate limit is relaxed (KX! to first-seen + histogram) there is no per-service accounting.
 
-### I-20261103-04 usblog 镜像无声复位：USB DMA 未过 apps_smmu stream 0（无 panic，SoC 级复位）
+### I-20261103-04 the usblog image resets silently: USB DMA does not pass apps_smmu stream 0 (no panic, SoC-level reset)
 
-- **现象**：`boot-a-usblog2.img`（sha `47c7bcee…`，`k60_usblog=2`）三次上机同一形态：跑码 → `K60 USB: soft reset done after 1 ms; GCTL 0x00102001 DCFG 0x00480814` 为**最后一行** → 立即无声复位（无 panic 文本），~35-45 s 后进 Android。
-- **证据**：2026-11-03 三次跑机 usbipd 时间线（`logs/usb-watch-20261103-012138.log`：fastboot 消失 → ~30 s 后 Android 早期 ADB 复现，全程无 `1209:0001`）；用户核对屏摄（无 QSCRATCH/VBUS 行 → 未执行到）；`k60_usblog.c` L558 之后 = L564-586（GEVNT 编程 → ep0 → `ud_start_setup()` 首次 DMA）。
-- **根因（已定性强推断）**：SM8450/8475 的 USB3 DMA 走**应用侧 SMMU stream 0x0**（`sm8450.dtsi` L5483 `iommus = <&apps_smmu 0x0 0x0>`）；代码按 sweet 策略直给物理地址 `0x9xxxxxxxx`（K60 高窗），不在 ABL 遗留上下文里 → **SMMU context fault → TZ 强制整机复位**（QC 平台对未处理 SMMU 故障的标准行为，故无 panic）。对照组（control，无 USB 代码）存活 ≥4 min 证明其余路径无害。GCTL=`0x00102001`（设备模式）、DCFG=`0x00480814`（SS+地址 2，ABL fastboot 正常残留）。
-- **修复**：二选一——(a) 给 USB stream 0 建 SMMU context（`ArmSmmu4K` kit 现成，PongUfs `SmmuTakeover.h` 为模板）；(b) 先跑「只到 soft reset」最小镜像（L562 后 return）坐实 L564-586。随后才是 ECM/UDP（B 档）。
-- **验证**：(b) 屏上过 `soft reset done` 继续启动、~35 s 不复位即坐实；(a) 后主机 `lsusb` 见 `1209:0001`。
-- **影响面**：USB 实时日志通道（I-20261102-03 的解）进度；不影响主线启动。**已排除为「进度条消失」元凶**（2026-11-03，D-2026-11-03-10）：除 usblog2（`k60_usblog=2`）外全部 boot 无此 arg、`k60_usblog.c` L167-170/L514-517 惰性返回，基线镜像（`302a001b…`）根本不含此代码（`K60 USBLOG` 字符串 0 处）。
-- **遗留风险**：若 stream 0 实际被 ABL/QHEE 配置为 bypass 以外的特殊态，建 context 前还需先读 SMMU 现状（ArmSmmu4K 有 audit 能力）。
+- **Symptom**: `boot-a-usblog2.img` (sha `47c7bcee…`, `k60_usblog=2`) three times on device with the same shape: code scrolls → `K60 USB: soft reset done after 1 ms; GCTL 0x00102001 DCFG 0x00480814` is the **last line** → an immediate silent reset (no panic text), Android ~35-45 s later.
+- **Evidence**: the usbipd timeline of the three 2026-11-03 runs (`logs/usb-watch-20261103-012138.log`: fastboot disappears → Android's early ADB reappears ~30 s later, with no `1209:0001` throughout); the user's screen-photo cross-check (no QSCRATCH/VBUS lines → never executed); what follows L558 in `k60_usblog.c` = L564-586 (GEVNT programming → ep0 → `ud_start_setup()`'s first DMA).
+- **Root cause (determined, strong inference)**: USB3 DMA on SM8450/8475 goes through **application-side SMMU stream 0x0** (`sm8450.dtsi` L5483 `iommus = <&apps_smmu 0x0 0x0>`); the code, following the sweet strategy, hands over a physical address `0x9xxxxxxxx` (the K60 high window) that is not in ABL's leftover context → **SMMU context fault → TZ force-resets the whole machine** (standard QC platform behaviour for an unhandled SMMU fault, hence no panic). The control run (no USB code) survived ≥4 min, proving the rest of the path is harmless. GCTL=`0x00102001` (device mode), DCFG=`0x00480814` (SS+address 2, a normal ABL fastboot leftover).
+- **Fix**: one of two — (a) build an SMMU context for USB stream 0 (`ArmSmmu4K` kit is ready-made, PongUfs `SmmuTakeover.h` as the template); (b) first run a minimal image that stops right after soft reset (return after L562) to nail down L564-586. ECM/UDP (tier B) comes only after that.
+- **Verification**: (b) the screen gets past `soft reset done` and boot continues without a reset at ~35 s, which nails it; after (a), `lsusb` on the host shows `1209:0001`.
+- **Impact**: progress on the USB live log channel (the answer to I-20261102-03); it does not affect mainline boot. **Ruled out as the culprit for "the progress bar disappeared"** (2026-11-03, D-2026-11-03-10): every boot except usblog2 (`k60_usblog=2`) lacks this arg, `k60_usblog.c` L167-170/L514-517 returns inert, and the baseline image (`302a001b…`) does not contain this code at all (0 occurrences of the `K60 USBLOG` string).
+- **Residual risk**: if ABL/QHEE actually configured stream 0 into a special state other than bypass, the current SMMU state must be read before building the context (ArmSmmu4K has audit capability).
 
-### I-20261103-02 ramoops 语义定案：可作加载器/DXE 侧取证，**不能**作 XNU 内核日志通道
+### I-20261103-02 ramoops semantics settled: usable as loader/DXE-side evidence, **not** as an XNU kernel log channel
 
-- **现象**：5 GiB 轮加载器日志首段有 `RAMOOPS: sig=0x43455343 size=0x8A (no xnu log)`——ramoops 区签名非空，但无 XNU 日志内容。
-- **证据**：`evidence/loader-5g-nowindow-20261103.log` L3（sha `3e85885f…`）。
-- **根因（用户一手解释，2026-11-03 定案）**：该日志是 unixnu 里用 **advancedlogger** 抓的；`sig=0x43455343`（ASCII `CESC`）是 advancedlogger 的签名区，**非 XNU 写入**。ramoops 能被读到只是因为**没有重启、RAM 未掉电**；一旦 XNU 接管此通道即断，**重启后内容不保留**。
-- **结论（定案）**：ramoops **不能**作为 XNU 内核日志通道，只能作加载器/DXE 侧取证；后续任何「读 ramoops 取 XNU 日志」的设想一律标注**不成立**。
-- **修复**：无（语义更正）。
-- **验证**：—
-- **影响面**：取证通道规划（I-20261102-03 的约束不变；XNU 侧实时取证走 USB ECM 线，见 USB-LOG-CHANNEL.md）。
-- **遗留风险**：无。
+- **Symptom**: the first segment of the 5 GiB round's loader log has `RAMOOPS: sig=0x43455343 size=0x8A (no xnu log)` — the ramoops region's signature is non-empty, but there is no XNU log content.
+- **Evidence**: `evidence/loader-5g-nowindow-20261103.log` L3 (sha `3e85885f…`).
+- **Root cause (first-hand explanation from the user, settled 2026-11-03)**: that log was captured inside unixnu with **advancedlogger**; `sig=0x43455343` (ASCII `CESC`) is advancedlogger's signature area, **not written by XNU**. ramoops could be read only because **there had been no reboot and RAM never lost power**; the moment XNU takes over the channel it breaks, and **the contents do not survive a reboot**.
+- **Conclusion (settled)**: ramoops **cannot** serve as an XNU kernel log channel, only as loader/DXE-side evidence; any future idea of "reading ramoops to get the XNU log" is marked **does not hold**.
+- **Fix**: none (a semantics correction).
+- **Verification**: —
+- **Impact**: evidence-channel planning (the constraint in I-20261102-03 stands; real-time XNU-side evidence goes through the USB ECM line, see USB-LOG-CHANNEL.md).
+- **Residual risk**: none.
 
-### I-20261103-01 5 GiB 内存窗口被加载器拒绝（NO WINDOW，单变量失败）
+### I-20261103-01 the loader rejects the 5 GiB memory window (NO WINDOW, a single-variable failure)
 
-- **现象**：`owned_memory_size=0x140000000`（5 GiB）镜像 `fastboot boot` OKAY 但停在 unixnu 菜单，按电源键选 XNU 也不交接（用户亲述，2026-11-03 凌晨）；与 8 GiB 同形态（窗口分配失败），非内核崩溃。对照：4.5 GiB（`0x120000000`）正常起，三数 4608 一致。
-- **证据**：窗口分配代码 `UniXNU-mondrian/drivers/DarwinBoot22/DarwinBootPkg/Driver/DarwinBoot.c` L422-468（`AllocateWindow`：扫描 EfiConventionalMemory 的连续空闲 run，失败时菜单屏打 `NO WINDOW %lx BIG RUN %lx @ %lx` + FREE 列表）；arena 定义 `uefi-mondrian/Platforms/Xiaomi/mondrianPkg/Library/MemoryMapLib/MemoryMapLib.c` L94（`XNU High Arena` [0x900000000, +0x140000000) = 5 GiB，Conv）。
-- **根因（已实测定性，2026-11-03 凌晨）**：日志实证 **arena 100% 空闲连续**——`DARWINBOOT: no window 0x140000000, biggest run 0x140000000 at 0x900000000` 与 `free 0x900000000 + 0x140000000`（`evidence/loader-5g-nowindow-20261103.log` sha `3e85885f…`），**否定"DXE 占用 arena 顶部"假设**。真正卡点是**窗口基址对齐偏移**：`DarwinBoot.c` L453 要求候选地址 = `ALIGN_VALUE(run_start, 2 MiB) + (Kernel->Base & (2 MiB−1))`；已验证可用的 4/4.5 GiB 窗口基址都是 `0x900020000`（HANDOFF §3.1）⇒ 内核映像块内偏移 = **0x20000**。arena 末端 0xA40000000 − 0x900020000 = **0x13FFFE000 < 0x140000000，恰好差 128 KiB** → 无合法候选 → NO WINDOW。即"窗口==arena 时必败，差值恒为内核基址偏移"。
-- **修复**：路径 A（判据满足：BIG RUN `0x140000000` ≥ `0x130000000`）：试 `0x130000000`（4.75 GiB），窗口 [0x900020000, 0xA20020000) 完整落入 arena。路径 B（挪基址）暂不需要。
-- **验证**：BIG RUN 实测值已取（原文见证据文件 L33-35/42-44 等，六次尝试全同值）。**A 轮结果（2026-11-03）：4.75 GiB 通过，判据 = 窗口被接受并成功交接 XNU**（boot 后 100 s adb/fastboot 均消失、内核接管）；mem 三数行滚出屏顶未读到（记录限制：本档不记三数验证）。本条目随 A 轮通过转为已解决——见下方已解决区副本要点。
-- **影响面**：内存阶梯上限；7 GiB 复评（回 7 GiB 前须先回 stage-bar 探针）。
-- **遗留风险**：无；4.5 GiB 是当前已验证上限。
+- **Symptom**: the `owned_memory_size=0x140000000` (5 GiB) image `fastboot boot`s OKAY but stops at the unixnu menu, and pressing the power key to pick XNU does not hand over either (user's own account, small hours of 2026-11-03); same shape as 8 GiB (window allocation failure), not a kernel crash. Control: 4.5 GiB (`0x120000000`) boots normally, the three numbers agreeing at 4608.
+- **Evidence**: the window allocation code `UniXNU-mondrian/drivers/DarwinBoot22/DarwinBootPkg/Driver/DarwinBoot.c` L422-468 (`AllocateWindow`: scans EfiConventionalMemory for a contiguous free run, and on failure prints `NO WINDOW %lx BIG RUN %lx @ %lx` + the FREE list on the menu screen); the arena definition in `uefi-mondrian/Platforms/Xiaomi/mondrianPkg/Library/MemoryMapLib/MemoryMapLib.c` L94 (`XNU High Arena` [0x900000000, +0x140000000) = 5 GiB, Conv).
+- **Root cause (determined by measurement, small hours of 2026-11-03)**: the log proves the **arena is 100% free and contiguous** — `DARWINBOOT: no window 0x140000000, biggest run 0x140000000 at 0x900000000` and `free 0x900000000 + 0x140000000` (`evidence/loader-5g-nowindow-20261103.log` sha `3e85885f…`), **which refutes the "DXE occupies the top of the arena" hypothesis**. The real sticking point is **the window base's alignment offset**: `DarwinBoot.c` L453 requires the candidate address = `ALIGN_VALUE(run_start, 2 MiB) + (Kernel->Base & (2 MiB−1))`; the verified-working 4/4.5 GiB window bases are all `0x900020000` (HANDOFF §3.1) ⇒ the kernel image's in-block offset = **0x20000**. The arena end 0xA40000000 − 0x900020000 = **0x13FFFE000 < 0x140000000, short by exactly 128 KiB** → no legal candidate → NO WINDOW. That is, "when window == arena it always fails, and the shortfall is always the kernel base offset".
+- **Fix**: path A (criterion met: BIG RUN `0x140000000` ≥ `0x130000000`): try `0x130000000` (4.75 GiB), giving a window [0x900020000, 0xA20020000) that falls entirely inside the arena. Path B (move the base) is not needed for now.
+- **Verification**: the BIG RUN measurement is in hand (see the evidence file L33-35/42-44 etc.; all six attempts gave the same value). **Round A result (2026-11-03): 4.75 GiB passes; the criterion = the window is accepted and XNU is handed over successfully** (100 s after boot both adb and fastboot are gone and the kernel has taken over); the mem three-number line scrolled off the top of the screen and was not read (recording limit: this tier does not record three-number verification). This entry turns resolved with round A passing — see the resolved-section copy below.
+- **Impact**: the memory ladder's ceiling; the 7 GiB re-evaluation (the stage-bar probe must come back before returning to 7 GiB).
+- **Residual risk**: none; 4.5 GiB is the current verified ceiling.
 
-### I-20261102-01 一批用户态守护进程异常退出，SpringBoard 未稳定存活（已拆 A/B/C 三子问题）
+### I-20261102-01 a batch of userland daemons exits abnormally and SpringBoard never stays up (already split into three sub-issues A/B/C)
 
-- **现象**：启动后 `abn` 持续上涨，且是**持续重启循环**，不是单次崩。
-- **证据（总）**：2026-11-02 晚用户屏幕照片 `IMG_0180.JPG`（boot 镜像 `6153c2aa…` / kernel `64ae6488…`）：`K60 ex=` 已到 **1388**、`abn=` 到 **446**、free 稳定 **99k–108k 页**（约 400 MB）→ 不是内存压力；ns=2 = OS_REASON_SIGNAL；kcdata 版 STR（见 I-20261102-09）已读出每条死亡的 `sender=`/`from=`/`desc=`。
-- **根因**：**未定**。按 STR 的 from/desc 字段拆成三个子问题，证据均出自 `IMG_0180.JPG`：
-  - **子问题 A（哑崩组）**：`accountsd`、`dad`、`aggregated`、`ScreenTimeAgent` —— `sender == 自身 pid`、`from='<本名>'`、`sig=6` SIGABRT，**desc 恒为 `-`**（userspace 未走 abort_with_reason 附原因，属哑崩；勿误判为日志缺失，见 PITFALLS P-07）。
-  - **子问题 B（exc_handler 组）**：`financiald`、`cloudd`、`chronod`、`mmaintenanced`、`mobileactivation`、`liveactivitiesd` —— `from='exc_handler'`、`sig=5` SIGTRAP，被名为 **exc_handler** 的进程发信号打死。**新线索**，单列 I-20261102-13。
-  - **子问题 C（suggestd）**：持续 `exit=163 sig=0 ns=0 code=0x0`，不打 STR，与 A/B 无关，单独跟踪 I-20261102-14。
-- **已排除**：内存不足（free 稳定 99k–108k 页）、Sandbox 策略缺失（D-2026-11-02-03）、显示前提（REFERENCE-WALL-AUDIT 全具备）、ADT 缺键（逐键比对无缺失）、`/private/var/containers` 树（0239 已建）。
-- **修复**：无（待根因）。
-- **验证**：A/B/C 拆分证据为 `IMG_0180.JPG` 逐字复核；后续验证见 I-20261102-13 / I-20261102-14。
-- **影响面**：SpringBoard 及全用户态稳定性。
-- **遗留风险**：参考项目（ios-sweet-k60/NOTES.md）里 `container_system_path_for_identifier` 返回 NULL → backboardd NSException 的墙体我们标 **OPEN**，是嫌疑方向之一，但无实证。
+- **Symptom**: after boot `abn` keeps climbing, and it is a **continuous restart loop**, not a single crash.
+- **Evidence (overall)**: the user's screen photo `IMG_0180.JPG` from the evening of 2026-11-02 (boot image `6153c2aa…` / kernel `64ae6488…`): `K60 ex=` has reached **1388**, `abn=` **446**, free steady at **99k–108k pages** (about 400 MB) → not memory pressure; ns=2 = OS_REASON_SIGNAL; the kcdata STR (see I-20261102-09) already reads out each death's `sender=`/`from=`/`desc=`.
+- **Root cause**: **undetermined**. Split into three sub-issues by the STR from/desc fields; the evidence for all three comes from `IMG_0180.JPG`:
+  - **Sub-issue A (the silent-crash group)**: `accountsd`, `dad`, `aggregated`, `ScreenTimeAgent` — `sender == own pid`, `from='<own name>'`, `sig=6` SIGABRT, **desc always `-`** (userspace never went through abort_with_reason with a reason, so these are silent crashes; do not misread it as a missing log, see PITFALLS P-07).
+  - **Sub-issue B (the exc_handler group)**: `financiald`, `cloudd`, `chronod`, `mmaintenanced`, `mobileactivation`, `liveactivitiesd` — `from='exc_handler'`, `sig=5` SIGTRAP, killed by a signal from a process named **exc_handler**. A **new clue**, filed separately as I-20261102-13.
+  - **Sub-issue C (suggestd)**: keeps returning `exit=163 sig=0 ns=0 code=0x0`, prints no STR, unrelated to A/B, tracked separately in I-20261102-14.
+- **Ruled out**: insufficient memory (free steady at 99k–108k pages), missing Sandbox policy (D-2026-11-02-03), display prerequisites (REFERENCE-WALL-AUDIT has them all), missing ADT keys (key-by-key comparison shows none missing), the `/private/var/containers` tree (built by 0239).
+- **Fix**: none (awaiting root cause).
+- **Verification**: the A/B/C split evidence is a line-by-line re-check of `IMG_0180.JPG`; later verification in I-20261102-13 / I-20261102-14.
+- **Impact**: SpringBoard and all userland stability.
+- **Residual risk**: the wall noted in the reference project (ios-sweet-k60/NOTES.md) where `container_system_path_for_identifier` returns NULL → backboardd NSException is marked **OPEN** by us; it is one suspect direction, but unproven.
 
-### I-20261102-13 待查：exc_handler 发 SIGTRAP 打死一批守护进程（子问题 B）
+### I-20261102-13 to check: exc_handler kills a batch of daemons with SIGTRAP (sub-issue B)
 
-- **现象**：`financiald`、`cloudd`、`chronod`、`mmaintenanced`、`mobileactivation`、`liveactivitiesd` 的 STR 行显示 `from='exc_handler'`、`sig=5` SIGTRAP——信号发送者**不是自身**，而是一个名为 exc_handler 的进程。
-- **证据**：2026-11-02 晚用户屏幕照片 `IMG_0180.JPG`（boot 镜像 `6153c2aa…` / kernel `64ae6488…`），kcdata 版 STR 的 `sender=`/`from=` 字段。
-- **根因**：未定。疑似方向：**异常端口 / 异常中介链路**把本可恢复（或本应生成 crash 报告）的异常转成 SIGTRAP 直接处死；exc_handler 究竟是 launchd 域内的异常处理中介还是某替身进程，待源码对照。
-- **修复**：无。下一步：在 xnu-work 与 iOS 用户态里查 exc_handler 的身份（谁注册、谁 spawn、处死条件）；同时注意它可能吃掉第一手 crash 现场。
-- **验证**：待源码对照 + 下轮上机复核。
-- **影响面**：6 个后台守护；可能掩盖真实异常原因（第一手证据被中介截走）。
-- **遗留风险**：该组 desc 同样为 `-`，中介路径大概率也不附原因文本，别指望 desc 补位。
+- **Symptom**: the STR lines for `financiald`, `cloudd`, `chronod`, `mmaintenanced`, `mobileactivation`, `liveactivitiesd` show `from='exc_handler'`, `sig=5` SIGTRAP — the signal sender is **not the process itself** but a process named exc_handler.
+- **Evidence**: the user's screen photo `IMG_0180.JPG` from the evening of 2026-11-02 (boot image `6153c2aa…` / kernel `64ae6488…`), the `sender=`/`from=` fields of the kcdata STR.
+- **Root cause**: undetermined. Suspect direction: **the exception port / exception-intermediary chain** turns an exception that was recoverable (or should have produced a crash report) into SIGTRAP and kills outright; whether exc_handler is the exception-handling intermediary inside the launchd domain or some stand-in process awaits a source comparison.
+- **Fix**: none. Next step: find exc_handler's identity in xnu-work and iOS userland (who registers it, who spawns it, the kill conditions); also note it may swallow the first-hand crash scene.
+- **Verification**: pending a source comparison + a re-check on device next round.
+- **Impact**: 6 background daemons; it may mask the real exception cause (the first-hand evidence is intercepted by the intermediary).
+- **Residual risk**: this group's desc is `-` as well, so the intermediary path most likely attaches no reason text either; do not count on desc to fill the gap.
 
-### I-20261102-14 suggestd 持续 exit=163（子问题 C，单独跟踪）
+### I-20261102-14 suggestd keeps exiting with exit=163 (sub-issue C, tracked separately)
 
-- **现象**：`suggestd` 反复 `exit=163 sig=0 ns=0 code=0x0`，不产生 STR 行。
-- **证据**：`IMG_0180.JPG`（镜像 `6153c2aa…` / kernel `64ae6488…`）；HANDOFF §3.2 早前同款记录。
-- **根因**：未定。`exit=163` 是 `_exit()` 状态码而非信号；`ns=0` 表示无 exit_reason——kcdata STR 对它无输出**属预期**，不是探针失灵。
-- **修复**：无。需独立取证路径（`K60XT` 回退行、launchd 侧对该 job 的处理记录）。
-- **验证**：—
-- **影响面**：suggestd 单体；与 A/B 的 SIGABRT/SIGTRAP 循环无关。
-- **遗留风险**：163 可能是 launchd throttle/禁用类状态码，需查 launchd 对退出码的处理表。
+- **Symptom**: `suggestd` repeatedly returns `exit=163 sig=0 ns=0 code=0x0` and produces no STR line.
+- **Evidence**: `IMG_0180.JPG` (image `6153c2aa…` / kernel `64ae6488…`); an earlier record of the same kind in HANDOFF §3.2.
+- **Root cause**: undetermined. `exit=163` is an `_exit()` status code, not a signal; `ns=0` means no exit_reason — the kcdata STR producing no output for it is **expected**, not a probe failure.
+- **Fix**: none. Needs an independent evidence path (`K60XT` fallback lines, launchd-side records of how it handles this job).
+- **Verification**: —
+- **Impact**: suggestd alone; unrelated to the SIGABRT/SIGTRAP loops of A/B.
+- **Residual risk**: 163 may be a launchd throttle/disable-class status code; check launchd's exit-code handling table.
 
-### I-20261102-02 launchd `vm_shared_region_start_address()` 两次失败
+### I-20261102-02 launchd's `vm_shared_region_start_address()` fails twice
 
-- **现象**：用户观察到 launchd 阶段 `vm_shared_region_start_address()` 失败两次。
-- **证据**：**待验证**（用户转述，仓库内未见屏幕照片/日志存档；全文检索 docs/tools/reports 无此行；2026-11-02 晚已请用户补拍这两行原文）。
-- **根因**：未定。可能方向：dyld 共享缓存挂载/路径、共享区域映射窗口与 4 GiB 高窗的交互。
-- **修复**：无。先补证据（下轮上机拍照/抄全行）。
-- **验证**：—
-- **影响面**：若共享缓存没挂上，所有动态链接进程都会受影响——可能与 I-20261102-01 同源，也可能独立。
-- **遗留风险**：`kern_exit.c` 中已有 `k60_probe_dyld_cache` 探针框架（路径 vnode_lookup），可用来确认缓存可达性。
+- **Symptom**: the user observed `vm_shared_region_start_address()` failing twice during the launchd stage.
+- **Evidence**: **pending verification** (user's account; no screen photo or log archive in the repository; a full-text search of docs/tools/reports finds no such line; on the evening of 2026-11-02 the user was asked to photograph the two lines).
+- **Root cause**: undetermined. Possible directions: dyld shared cache mount/path, the interaction between the shared-region mapping window and the 4 GiB high window.
+- **Fix**: none. Get the evidence first (photograph / copy the full lines on the next on-device round).
+- **Verification**: —
+- **Impact**: if the shared cache never mounts, every dynamically linked process is affected — possibly the same root as I-20261102-01, possibly independent.
+- **Residual risk**: `kern_exit.c` already carries the `k60_probe_dyld_cache` probe scaffold (path vnode_lookup), which can confirm cache reachability.
 
-### I-20261102-03 取证手段只剩「屏幕 + 拍照」
+### I-20261102-03 the only evidence method left is "screen + camera"
 
-- **现象**：XNU 接管后 USB 全断；串口 COM3/COM4 是蓝牙虚拟口读不到内核输出；ramoops 重启后 DRAM 掉电不可用。
-- **证据**：HANDOFF-2026-11-02.md §6.5/§6.6；`logs/boot-attempt-20261102-200610.log`。
-- **根因**：平台限制（无引出 UART；XNU 阶段 USB 栈未起）。
-- **修复**：无（约束，非缺陷）。工作方式已适配：所有诊断输出一屏放下。
-- **验证**：—
-- **影响面**：迭代速度；要求每条 printf 都谨慎设计。
-- **遗留风险**：屏幕像素级丢字（控制台与 UI 抢帧缓冲），抄录需 4x 放大逐字复核。
+- **Symptom**: once XNU takes over, USB is entirely gone; serial ports COM3/COM4 are Bluetooth virtual ports that cannot read kernel output; ramoops is unusable because DRAM loses power on reboot.
+- **Evidence**: HANDOFF-2026-11-02.md §6.5/§6.6; `logs/boot-attempt-20261102-200610.log`.
+- **Root cause**: platform limits (no UART brought out; the USB stack is not up during the XNU stage).
+- **Fix**: none (a constraint, not a defect). The working method has adapted: all diagnostic output fits on one screen.
+- **Verification**: —
+- **Impact**: iteration speed; every printf has to be designed carefully.
+- **Residual risk**: pixel-level character loss on screen (console and UI fight over the framebuffer), so transcription needs 4x magnification and a character-by-character re-check.
 
 ---
 
-## 已解决（时间倒序）
+## Resolved (reverse chronological)
 
-### I-20261105-02 宿主机 WSL2 无法启动（HypervisorPresent=False）——已解决（用户授权启用 Hyper-V 并重启）
+### I-20261105-02 host WSL2 will not start (HypervisorPresent=False) — resolved (user authorised enabling Hyper-V and a reboot)
 
-- **日期**：2026-11-05（同日 11:26 关闭）
-- **现象**：所有 `wsl.exe -d Ubuntu-24.04 ...` 立即失败，报 `WSL2 is unable to start since virtualization is not enabled`、`HCS_E_HYPERV_NOT_INSTALLED`；发行版列表仍显示 Ubuntu-24.04 为 Stopped。
-- **证据（只读实测）**：`HypervisorPresent=False`；`VirtualMachinePlatform=1`、WSL=1，`Microsoft-Hyper-V-Hypervisor=2`（未安装）；`hypervisorlaunchtype` 已是 Auto。
-- **修复**：经用户批准，管理员 DISM 启用 `Microsoft-Hyper-V-Hypervisor` 与 `HypervisorPlatform`（两者均返回成功），用户重启 Windows。
-- **验证（实测）**：`HypervisorPresent=True`；`wsl -d Ubuntu-24.04 -- uname -m` 返回 `x86_64`；clang-24、`/tmp/usb-cdc-mainline`、`/tmp/k60build` 均可访问；随后 0306 内核构建成功。
-- **遗留**：WSL 启动仍打印 `Failed to mount S:\`（E 盘已挂 `/mnt/e`，不影响构建），未处理。
-
-
-### I-20261105-01 console-export 首轮空日志 —— 已解决（0306 修复上机 PASS，2026-11-05 12:2x）
-
-- **日期**：2026-11-05（2026-11-05 下午解决）
-- **最终判定**：`fastboot boot` `boot-console-0306-20261105.img`（sha `56953b8c…`）后，盘侧（APFS OwnerData **xid=19**，按需只读解析）`/pong/console.log` inode 249 为 **24,715 B**，首行 `===== K60LOG boot epoch=1793709100 ring_total=24006 dropped=0 =====`，其后为真实内核日志（`K60 USBLOG…`、`Darwin Kernel Version 22.6.0: Thu Nov 5 11:41:56 CST 2026` = 本轮构建）。→ **PASS，sysctl 导出通道打通**。
-- **根因（首轮，源码推导）**：0243 OID 为 `CTLTYPE_OPAQUE|CTLFLAG_RD|CTLFLAG_LOCKED`；drainer 以 8 B cursor 作 `newp`，被 `bsd/kern/kern_newsysctl.c:1709-1714` 在 handler 前以 EPERM 拒绝（运行时 errno 未回读）。同时 writer/reader 无 generation，0243/USB/`kern_exec` 各自双读，一致性不可证。
-- **修复（0306-k60-console-snapshot.patch，16,001 B，sha `03db2b5a…`）**：OID 加 `CTLFLAG_WR`（无 `ANYBODY`）；handler 每次请求（含无 newp 读）用 `kauth_cred_proc_ref`+uid==0 兜底 root；严格 8 B cursor；新增 `pong_ramoops_seq` odd/even writer 包裹与统一 `pong_ramoops_snapshot()`（0243 与 USB reader 共用，`kern_exec` getter 原子化）；56 B header `_Static_assert`；不稳定快照返回 `EBUSY` 而非 EAGAIN。
-- **验证（离线）**：内核 `7a944a0a…`（53,813,248 B）、payload `b6c08c58…`、boot `56953b8c…`（201,883,648 B）；`trust_cache_init`=0；cmdline 18 token 与 11-04 baseline 同集合；编译 error=0。
-- **验证（上机）**：仅 `fastboot boot`，Sending OKAY 4.525s / Booting OKAY 0.150s；未 flash/erase/写分区。设备回到 **TWRP recovery**，只读块设备取证。报告 `evidence/console-drain-0306-20261105/REPORT.md`，日志原件 `console.log.txt`（24,715 B），解析记录 `DEVICE-READ.json`。
-- **取证方式变更**：改用 `tools/apfs-device-read.py` 按需只读取块（本次 81 块 ≈324 KiB），**不再落 21 GB 全量镜像**；并清理 E 盘一份重复全量件（19.9 GB），E 可用 62.95→82.82 GB。
-- **遗留（下一步）**：① `console.log` 权限仍 0644，应 0600；marker/配额（16/64 MiB）、500 MiB floor、fsync、轮转与 STOP 持久语义未加固，受 init 35,160 B inode.size 上限约束（当前 v11drain 34,912 B）；② `dropped=0` 仅为本轮观测；③ USB reader 同源改动未在 USB 线验证（该线仍暂停）。
+- **Date**: 2026-11-05 (closed the same day at 11:26)
+- **Symptom**: every `wsl.exe -d Ubuntu-24.04 ...` fails immediately, reporting `WSL2 is unable to start since virtualization is not enabled`, `HCS_E_HYPERV_NOT_INSTALLED`; the distribution list still shows Ubuntu-24.04 as Stopped.
+- **Evidence (read-only measurement)**: `HypervisorPresent=False`; `VirtualMachinePlatform=1`, WSL=1, `Microsoft-Hyper-V-Hypervisor=2` (not installed); `hypervisorlaunchtype` is already Auto.
+- **Fix**: with the user's approval, an administrator DISM enabled `Microsoft-Hyper-V-Hypervisor` and `HypervisorPlatform` (both returned success), and the user rebooted Windows.
+- **Verification (measured)**: `HypervisorPresent=True`; `wsl -d Ubuntu-24.04 -- uname -m` returns `x86_64`; clang-24, `/tmp/usb-cdc-mainline` and `/tmp/k60build` are all reachable; the 0306 kernel build then succeeded.
+- **Outstanding**: WSL startup still prints `Failed to mount S:\` (the E drive is already mounted at `/mnt/e`, which does not affect the build); not addressed.
 
 
+### I-20261105-01 console-export first round empty log — resolved (0306 fix on device PASS, 2026-11-05 12:2x)
 
-### I-20261104-05 trace 写盘本身疑似挂住（v9alias 比 v7probe 停得更早）
-
-> **已关闭（2026-11-04，I-20261104-06 裁决）**：前提错误——status.txt 实际生成（39 B 全 token 链至 E1）；「零痕迹」为扫描覆盖假象（PITFALLS 45）；「早停」= console 静默死亡（PITFALLS 44）。
-
-- **现象**：init-v9alias 上机，屏摄最后可见行是 `Pong init: var: write-check done`，其后只有一条 `K60UFS write#5`——**连 v7probe 曾打出的 4 条 `optional boot view SKIP` 都没出现**，停得比 v7probe 更早。
-- **证据**：TWRP 只读核对——`/private/var/pong`、`/private/var/pong/etc`、`status.txt` 在 APFS 卷上**均不存在**（直接 ls 不存在；sda38 容器头区 + init 6144 数据区 + 5177600 新分配区 strings 扫描均无 `A0/A1/…/status.txt` 痕迹）；盘上裸前缀 sha `78dcee4c…` 确认跑的是 v9alias。
-- **根因（转向，推断级）**：v9alias 的第一个 trace 写 `tr("A0")` 在 `:142`（`write-check done` :141 之后、var.skel read :143 之前），其 `trace_open`（:22-27）惰性执行 `mkdir("/private/var/pong")` → `open(status.txt,O_CREAT|O_APPEND)` → `write`+`fsync`。屏摄停在 write-check done、status.txt 又从未生成 ⇒ **init 极可能死在 `tr("A0")` 的首次 trace 写盘（mkdir/open/fsync）在 boot 早期 APFS 卷上创建新 inode 的路径上**——而非此前推断的「第 5 条 mount」。**trace 写盘本身成了新的死点。**
-- **静态复核（trace 调用顺序，v9alias 源）**：`tr("A0")` :142 是**首个** trace 调用（在 `write-check done` :141 之后）；`trace_open` :22-27 惰性 `mkdir → open(O_CREAT|O_APPEND) → fsync`；此前 `:115-117` 的 write-check（open+close+unlink `.pong-write-check`）**已成功**——证明同卷 open/unlink 能工作，但 **mkdir 新目录 / open O_CREAT 新文件 / fsync 这条「创建+同步」路径未验证**。
-- **竞争假设**：(i) `mkdir("/private/var/pong")` 在 APFS 上挂（建目录项触发 B-tree 分裂/vnode 锁，与 keybag/policy/prefs 写入冲突）；(ii) `open(O_CREAT)` 建 inode 挂；(iii) `fsync` 等新数据 flush 挂；(iv) 与 I-20261104-04 的 mount 死锁是同一 vnode 锁根源，只是 trace 把它提前暴露了。**注意**：v8trace（从未上机）与 v9alias 都含 trace，v7probe（无 trace）能走到第 4 条 SKIP——**有无 trace 与「停得早晚」强相关**，支持「trace 写盘挂住」。
-- **修复方向（待定）**：① trace 写盘**降级为可选**（boot-arg `pong_trace=1` 才启用，默认关）先把 mount 死锁验证完；② 或 trace 目标从「创建新文件」改为「写入一个**预先存在**的空文件」（复用 write-check 已验证的 open 路径，避开 mkdir/O_CREAT）；③ 或 trace 延迟到 mount 成功后再启用（但那样 A0 之前的步骤仍无 trace）。**需先确认 mkdir/O_CREAT/fsync 三者哪个是死点**（可分版探针，但又会回到「一次 boot 一个探针」的老路——见 PITFALLS 30，需另想一次性区分法）。
-- **验证**：下一步先出「trace 复用已存在文件（不 mkdir、不 O_CREAT）」版本，或「默认关 trace」版本，看能否回到 v7probe 的第 4 条 SKIP 进度再细分。
-- **影响面**：trace 方案本身的可行性；若 boot 早期 APFS 创建+fsync 路径有锁冲突，**所有「init 写 Data 文件」的旁路日志方案都受影响**（包括 GAP-AUDIT 曾建议的 status.txt 旁路）。
-- **遗留风险**：若连「复用已存在文件的 open+write」也挂，则 init 在 boot 早期对 Data 卷只能读不能写（write-check 的 open O_CREAT|O_EXCL 其实创建过 `.pong-write-check` 并 unlink 了——**它成功过**，所以创建是可行的，矛盾点待解：为何 `.pong-write-check` 的 O_CREAT 成功而 status.txt 的 O_CREAT 挂？差异在 `O_APPEND`/`fsync`/路径深度）。
-- **结论（2026-11-04 用户拍板）**：**trace 自身是观察者效应**——v7probe（无 trace）能走到 4 条 SKIP，v8trace/v9alias（含 trace）都停得更早且 status.txt 零痕迹 ⇒ v9alias 的「早停」是 trace 引入的新变量，**不可作为「第 5 条 mount 无问题」的反证，也不证明 I-20261104-04 的 mount 死锁假设错**。定案 = 原候选①：**撤掉观测变量**，出 init-v10guard（删除全部 trace helper 与 16 处 `tr()` 调用、守卫保留并扩到 target-first），单独验第 5 条 mount。原候选②（复用已存在文件）/③（延迟启用）存档不采用。产物：`init-v10guard` 34,880 B sha `db7e4eee…`（构建与证据见 HISTORY-LEDGER 2026-11-04 构建条）；写盘脚本 `write-pong-init-v10guard.ps1`（Gate1 锚定 v9alias 现值，双断言）。
-- **判读规则（裁决后方向）**：若 v10guard 在 4 条 SKIP 之后**仍定住** ⇒ 死点在第 5 条或其内核侧（`bindfs` mount 在本版 XNU 可能无可用路径），**方向立刻切到内核**，不再在用户态加探针消耗上机次数（规则全文落 GAP-AUDIT「判读规则」节）。
+- **Date**: 2026-11-05 (resolved on the afternoon of 2026-11-05)
+- **Final verdict**: after `fastboot boot` of `boot-console-0306-20261105.img` (sha `56953b8c…`), on the disk side (APFS OwnerData **xid=19**, on-demand read-only parse) `/pong/console.log` inode 249 is **24,715 B**, its first line `===== K60LOG boot epoch=1793709100 ring_total=24006 dropped=0 =====`, followed by real kernel log (`K60 USBLOG…`, `Darwin Kernel Version 22.6.0: Thu Nov 5 11:41:56 CST 2026` = this round's build). → **PASS, the sysctl export channel works**.
+- **Root cause (first round, derived from source)**: the 0243 OID is `CTLTYPE_OPAQUE|CTLFLAG_RD|CTLFLAG_LOCKED`; the drainer passes an 8 B cursor as `newp`, which `bsd/kern/kern_newsysctl.c:1709-1714` rejects with EPERM before the handler runs (the runtime errno was never read back). At the same time writer/reader carry no generation, and 0243/USB/`kern_exec` each read twice, so consistency cannot be proven.
+- **Fix (0306-k60-console-snapshot.patch, 16,001 B, sha `03db2b5a…`)**: the OID gains `CTLFLAG_WR` (no `ANYBODY`); the handler falls back to root via `kauth_cred_proc_ref`+uid==0 on every request (including a read with no newp); a strict 8 B cursor; a new `pong_ramoops_seq` odd/even writer wrapper and a unified `pong_ramoops_snapshot()` (shared by 0243 and the USB reader, with the `kern_exec` getter made atomic); a 56 B header `_Static_assert`; an unstable snapshot returns `EBUSY` rather than EAGAIN.
+- **Verification (offline)**: kernel `7a944a0a…` (53,813,248 B), payload `b6c08c58…`, boot `56953b8c…` (201,883,648 B); `trust_cache_init`=0; the 18 cmdline tokens are the same set as the 11-04 baseline; compile errors=0.
+- **Verification (on device)**: `fastboot boot` only, Sending OKAY 4.525s / Booting OKAY 0.150s; no flash/erase/partition write. The device came back to **TWRP recovery** for read-only block-device forensics. Report `evidence/console-drain-0306-20261105/REPORT.md`, log original `console.log.txt` (24,715 B), parse record `DEVICE-READ.json`.
+- **Forensics method change**: switched to `tools/apfs-device-read.py` for on-demand read-only block reads (81 blocks this time ≈324 KiB), **no longer writing a 21 GB full image**; also cleared one duplicate full copy on the E drive (19.9 GB), E free space 62.95→82.82 GB.
+- **Outstanding (next step)**: ① `console.log` permissions are still 0644, should be 0600; marker/quota (16/64 MiB), the 500 MiB floor, fsync, rotation and STOP persistence semantics are not hardened, bounded by init's 35,160 B inode.size ceiling (v11drain is currently 34,912 B); ② `dropped=0` is an observation from this round only; ③ the USB reader change from the same source has not been verified on the USB line (that line is still paused).
 
 
-### I-20261104-04 第 5 条 wallpaper 别名 `mount` 疑似死锁（hang，非 panic）
 
-> **已关闭（2026-11-04，I-20261104-06 裁决）**：假设证伪——token B4e+B4s+C1 证明第 5 条走 stock-skip、循环完整结束，mount 从未到达。
+### I-20261104-05 the trace disk write itself suspected of hanging (v9alias stops earlier than v7probe)
 
-- **现象**：init-v7probe 上机，4 条 `optional boot view SKIP` 打出后**屏幕定住不动、设备不重启**——hang（死锁/阻塞）。第 5 条 `wallpaper aliases SKIP`、探针 `enter configure_ui_library`、`UI compatibility SKIP` 均未出现。
-- **证据**：用户现场确认「定住不重启」（GAP-AUDIT「hang vs panic」节）；前 4 条 view 迭代（纯 stat+puts+continue）已走通 4 次，第 5 条是**唯一带 `mount` 的条目**（:254 `mount("bindfs","/Library/Wallpaper",MNT_RDONLY,"/private/var/pong/Wallpaper")`）。
-- **根因（推断级，待 v9alias 证实）**：第 5 条在 stock-wallpaper 缺失时**仍走到 :254 mount**，其 bindfs 绑目录在等一个不会释放的 vnode 锁——很可能与 init 先前写入 keybag/launchd policy/boot preferences（屏摄 `keybag write err=0` 等）留下的 vnode 锁冲突。竞争假设：(i) mount 等 vnode 锁（现场支持）；(ii) stock 特判 :243/:244 本身挂（前 4 条同路径成功，降级）；(iii) 屏摄漏行（与 `enter configure_ui_library` 缺席矛盾，降级）。
-- **修复（init-v9alias，正当语义守卫非绕过）**：第 5 条加守卫——source(`/private/var/pong/Wallpaper`)或 target(`/Library/Wallpaper`)父目录不存在时**整条别名步骤 skip、不进 mount**，打 `wallpaper alias SKIP (no source)`；保留 v8trace 全部 14 token，守卫前后补 `B4x`（进守卫）/`B4y`（判 skip）。
-- **验证方法**：v9alias 写入 → boot → ① 若过第 5 条（打出 `wallpaper alias SKIP (no source)` 或继续到 `C1`/`D1`/`E1`）→ 死锁假设成立、原 mount 是死点；② 若仍定住 → TWRP 拉 `/private/var/pong/status.txt`，最后 token 定位（止 `B4x`=守卫内 stat 挂；止 `B4b`=进 mount 前）。**仍挂时按 vnode 锁排查（keybag/policy/prefs 写入的锁释放），不按崩溃排查**（PITFALLS 38）。
-- **影响面**：直接决定 launchd 能否起；第 5 条是可选美化，SKIP 不应阻塞 exec——它 hang 住说明 mount 用户态目录在 boot 早期内核态有锁冲突。
-- **遗留风险**：即使守卫绕过 mount，`configure_ui_library` 的 `sysctlbyname("kern.exec_inject")` 与 `execve` 仍是未验证下游风险点。
+> **Closed (2026-11-04, I-20261104-06 ruling)**: the premise was wrong — status.txt was in fact produced (39 B, the full token chain through E1); "zero trace" was a scan-coverage artefact (PITFALLS 45); "early stop" = the console dying silently (PITFALLS 44).
 
-
-### I-20261104-03 init 卡点在 prepare_boot_services 第 5 条 view 迭代内（两竞争假设）
-
-> **已关闭（2026-11-04，I-20261104-06 裁决）**：两竞争假设均证伪——进程实际跑到 D2/E1（execve 前），死点不在第 5 条迭代内。
-
-- **现象**：init-v7probe 上机，4 条 `optional boot view SKIP` 出现后，第 5 条 `wallpaper aliases SKIP`、探针 `enter configure_ui_library`、`UI compatibility library absent; SKIP` **三者均未出现**——进程死在 prepare_boot_services 循环的第 5 条 view 迭代内部（第 4 条 SKIP 之后、`wallpaper aliases` 打印之前）。
-- **证据**：v7probe 屏摄（USERLAND-PONG-GAP-AUDIT 第三轮更正，2026-11-04 11:3x 逐行转写）；`enter configure_ui_library` 探针缺席 ⇒ 没过 `:314`；`wallpaper aliases SKIP` 缺席 ⇒ 没过第 5 条的 `:245` 特判打印。
-- **根因（两个竞争假设，未分）**：
-  - **(a) 第 5 条别名逻辑自身崩**：`stat("/private/var/pong/stock-wallpaper/Collections/Collections~ipad.plist")`（:239）或后续 `symlink` 建别名时**空指针/越界**，进程 crash（但 PID1 crash 通常有内核打印，屏上未见 panic——待查）。
-  - **(b) `/private/var/pong` 目录缺失导致 ENOENT 被当致命**：stock-wallpaper 源目录在 Data 卷上不存在（GAP-AUDIT 缺件清单已确认 Wallpaper/stock-wallpaper 均缺），某个 `stat`/`symlink` 返回 ENOENT 后被逻辑当致命错误卡死（而非优雅 SKIP）。
-- **修复（下一步）**：出 init-v8probe——探针落进循环内部（每轮迭代开始打 `view[i]`），第 5 条内部三分点（进入 → 别名解析完成 → 建链接前），每个可能失败调用带 `errno`。
-- **验证**：v8probe 上机后，最后停在哪个 `view[i]`/errno 行即死点。
-- **影响面**：直接决定 launchd 能否起；view 5 是「可选美化」，理论上 SKIP 不应阻塞 exec——所以它**卡死**本身说明 init 的容错路径有 bug（应 SKIP 而崩）。
-- **遗留风险**：即使绕过第 5 条，`configure_ui_library` 的 `sysctlbyname("kern.exec_inject")` 与 `execve` 仍是未验证的下游风险点。
+- **Symptom**: init-v9alias on device, the last line visible in the screen photo is `Pong init: var: write-check done`, after which there is only one `K60UFS write#5` — **not even the 4 `optional boot view SKIP` lines v7probe used to print appeared**, so it stopped earlier than v7probe.
+- **Evidence**: read-only check under TWRP — `/private/var/pong`, `/private/var/pong/etc` and `status.txt` **are all absent** from the APFS volume (a direct ls does not find them; strings scans of the sda38 container header area + init's 6144 data area + the 5177600 newly allocated area all show no `A0/A1/…/status.txt` trace); the bare prefix sha on disk `78dcee4c…` confirms what ran was v9alias.
+- **Root cause (redirected, inference level)**: v9alias's first trace write `tr("A0")` is at `:142` (after `write-check done` at :141, before the var.skel read at :143), and its `trace_open` (:22-27) lazily performs `mkdir("/private/var/pong")` → `open(status.txt,O_CREAT|O_APPEND)` → `write`+`fsync`. The screen photo stops at write-check done and status.txt was never produced ⇒ **init most likely died in the first trace disk write of `tr("A0")` (mkdir/open/fsync), on the path that creates a new inode on the APFS volume during early boot** — not in the "5th mount" inferred earlier. **The trace disk write itself became the new death point.**
+- **Static re-check (trace call order, v9alias source)**: `tr("A0")` :142 is the **first** trace call (after `write-check done` :141); `trace_open` :22-27 lazily does `mkdir → open(O_CREAT|O_APPEND) → fsync`; the earlier write-check at `:115-117` (open+close+unlink `.pong-write-check`) **already succeeded** — proving open/unlink works on the same volume, but **the mkdir new directory / open O_CREAT new file / fsync "create+sync" path is unverified**.
+- **Competing hypotheses**: (i) `mkdir("/private/var/pong")` hangs on APFS (creating a directory entry triggers a B-tree split/vnode lock that conflicts with the keybag/policy/prefs writes); (ii) `open(O_CREAT)` creating an inode hangs; (iii) `fsync` waiting for new data to flush hangs; (iv) it is the same vnode-lock root cause as the mount deadlock in I-20261104-04, and the trace merely exposed it earlier. **Note**: v8trace (never run on device) and v9alias both contain the trace, and v7probe (no trace) reaches the 4th SKIP — **presence of the trace correlates strongly with "how early it stops"**, which supports "the trace disk write hangs".
+- **Fix direction (undecided)**: ① make the trace disk write **optional** (enabled only with boot-arg `pong_trace=1`, off by default) and finish verifying the mount deadlock first; ② or change the trace target from "create a new file" to "write into a **pre-existing** empty file" (reusing the open path the write-check already proved, avoiding mkdir/O_CREAT); ③ or defer the trace until after the mount succeeds (but then the steps before A0 still have no trace). **First confirm which of mkdir/O_CREAT/fsync is the death point** (that can be probed per version, but it falls back to the old "one probe per boot" road — see PITFALLS 30, so a one-shot discrimination method is needed instead).
+- **Verification**: the next step is a version where the trace reuses an existing file (no mkdir, no O_CREAT), or a version with the trace off by default, to see whether it gets back to v7probe's 4th SKIP progress and can then be narrowed down.
+- **Blast radius**: the viability of the trace scheme itself; if the early-boot APFS create+fsync path has a lock conflict, **every side-channel logging scheme where "init writes a Data file" is affected** (including the status.txt side channel GAP-AUDIT once suggested).
+- **Residual risk**: if even "open+write into a pre-existing file" hangs, then during early boot init can only read the Data volume, not write it (the write-check's open O_CREAT|O_EXCL did in fact create `.pong-write-check` and unlink it — **it succeeded**, so creation is viable, and the contradiction is unresolved: why does `.pong-write-check`'s O_CREAT succeed while status.txt's O_CREAT hangs? The difference is in `O_APPEND`/`fsync`/path depth).
+- **Conclusion (user decision, 2026-11-04)**: **the trace is itself an observer effect** — v7probe (no trace) reaches the 4 SKIPs, v8trace/v9alias (with trace) both stop earlier and leave zero trace of status.txt ⇒ the "early stop" of v9alias is a new variable introduced by the trace, **so it cannot serve as counter-evidence that "the 5th mount is fine", nor does it prove the mount deadlock hypothesis in I-20261104-04 wrong**. Ruling = original candidate ①: **remove the observation variable**, ship init-v10guard (delete every trace helper and the 16 `tr()` calls, keep the guard and extend it to target-first), and verify the 5th mount on its own. Original candidates ② (reuse an existing file) / ③ (defer enabling) are archived and not adopted. Artefacts: `init-v10guard` 34,880 B sha `db7e4eee…` (build and evidence in the HISTORY-LEDGER 2026-11-04 build entry); write script `write-pong-init-v10guard.ps1` (Gate1 anchored to the current v9alias value, two assertions).
+- **Reading rule (direction after the ruling)**: if v10guard **still freezes** after the 4 SKIPs ⇒ the death point is the 5th entry or its kernel side (`bindfs` mount may have no usable path in this XNU version), and **the direction switches to the kernel immediately**, with no more userland probes burning on-device runs (the full rule is in the GAP-AUDIT "reading rules" section).
 
 
-### I-20261103-12 【已闭环：灾情误判】错误几何读设备 →「三窗全毁」假象；窗内容从未受损
+### I-20261104-04 5th entry, the wallpaper alias `mount`, suspected deadlock (hang, not panic)
 
-- **闭环结论（2026-11-04，用户点名确认 + 逐字节比对）**：**「毁」= 取证读偏（按 v2 错误几何读）+ 镜像固有全零段。三窗内容从未受损；唯一真实差异 = 设备首 4 KiB 清单被 v2 错几何版本覆盖（`5dfc7ea7…`）。** v5 失败 = 清单几何错误（I-20261103-11），不是窗内容损坏。教训与防复发流程见 PITFALLS-FROM-HISTORY 第 19 条（灾情级结论三条成立条件）。本条保留原始记录如下。
-- **现象**：21:43–22:09 取证判读一度认为「OS 窗全零无 NXSB、SystemOS 头变 iOS 文件内容、Data 头高熵 = 大面积毁盘」。
-- **证据与复核**：
-  - **OS 窗头完好（硬证据）**：`evidence/blocks/oshead-32k.bin` 与 03:40 回滚 `[0x100000,+32K)` 逐字节一致（sha `6fed98dd…`），`EFI PART`@+0x200、`NXSB`@+0x4420 在；`scan-osbody.bin` 内实测 NXSB×8。「OS 全零」读数来自按 v2 错误几何 `0x1000` 读的 `blk-a-os-v2geom.bin`。
-  - **SystemOS 头 / Data 头「异常」实为读偏**：`blk-d-sysos-rbgeom.bin`、`probe-data64-device.bin` 的内容与 03:40 回滚的 `0x13020000` / `0x25F10000` 区域逐段命中（旧 OS 窗内部，iOS 文件区天然高熵）——读到了别处，不是窗被改写；全部 dump 无 sidecar（PITFALLS-FROM-HISTORY 第 7 条）导致当时无法复核读点。
-- **根因**：取证读点用了错误几何 + dump 无 sidecar 无法复核。
-- **修复**：灾情级结论三条件制度（第 19 条）；取证纪律（sidecar + 定点抽读，D-2026-11-03-18）。
-- **验证**：已闭环（逐字节比对 + 用户确认）。
-- **影响面**：消除「从零重建三窗」的错误预案；修复面收敛到 4 KiB 清单（I-20261103-11）。
+> **Closed (2026-11-04, I-20261104-06 ruling)**: hypothesis disproved — tokens B4e+B4s+C1 prove the 5th entry took stock-skip and the loop finished completely; mount was never reached.
 
-### I-20261103-06 Data 写入事故：seek 进制错误写偏 1.19 MiB 进 OS 窗口（已解决：回滚恢复 + 正确偏移重写 + 全量校验）
+- **Symptom**: init-v7probe on device, after the 4 `optional boot view SKIP` lines print **the screen freezes and the device does not reboot** — a hang (deadlock/block). The 5th `wallpaper aliases SKIP`, the `enter configure_ui_library` probe and `UI compatibility SKIP` all fail to appear.
+- **Evidence**: the user confirmed on site that it "freezes and does not reboot" (GAP-AUDIT "hang vs panic" section); the first 4 view iterations (pure stat+puts+continue) ran through 4 times, and the 5th is **the only entry with a `mount`** (:254 `mount("bindfs","/Library/Wallpaper",MNT_RDONLY,"/private/var/pong/Wallpaper")`).
+- **Root cause (inference level, pending v9alias confirmation)**: the 5th entry **still reaches the :254 mount** when stock-wallpaper is missing, and its bindfs directory bind waits on a vnode lock that never gets released — very likely conflicting with vnode locks left by init's earlier writes of keybag/launchd policy/boot preferences (the screen photo's `keybag write err=0` and so on). Competing hypotheses: (i) mount waits on a vnode lock (supported on site); (ii) the stock special case at :243/:244 itself hangs (the first 4 succeeded on the same path, so demoted); (iii) the screen photo missed lines (contradicted by the absence of `enter configure_ui_library`, so demoted).
+- **Fix (init-v9alias, a legitimate semantic guard, not a workaround)**: add a guard to the 5th entry — when the source (`/private/var/pong/Wallpaper`) or the target (`/Library/Wallpaper`) parent directory does not exist, **the whole alias step is skipped and mount is not entered**, printing `wallpaper alias SKIP (no source)`; keep all 14 v8trace tokens, and add `B4x` (entering the guard) / `B4y` (decided to skip) around the guard.
+- **Verification method**: write v9alias → boot → ① if it gets past the 5th entry (prints `wallpaper alias SKIP (no source)` or continues to `C1`/`D1`/`E1`) → the deadlock hypothesis holds and the original mount is the death point; ② if it still freezes → pull `/private/var/pong/status.txt` under TWRP and locate the last token (stopping at `B4x` = the stat inside the guard hangs; stopping at `B4b` = before entering mount). **When it still hangs, investigate as a vnode lock (lock release from the keybag/policy/prefs writes), not as a crash** (PITFALLS 38).
+- **Blast radius**: it directly decides whether launchd can start; the 5th entry is optional decoration, and a SKIP should not block exec — the fact that it hangs shows that mounting a userland directory hits a lock conflict in the kernel during early boot.
+- **Residual risk**: even if the guard bypasses mount, `configure_ui_library`'s `sysctlbyname("kern.exec_inject")` and `execve` remain unverified downstream risks.
 
-- **现象**：首次写 20 GiB Data 镜像时，dd 落到 `0x26510000`（OS 窗内）并写入 1,327,499 失真字节；OS 窗 digest 失配。
-- **证据**：三方比对（现场/回滚/镜像三方 sha）；恢复后段 sha `5db74a2d…` 一致、OS digest 复验 `bc4c5670…` 与清单一致（`logs`/ROLLBACK.json 事故条；PITFALLS P-09）。
-- **根因**：seek 把十六进制块号当十进制（正确 `0x261100000/4096=2494720`）+ `adb shell` stdin 大流断管失真。
-- **修复**：restore-seg 写回 → 全窗 76 块分块比对全 OK → 按四道闸门重写（公式 seek、落点核对、64 MiB 探针、分段写+段级 sha）→ 全窗回读 `adbbf0dd…` 一致 → 清单重写（`33626441…`，先数据后清单）。
-- **验证**：三级 sha256 闭环（段/窗/清单）；设备停 TWRP，未触发 XNU。
-- **影响面**：Data 窗口已达 20 GiB 最终布局（`0x261100000`）；OS/SystemOS 内容零变化。
-- **遗留风险**：内核侧 `kern_exec.c` L7437/L7447/L7451 的 2 GiB 上限未放宽前，XNU 仍按 ≤2 GiB 处理新 Data（待下次重编）。
 
-### I-20261103-03 A 档构建（干净树）对照镜像 `vnode_rele_ext uscount -ve` 嵌套 panic（已解决：boot-args 漂移，P1 补齐后越过）
+### I-20261104-03 init stalls inside the 5th view iteration of prepare_boot_services (two competing hypotheses)
 
-- **现象**：`boot-a-control.img`（sha `e8290aff…`，干净树 124 补丁内核、无 `k60_usblog`）上机：`mem=actual=managed=4096` 后 `panic(cpu 0): vnode_rele_ext: vp … uscount -ve: -1, v_tag=0(VT_NON), v_type=8(VBAD), v_flags=0x84801(VROOT|VSTANDARD|VNCACHEABLE|VOPENEVT)`（vfs_subr.c L2679），随后 `lock_mtx.c:194` 抢占断言连环嵌套（Nested panic 2/3/4/5 → stall）。usblog 镜像同内核，但更早死于 I-20261103-04（SMMU），两线独立。
-- **证据**：用户逐字核对屏摄 panic 原文；`vfs_subr.c` L2671-2694（panic 条件：对 usecount 已为 0 的 vnode 再 rele = 双重释放/use-after-reclaim）、`vn_set_dead` L6122-6131（回收时置 VT_NON+VBAD）；**两树 vfs/vnode 代码逐文件 diff 全同**（差异仅 0300 USB 补丁 + 4 个主线诊断文件）。
-- **根因**：**boot-args 漂移**——A payload 缺 `pong_data_mount=1 pong_data_rw=1 fb_threads=3 k60-no-lc=1 k60_textonly=1 k60_sandbox=1 applog=1`（对照 4g-quiet 全集，见 `candidates/4g-quiet/extracted/unixnu.toml` vs A payload），挂载拓扑/守护进程存活形态改变，踩中共享代码里潜伏的双重 rele。
-- **修复（P1，已验证）**：只重打 payload 补齐 7 个 args（**内核逐字节不变**，内嵌 kernel sha `ac896498…` 前后一致），产物 `candidates/4g-quiet/boot-ios16-4g-quiet-argfix.img`（sha `310c25a8…`，payload `851f72a1…`）。
-- **验证（2026-11-03 上机通过）**：不再 panic；`K60DATA mounted ro=0 fstype=apfs`、mkdir 全 `[17]`、K60UFS write1..4 `result=0`、keybag/launch policy/boot preferences `err=0`、`load_init_program` 拉起 launchd。新阻塞独立记录为 I-20261103-05。
-- **影响面**：A 档构建链可用性确认；干净树 + 123 补丁内核本身可启动到 launchd。
-- **遗留风险**：潜伏的双重 rele 代码仍在共享补丁里，环境凑齐还可能再咬人；待 P2/P3 环境对齐后复查。
+> **Closed (2026-11-04, I-20261104-06 ruling)**: both competing hypotheses were disproved — the process actually ran to D2/E1 (before execve); the death point is not inside the 5th iteration.
 
-### I-20261102-12 `K60DATA mkdir ok=1/28` 的 errno 分布（已解决：全 EEXIST，骨架已建成且持久）
+- **Symptom**: init-v7probe on device, after the 4 `optional boot view SKIP` lines appear, the 5th `wallpaper aliases SKIP`, the `enter configure_ui_library` probe and `UI compatibility library absent; SKIP` **all fail to appear** — the process died inside the 5th view iteration of the prepare_boot_services loop (after the 4th SKIP, before `wallpaper aliases` prints).
+- **Evidence**: the v7probe screen photo (USERLAND-PONG-GAP-AUDIT third-round correction, line-by-line transcription 2026-11-04 11:3x); the `enter configure_ui_library` probe is absent ⇒ it did not pass `:314`; `wallpaper aliases SKIP` is absent ⇒ it did not pass the 5th entry's `:245` special-case print.
+- **Root cause (two competing hypotheses, not separated)**:
+  - **(a) the 5th entry's alias logic crashes on its own**: `stat("/private/var/pong/stock-wallpaper/Collections/Collections~ipad.plist")` (:239) or the subsequent `symlink` that builds the alias hits a **null pointer/out-of-bounds**, and the process crashes (but a PID1 crash usually prints from the kernel, and no panic was visible on screen — to be checked).
+  - **(b) the missing `/private/var/pong` directory makes ENOENT fatal**: the stock-wallpaper source directory does not exist on the Data volume (the GAP-AUDIT missing-items list already confirms both Wallpaper/stock-wallpaper are missing), and after some `stat`/`symlink` returns ENOENT the logic treats it as a fatal error and stalls (instead of skipping gracefully).
+- **Fix (next step)**: ship init-v8probe — probes land inside the loop (print `view[i]` at the start of every iteration), three split points inside the 5th entry (entry → alias resolution done → before creating the link), with `errno` on every call that can fail.
+- **Verification**: after v8probe runs on device, whichever `view[i]`/errno line it stops at is the death point.
+- **Blast radius**: it directly decides whether launchd can start; view 5 is "optional decoration", and a SKIP should not block exec in theory — so the fact that it **stalls** shows init's fault-tolerance path has a bug (it should SKIP but crashes).
+- **Residual risk**: even if the 5th entry is bypassed, `configure_ui_library`'s `sysctlbyname("kern.exec_inject")` and `execve` remain unverified downstream risks.
 
-- **现象**：首轮抄录 `ok=1/28`；心跳轮报 `mkerr=17`（镜像 `db9f3c8b…` / kernel `a73e80c8…`）；直方图轮报 **`mkE=17/28`**（镜像 `ed328cfc…` / kernel `cc8cf34e…`）。
-- **证据**：用户屏摄逐项核对（2026-11-02 深夜）；`kern_exec.c` L7612-7632（`mk` 只统计 mkdir() 返回 0 = **新建成功**，EEXIST=17 计入失败）。
-- **根因**：28 项全部 EEXIST = 目录已存在。与「空卷」的调和：空卷是 **10-31 安装时**状态（mkapfs，xid=1）；目录由我们自己的内核在历次 boot 的 mkdir 循环创建，并经 APFS checkpoint（屏幕上的 tx_flush 行）跨断电持久。EEXIST 主项成立，且反证 **Data 读写路径完全可用**。
-- **修复**：无需修。mkdir 层关闭；I-20261102-01 的「Data 只读」方向正式否证。
-- **验证**：`mkE=17/28`、无 30/13；心跳每 15 秒带 `mkerr/at/dir/mkE`。
-- **影响面**：冻结根因与建目录无关；exc_handler/EX_CONFIG 线继续。
-- **遗留风险**：无。
 
-### I-20261102-11 handoff-probes.py 的 `\\n` 转义 bug 导致 per-program KX! dedup 恒 0 的假象
+### I-20261103-12 [closed: disaster misdiagnosis] wrong geometry when reading the device → the "all three windows destroyed" illusion; the window contents were never damaged
 
-- **现象**：探针脚本报「KX! dedup 不存在」，但内核明明已含该改动。
-- **证据**：探针 needle 写成字面 `\\n`（反斜杠+n 两字符），永远匹配不到二进制里的真实换行；`tools/handoff-probes.py`（修复于 20:41）。
-- **根因**：Python 字节串转义笔误。
-- **修复**：修正 needle；当前输出 `per-program KX! dedup 1`。
-- **验证**：对 kernel `64ae6488…` 重跑探针，9 项全绿。
-- **影响面**：差点误判「构建没吃进改动」而触发不必要的重编。
-- **遗留风险**：同类 needle 笔误可能存在于其他一次性脚本；判 0 时先怀疑探针再怀疑内核（见 PITFALLS P-04）。
+- **Closing conclusion (2026-11-04, user confirmed by name + byte-by-byte comparison)**: **"destroyed" = forensic read offset (read with the v2 wrong geometry) + a full-zero segment inherent to the image. The three windows' contents were never damaged; the only real difference = the device's first 4 KiB manifest being overwritten by the v2 wrong-geometry version (`5dfc7ea7…`).** The v5 failure = a manifest geometry error (I-20261103-11), not window content corruption. The lesson and the recurrence-prevention process are in PITFALLS-FROM-HISTORY item 19 (the three conditions a disaster-level conclusion must meet). This entry keeps the original record below.
+- **Symptom**: for a while the 21:43–22:09 forensic reading held that "the OS window is all zeros with no NXSB, the SystemOS header has turned into iOS file content, the Data header is high-entropy = large-scale disk destruction".
+- **Evidence and re-check**:
+  - **The OS window header is intact (hard evidence)**: `evidence/blocks/oshead-32k.bin` is byte-identical to the 03:40 rollback `[0x100000,+32K)` (sha `6fed98dd…`), `EFI PART`@+0x200 and `NXSB`@+0x4420 are present; `scan-osbody.bin` measures NXSB×8. The "OS all zeros" reading came from `blk-a-os-v2geom.bin`, read with the v2 wrong geometry `0x1000`.
+  - **The SystemOS header / Data header "anomalies" were actually read offsets**: the contents of `blk-d-sysos-rbgeom.bin` and `probe-data64-device.bin` match segment by segment the `0x13020000` / `0x25F10000` regions of the 03:40 rollback (inside the old OS window, where the iOS file area is naturally high-entropy) — it read somewhere else, the window was not rewritten; every dump lacked a sidecar (PITFALLS-FROM-HISTORY item 7), so the read points could not be re-checked at the time.
+- **Root cause**: the forensic read points used the wrong geometry + the dumps had no sidecar to re-check against.
+- **Fix**: the three-condition rule for disaster-level conclusions (item 19); forensics discipline (sidecar + targeted spot reads, D-2026-11-03-18).
+- **Verification**: closed (byte-by-byte comparison + user confirmation).
+- **Blast radius**: it removes the wrong contingency of "rebuilding all three windows from zero"; the repair surface narrows to the 4 KiB manifest (I-20261103-11).
 
-### I-20261102-10 「reason fmt 应出现 2 次」断言过期
+### I-20261103-06 Data write incident: wrong seek radix wrote 1.19 MiB off into the OS window (resolved: rollback restore + rewrite at the correct offset + full verification)
 
-- **现象**：打包校验若沿用旧经验值 `count==2` 会误报。
-- **证据**：`tools/package-textonly.py` 38–42 行注释：KX! dedup 把两处旧 printf 合并后，`ns=%u code=0x%llx rf=0x%llx jf=0x%x` 恰好出现 **1** 次；`count==2` 属于上一代内核。
-- **根因**：内核改动改变了字符串出现次数，校验脚本的经验值没同步。
-- **修复**：校验改为 expect 1，并写明原因。
-- **验证**：`package-textonly.log` 显示 identity OK。
-- **影响面**：打包校验可信度。
-- **遗留风险**：**字符串计数是脆弱的版本指纹**；内核再改输出格式时，必须同步更新 handoff-probes.py 与 package-textonly.py 两边（见 PITFALLS P-05）。
+- **Symptom**: while writing the 20 GiB Data image for the first time, dd landed at `0x26510000` (inside the OS window) and wrote 1,327,499 corrupted bytes; the OS window digest mismatched.
+- **Evidence**: three-way comparison (on-site/rollback/image shas); after recovery the segment sha `5db74a2d…` matches and the re-checked OS digest `bc4c5670…` matches the manifest (`logs`/ROLLBACK.json incident entry; PITFALLS P-09).
+- **Root cause**: seek treated a hexadecimal block number as decimal (correct is `0x261100000/4096=2494720`) + a large `adb shell` stdin stream broke the pipe and got corrupted.
+- **Fix**: restore-seg write-back → block-by-block comparison of all 76 blocks of the window, all OK → rewrite through the four gates (formula seek, landing-point check, 64 MiB probe, segmented write + segment-level sha) → full-window read-back `adbbf0dd…` matches → manifest rewrite (`33626441…`, data first then manifest).
+- **Verification**: three-level sha256 closure (segment/window/manifest); the device stayed in TWRP, XNU was never entered.
+- **Blast radius**: the Data window already holds the final 20 GiB layout (`0x261100000`); OS/SystemOS contents unchanged.
+- **Residual risk**: until the 2 GiB ceiling at `kern_exec.c` L7437/L7447/L7451 on the kernel side is relaxed, XNU still handles the new Data as ≤2 GiB (pending the next rebuild).
 
-### I-20261102-09 STR 探针实测全空（4 GiB pagezero）→ kcdata 方案【已上机验证】
+### I-20261103-03 A-tier build (clean tree) control image `vnode_rele_ext uscount -ve` nested panic (resolved: boot-args drift, passed once P1 filled the gap)
 
-- **现象**：旧 STR 探针（扫进程地址空间 `[4K, 4MiB)` 找异常文本）上机一条都打印不出来。
-- **证据**：`xnu-work/bsd/kern/kern_exit.c` 162–168 行注释实证：该区间落在 arm64 的 4 GiB pagezero 内，从不映射，`copyinmap` 处处失败。
-- **根因**：地址区间选错——低 4 MiB 在 arm64 永远不可读。
-- **修复**：改为读 exit_reason 的 kcdata payload（`KCDATA_TYPE_PID` / `KCDATA_TYPE_PROCNAME` / `EXIT_REASON_USER_DESC`），见 D-2026-11-02-07。
-- **验证**：构建通过 + 探针全绿；**上机验证完成**（2026-11-02 晚，照片 `IMG_0180.JPG`，boot 镜像 `6153c2aa…` / kernel `64ae6488…`）：STR 成功区分「自杀」（`sender==自身 pid`、`from='<本名>'`、`sig=6`）与「被杀」（`from='exc_handler'`、`sig=5`），探针有效，从「待验证」转为「已验证」。
-- **影响面**：取证主通道。
-- **遗留风险**：若进程死时没带 exit_reason（OS_REASON_NULL），新版也打不出 desc——`K60XT` 回退路径行可部分补位。
+- **Symptom**: `boot-a-control.img` (sha `e8290aff…`, clean-tree 124-patch kernel, no `k60_usblog`) on device: after `mem=actual=managed=4096`, `panic(cpu 0): vnode_rele_ext: vp … uscount -ve: -1, v_tag=0(VT_NON), v_type=8(VBAD), v_flags=0x84801(VROOT|VSTANDARD|VNCACHEABLE|VOPENEVT)` (vfs_subr.c L2679), then `lock_mtx.c:194` preemption assertions nested in a chain (Nested panic 2/3/4/5 → stall). The usblog image is the same kernel but died earlier in I-20261103-04 (SMMU); the two lines are independent.
+- **Evidence**: the user checked the panic text in the screen photo word by word; `vfs_subr.c` L2671-2694 (the panic condition: another rele on a vnode whose usecount is already 0 = double free/use-after-reclaim), `vn_set_dead` L6122-6131 (sets VT_NON+VBAD on reclaim); **file-by-file diff of the two trees' vfs/vnode code is identical** (the only differences are the 0300 USB patch + 4 mainline diagnostic files).
+- **Root cause**: **boot-args drift** — the A payload lacked `pong_data_mount=1 pong_data_rw=1 fb_threads=3 k60-no-lc=1 k60_textonly=1 k60_sandbox=1 applog=1` (against the full 4g-quiet set, see `candidates/4g-quiet/extracted/unixnu.toml` vs the A payload), so the mount topology and the daemons' survival shape changed and tripped the double rele latent in shared code.
+- **Fix (P1, verified)**: repack only the payload to add the 7 missing args (**the kernel is byte-identical**; the embedded kernel sha `ac896498…` matches before and after), artefact `candidates/4g-quiet/boot-ios16-4g-quiet-argfix.img` (sha `310c25a8…`, payload `851f72a1…`).
+- **Verification (passed on device 2026-11-03)**: no more panic; `K60DATA mounted ro=0 fstype=apfs`, mkdir all `[17]`, K60UFS write1..4 `result=0`, keybag/launch policy/boot preferences `err=0`, `load_init_program` starts launchd. The new blocker is recorded separately as I-20261103-05.
+- **Blast radius**: the A-tier build chain is confirmed usable; the clean tree + 123-patch kernel alone can boot to launchd.
+- **Residual risk**: the latent double-rele code is still in the shared patches and can bite again once the environment lines up; re-check after P2/P3 environment alignment.
 
-### I-20261102-08 内存窗口定案：4 GiB 可用，12/8/7 GiB 已实测不可行
+### I-20261102-12 the errno distribution behind `K60DATA mkdir ok=1/28` (resolved: all EEXIST, the skeleton is built and persistent)
 
-- **现象**：早期 296 MiB 窗口疑似不够；想上更大窗口。
-- **证据**：live FDT 六 bank（`reports/live-6033dbec-*`）；8 GiB 镜像被拒（DXE 占区间）、7 GiB 加载器接受但 XNU 未起（AGENT-COORDINATION 17:51 条目，镜像 sha `8ea52daf`）；4 GiB 屏幕实测 `mem=4096 actual=4096 managed=4096`、`free_pages≈105012`（≈1.6 GiB）。
-- **根因**：物理布局——12 GiB 在 6 个不连续 bank，4–32 GiB 无 DRAM，XNU arm64 只管理一段连续区间；加载器限 ≤8 GiB。
-- **修复**：定案 4 GiB 高窗 `0x900020000..0xA00020000`（D-2026-11-02-04）。
-- **验证**：设备实测三值 + free_pages。
-- **影响面**：所有后续候选镜像的 ADT `/chosen`。
-- **遗留风险**：无；1.6 GiB 空闲说明内存不是当前瓶颈。
+- **Symptom**: the first round transcribed `ok=1/28`; the heartbeat round reported `mkerr=17` (image `db9f3c8b…` / kernel `a73e80c8…`); the histogram round reported **`mkE=17/28`** (image `ed328cfc…` / kernel `cc8cf34e…`).
+- **Evidence**: the user checked the screen photo item by item (late night 2026-11-02); `kern_exec.c` L7612-7632 (`mk` counts only mkdir() returning 0 = **created new**, so EEXIST=17 counts as failure).
+- **Root cause**: all 28 entries are EEXIST = the directories already exist. Reconciling with "empty volume": the empty volume is the state **at install time on 10-31** (mkapfs, xid=1); the directories were created by our own kernel's mkdir loop across boots and persisted through APFS checkpoints (the tx_flush lines on screen) across power loss. The EEXIST explanation holds as the main item, and it disproves the read-only conclusion: **the Data read/write path is fully usable**.
+- **Fix**: nothing to fix. The mkdir layer is closed; the "Data read-only" direction in I-20261102-01 is formally disproved.
+- **Verification**: `mkE=17/28`, no 30/13; the heartbeat carries `mkerr/at/dir/mkE` every 15 seconds.
+- **Blast radius**: the freeze root cause is unrelated to directory creation; the exc_handler/EX_CONFIG line continues.
+- **Residual risk**: none.
 
-### I-20261102-07 Data 卷 ENOSPC
+### I-20261102-11 the `\\n` escape bug in handoff-probes.py produced the illusion of per-program KX! dedup always being 0
 
-- **现象**：10-31 记录 `launchd/usermanagerd/logd_helper: ENOSPC`（free_blocks 1208 < threshold 1310）。
-- **证据**：`UniXNU-mondrian/docs/DATA-SPACE-2026-10-31.md`（用户抄录的 ENOSPC 行）。
-- **根因**：内部 Data APFS 只有 256 MiB；外层 32 GiB unixnu 有 24.5 GiB 未分配但 APFS 分配器不会自动借用。
-- **修复**：Data 已扩到 2 GiB（GPT 窗口 + 内部 APFS 一起扩）。
-- **验证**：20:03 上机屏幕抄录 `K60DATA mounted ro=0 fstype=apfs`、`K60DATA mkdir ok=1/28`（用户转述，**无照片存档，待验证**）；HANDOFF §2 记录「已扩到 2 GiB」。
-- **影响面**：launchd/容器/日志写入。
-- **遗留风险**：`mkdir ok=1/28` 的 1/28 语义（28 项里成功 1？还是计数口径）待下轮照片逐字复核。
+- **Symptom**: the probe script reported "KX! dedup absent", yet the kernel clearly already contained that change.
+- **Evidence**: the probe needle was written as the literal `\\n` (backslash + n, two characters) and can never match the real newline in the binary; `tools/handoff-probes.py` (fixed at 20:41).
+- **Root cause**: a typo in a Python byte-string escape.
+- **Fix**: correct the needle; current output `per-program KX! dedup 1`.
+- **Verification**: re-ran the probes against kernel `64ae6488…`, all 9 green.
+- **Blast radius**: it nearly misdiagnosed "the build did not take the change" and triggered an unnecessary rebuild.
+- **Residual risk**: similar needle typos may exist in other one-off scripts; when the count is 0, suspect the probe before the kernel (see PITFALLS P-04).
 
-### I-20261102-06 固件虚报高段 + boot_args ABI 代际错误
+### I-20261102-10 the "reason fmt should appear 2 times" assertion is stale
 
-- **现象**：高窗候选镜像早期 fault；PE 元数据一度被误判为 ArmCpuDxe 故障。
-- **证据**：`reports/fault-pe-inventory.json`；DarwinBoot RVA 0x48fc = ZeroMem 的 `str xzr, [x20], #8`；固件本地头是 Darwin24 偏移而内核是 iOS16（Darwin22）。
-- **根因**：旧 Conv 段 `[0x100000000,0x380000000)` 整个落在 4–32 GiB 无 DRAM 空洞；BootArgs 偏移代际错配。
-- **修复**：恢复低段描述符 + 只加 `[0x900000000,0xA40000000)` arena；BootArgs 改 Darwin22（D-2026-11-02-02）。
-- **验证**：固件 sha `1c870bb2…`、候选 `aa680659…`、屏幕 mem=4096。
-- **影响面**：启动链最底层。
-- **遗留风险**：无。
+- **Symptom**: if packaging verification keeps the old empirical value `count==2`, it reports a false failure.
+- **Evidence**: the comment at lines 38–42 of `tools/package-textonly.py`: after KX! dedup merged the two old printfs, `ns=%u code=0x%llx rf=0x%llx jf=0x%x` appears exactly **1** time; `count==2` belongs to the previous kernel generation.
+- **Root cause**: the kernel change altered the string's occurrence count and the verification script's empirical value was not updated.
+- **Fix**: change the check to expect 1 and write down why.
+- **Verification**: `package-textonly.log` shows identity OK.
+- **Blast radius**: the credibility of packaging verification.
+- **Residual risk**: **string counting is a fragile version fingerprint**; the next time the kernel changes its output format, both handoff-probes.py and package-textonly.py must be updated together (see PITFALLS P-05).
 
-### I-20261102-05 「内核未重编」叙述过时（文档误导风险）
+### I-20261102-09 STR probe measured completely empty (4 GiB pagezero) → kcdata scheme [verified on device]
 
-- **现象**：HANDOFF-2026-11-02.md §4 写「源码已改，但内核未重编」，且表中 STR 一行指旧地址扫描版。
-- **证据**：该叙述在 19:30 成文时为真；20:42 已重编（`64ae6488…`，含 kcdata 修复）；且 19:54 的 4g-quiet（`302a001b…`）已含上一代重编内核 `65fbe51e…` 并上机。
-- **根因**：交接文档成文后工作继续推进，文档未回刷。
-- **修复**：本 docs 体系（INDEX 已标注；DECISIONS 镜像身份链以 sha 为准）；RECORDING-RULES 规定交接前必须刷新 INDEX。
-- **验证**：`logs/kernel-exit-summary.log`、`logs/package-textonly.log`。
-- **影响面**：下一个人若照 §4 重编旧 STR，会浪费一轮。
-- **遗留风险**：HANDOFF 正文未改（只读盘点原则）；误导防护靠 INDEX 的显著标注。
+- **Symptom**: the old STR probe (scanning the process address space `[4K, 4MiB)` for anomaly text) printed not a single line on device.
+- **Evidence**: the comment at lines 162–168 of `xnu-work/bsd/kern/kern_exit.c` demonstrates it: that range falls inside arm64's 4 GiB pagezero, is never mapped, and `copyinmap` fails everywhere.
+- **Root cause**: wrong address range — the low 4 MiB is never readable on arm64.
+- **Fix**: switch to reading the exit_reason kcdata payload (`KCDATA_TYPE_PID` / `KCDATA_TYPE_PROCNAME` / `EXIT_REASON_USER_DESC`), see D-2026-11-02-07.
+- **Verification**: build passed + probes all green; **on-device verification complete** (evening of 2026-11-02, photo `IMG_0180.JPG`, boot image `6153c2aa…` / kernel `64ae6488…`): STR successfully distinguished "suicide" (`sender==own pid`, `from='<own name>'`, `sig=6`) from "killed" (`from='exc_handler'`, `sig=5`), so the probe works and moves from "pending verification" to "verified".
+- **Blast radius**: the main forensic channel.
+- **Residual risk**: if a process dies without an exit_reason (OS_REASON_NULL), the new version cannot print a desc either — the `K60XT` fallback path line can partially cover it.
 
-### I-20261102-04 mcopy 交互式覆盖确认卡死打包
+### I-20261102-08 memory window settled: 4 GiB works, 12/8/7 GiB measured infeasible
 
-- **现象**：从 payload.img（FAT）抽文件时流程卡死无输出。
-- **证据**：`tools/package-textonly.py` 33–34 行固定带 `mcopy -o`（用户转述曾在此卡过）。
-- **根因**：`mcopy` 默认覆盖前交互确认，无人值守脚本里 stdin 无输入 → 永久等待。
-- **修复**：所有 mcopy 调用一律带 `-o`。
-- **验证**：19:54 打包全程无人工干预通过。
-- **影响面**：所有从 FAT ramdisk 抽文件的脚本。
-- **遗留风险**：新写脚本时容易漏（见 PITFALLS P-03）。
+- **Symptom**: the early 296 MiB window looked insufficient; a bigger window was wanted.
+- **Evidence**: live FDT six banks (`reports/live-6033dbec-*`); the 8 GiB image was rejected (DXE occupies the range), the 7 GiB one was accepted by the loader but XNU did not start (AGENT-COORDINATION 17:51 entry, image sha `8ea52daf`); 4 GiB measured on screen as `mem=4096 actual=4096 managed=4096`, `free_pages≈105012` (≈1.6 GiB).
+- **Root cause**: physical layout — the 12 GiB sits in 6 discontiguous banks, 4–32 GiB has no DRAM, and XNU arm64 manages only one contiguous range; the loader caps at ≤8 GiB.
+- **Fix**: settle on the 4 GiB high window `0x900020000..0xA00020000` (D-2026-11-02-04).
+- **Verification**: the three values measured on device + free_pages.
+- **Blast radius**: the ADT `/chosen` of every later candidate image.
+- **Residual risk**: none; 1.6 GiB free shows memory is not the current bottleneck.
 
----
+### I-20261102-07 Data volume ENOSPC
 
-### I-20261103-10 pong-driver 整目录 gitignore 误删构建依赖（已解决：315cf99 恢复 + gitignore 产物化 + P-11 立规）
+- **Symptom**: the 10-31 record shows `launchd/usermanagerd/logd_helper: ENOSPC` (free_blocks 1208 < threshold 1310).
+- **Evidence**: `UniXNU-mondrian/docs/DATA-SPACE-2026-10-31.md` (the ENOSPC line the user transcribed).
+- **Root cause**: the inner Data APFS is only 256 MiB; the outer 32 GiB unixnu has 24.5 GiB unallocated but the APFS allocator will not borrow it automatically.
+- **Fix**: Data was grown to 2 GiB (GPT window + inner APFS grown together).
+- **Verification**: screen transcription on device at 20:03 of `K60DATA mounted ro=0 fstype=apfs`, `K60DATA mkdir ok=1/28` (the user's account, **no photo on file, pending verification**); HANDOFF §2 records "already grown to 2 GiB".
+- **Blast radius**: launchd/containers/log writes.
+- **Residual risk**: the semantics of 1/28 in `mkdir ok=1/28` (1 success out of 28? or a counting convention) await word-by-word re-check against the next round of photos.
 
-- **现象**：v2 `unixnu build kernel` 连续失败：① `pong-driver/scripts/build-pong-platform-macos.py` 不存在；②（补后）adreno 脚本 `ROOT` 定位穿透、`PongAdrenoCpProfile.h` 找不到；③ `bindings.json` 缺失；④ GMU 固件 `/Volumes/...` 默认路径不存在；⑤（构建过）prelink 撞 `Rebased component collides with native __DATA`（autoslide 包装器被 tree 刷新重置，需恢复 `emit_prelink_orig.py` 配套）。
-- **根因**：仓库整理把 `pong-driver/` 当参考副本整体 `.gitignore`（`/pong-driver/` 一行），但其中 `scripts/`、`shim-bin/` 是构建链执行件（board.toml `pong_native_driver_source` 指向）；固件在仓外 `D:\Android\k60-ios\firmware\k60-gpu`（恢复后脚本 `--firmware-dir` 默认值自述）。
-- **修复**：`git checkout 315cf99 -- pong-driver/scripts pong-driver/shim-bin pong-driver/mac-build/native-ufs/bindings.json` 恢复并提交 `cafab71 fix(vendor): restore pong platform build scripts`；`.gitignore` 改为只忽略产物（`*.a`/`*.o`/`*.log`/`build/`/`build-report.json`），`git check-ignore -v` 证明脚本不被忽略；固件五件与 13:55 构建产物反嵌字节完全一致（`D:\Android\k60-ios\firmware\k60-gpu` 实址在机）；autoslide 包装器按 preflight 步骤重装（`emit_prelink_autoslide.py` → 入口、stock → `emit_prelink_orig.py`）。
-- **教训**：已写入 PITFALLS P-11（整理目录前必查 scripts/ 是否构建依赖；gitignore 只忽略产物）。
-- **30 秒判定**：要给任何目录加 ignore/删除前 → 先 grep 构建脚本与 board.toml；见整目录忽略规则直接否。
+### I-20261102-06 firmware falsely reports the high segment + boot_args ABI generation mismatch
+
+- **Symptom**: the high-window candidate image faulted early; the PE metadata was once misdiagnosed as an ArmCpuDxe fault.
+- **Evidence**: `reports/fault-pe-inventory.json`; DarwinBoot RVA 0x48fc = ZeroMem's `str xzr, [x20], #8`; the firmware's local header uses Darwin24 offsets while the kernel is iOS16 (Darwin22).
+- **Root cause**: the old Conv segment `[0x100000000,0x380000000)` falls entirely in the 4–32 GiB no-DRAM hole; the BootArgs offset was mismatched across generations.
+- **Fix**: restore the low-segment descriptor + add only the `[0x900000000,0xA40000000)` arena; switch BootArgs to Darwin22 (D-2026-11-02-02).
+- **Verification**: firmware sha `1c870bb2…`, candidate `aa680659…`, screen mem=4096.
+- **Blast radius**: the bottom of the boot chain.
+- **Residual risk**: none.
+
+### I-20261102-05 the "kernel not rebuilt" narrative is out of date (documentation misleading risk)
+
+- **Symptom**: HANDOFF-2026-11-02.md §4 says "the source is changed but the kernel is not rebuilt", and the STR row in the table points to the old address-scanning version.
+- **Evidence**: that narrative was true when written at 19:30; at 20:42 the rebuild had happened (`64ae6488…`, with the kcdata fix); and the 19:54 4g-quiet (`302a001b…`) already contained the previous generation's rebuilt kernel `65fbe51e…` and ran on device.
+- **Root cause**: work continued after the handoff document was written and the document was not refreshed.
+- **Fix**: this docs system (INDEX is annotated; the DECISIONS image identity chain goes by sha); RECORDING-RULES requires refreshing INDEX before a handoff.
+- **Verification**: `logs/kernel-exit-summary.log`, `logs/package-textonly.log`.
+- **Blast radius**: the next person rebuilding the old STR per §4 wastes a round.
+- **Residual risk**: the HANDOFF body is unchanged (read-only inventory principle); protection against the misleading text rests on the prominent annotation in INDEX.
+
+### I-20261102-04 mcopy's interactive overwrite prompt stalls packaging
+
+- **Symptom**: extracting files from payload.img (FAT) stalls with no output.
+- **Evidence**: lines 33–34 of `tools/package-textonly.py` always pass `mcopy -o` (the user reports it once hung here).
+- **Root cause**: `mcopy` confirms interactively before overwriting by default, and in an unattended script stdin has no input → it waits forever.
+- **Fix**: every mcopy call always carries `-o`.
+- **Verification**: the 19:54 packaging ran through with no manual intervention.
+- **Blast radius**: every script that extracts files from a FAT ramdisk.
+- **Residual risk**: easy to miss when writing a new script (see PITFALLS P-03).
 
 ---
 
-## 外部线索登记（只记来源，不写结论）
+### I-20261103-10 the whole-directory gitignore on pong-driver wrongly dropped build dependencies (resolved: restored in 315cf99 + gitignore narrowed to artefacts + P-11 established as a rule)
 
-| 登记时间 | 来源 | 一句话说明 |
+- **Symptom**: v2 `unixnu build kernel` failed repeatedly: ① `pong-driver/scripts/build-pong-platform-macos.py` does not exist; ② (after adding it) the adreno script's `ROOT` resolution overshoots and `PongAdrenoCpProfile.h` is not found; ③ `bindings.json` missing; ④ the GMU firmware's `/Volumes/...` default path does not exist; ⑤ (once the build ran) prelink hits `Rebased component collides with native __DATA` (the autoslide wrapper was reset by the tree refresh and needs its `emit_prelink_orig.py` counterpart restored).
+- **Root cause**: repo tidy-up treated `pong-driver/` as a reference copy and `.gitignore`d it wholesale (one line, `/pong-driver/`), but its `scripts/` and `shim-bin/` are executables of the build chain (board.toml `pong_native_driver_source` points there); the firmware lives outside the repo at `D:\Android\k60-ios\firmware\k60-gpu` (after the restore the script's `--firmware-dir` default says so itself).
+- **Fix**: `git checkout 315cf99 -- pong-driver/scripts pong-driver/shim-bin pong-driver/mac-build/native-ufs/bindings.json` restored them and committed `cafab71 fix(vendor): restore pong platform build scripts`; `.gitignore` now ignores only artefacts (`*.a`/`*.o`/`*.log`/`build/`/`build-report.json`), and `git check-ignore -v` proves the scripts are not ignored; the five firmware pieces are byte-identical to the bytes embedded in the 13:55 build output (`D:\Android\k60-ios\firmware\k60-gpu` really is on the machine); the autoslide wrapper was reinstalled per the preflight steps (`emit_prelink_autoslide.py` → entry, stock → `emit_prelink_orig.py`).
+- **Lesson**: written into PITFALLS P-11 (before tidying a directory, check whether scripts/ is a build dependency; gitignore only artefacts).
+- **The 30-second check**: before ignoring or deleting any directory → grep the build scripts and board.toml first; a whole-directory ignore rule is a straight no.
+
+---
+
+## External leads register (sources only, no conclusions)
+
+| Registered | Source | One-line note |
 |---|---|---|
-| 2026-11-02 晚 | `https://github.com/XTOM0706/ios-sweet-k60` | hackios 方案仓库；同硬件已进用户态，未修完 |
-| 2026-11-02 晚 | `https://github.com/oosexgang` | hackios 已改名 **hakios**，此为组织页 |
+| evening 2026-11-02 | `https://github.com/XTOM0706/ios-sweet-k60` | the hackios approach repo; on the same hardware it already reached userland, not finished |
+| evening 2026-11-02 | `https://github.com/oosexgang` | hackios was renamed **hakios**; this is the organisation page |

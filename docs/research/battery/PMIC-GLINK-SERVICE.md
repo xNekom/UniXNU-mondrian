@@ -1,91 +1,92 @@
-# pmic_glink 服务层契约（L1）
+# pmic_glink service-layer contract (L1)
 
-> 本文回答一个问题：`qti_battery_charger_main_m81.ko` 与 `drivers/PongPower/` 之间缺的到底是什么。
-> 结论：缺的不是 SMEM 分配器、不是 PAS1 装载器、也不是编解码器——这三样仓库里都已经有了；
-> 缺的是「把它们串起来的调用者」，以及「ADSP 侧 pmic_glink 服务端的固件装载」。
+> This document answers one question: what exactly is missing between `qti_battery_charger_main_m81.ko` and `drivers/PongPower/`.
+> Answer: it is not the SMEM allocator, not the PAS1 loader and not the codec — all three already exist in this repository;
+> it is the "caller that strings them together", plus the "firmware load of the pmic_glink server on the ADSP side".
 >
-> 上游参考实现（Linux `qcom_battmgr`）与实物模块（`.ko`）的字段、opcode、帧长在本文逐条对齐，
-> 每条都附可复现命令与原始输出片段。
+> The upstream reference implementation (Linux `qcom_battmgr`) and the physical module (`.ko`) are aligned field by field,
+> opcode by opcode and frame length by frame length in this document, each with a reproducible command and a raw output excerpt.
 
 ---
 
-## 0. 结论摘要
+## 0. Conclusion summary
 
-1. **两层模型**：104 字节 `k60-adsp-glink-handoff` 只描述 L0（SMEM 分区 + GLINK 环 + SMP2P 就绪位）。
-   `.ko` 走的是 L1：`pmic_glink` 服务层。两层互不替代，104 字节 blob **不改也不删**。
-2. **L1 的服务端在 ADSP 固件里**，不在 AP 内核里。ADSP 固件 `adsp.b14`/`adsp.b17` 里能直接找到
-   `PMIC_RTR_ADSP_APPS`、`/dev/ipc_router`、`pmic_glink.c` 与 `xm_*` 系列属性处理函数的错误串。
-3. **客户端参数已确定**：client name = `battery_charger`（`.rodata+0x259a`），client id = `0x800a`
-   （= 上游 `PMIC_GLINK_OWNER_BATTMGR` = 32778）。
-4. **仓库里已实现 L1 编解码器**：`K60Battmgr.c`（254 行）已按 24 B 请求 / 16 B 通知 / 24 B 响应 /
-   16+128 B Model 特例完整编解码，并被 `K60Battery.cpp` 接入 IOPMPowerSource。
-5. **两处真实缺口**（不是「没有代码」，是「代码没被接上」）：
-   - **缺口 A**：没有任何内核代码调用 `k60_handoff_build()` 并把结果发布到 `/chosen` 的
-     `k60-adsp-glink-handoff` 属性；`K60Battery.cpp:426` 在消费这个属性，但生产者缺位。
-   - **缺口 B**：`K60_BATTERY_NOTIFY_REPLY_TYPE/BYTES` 生成值恒为 `0`，导致 `subscribe_due=0`，
-     当前实现**永不发订阅请求**，因此永远收不到 `0x07` 通知。
-6. **「头第 4 字不对称」已解**（原列为未决问题）：请求帧 `{owner,type,opcode,battery=0,property,value}`
-   里 `+0xc` 是 `battery` 槽位、`+0x10` 才是 `property`；响应帧 `{owner,type,opcode,property,value,result}`
-   里 `+0xc` 就是 `property`。两者不是同一个字段，不存在不对称。
+1. **Two layers**: the 104-byte `k60-adsp-glink-handoff` describes only L0 (SMEM partition + GLINK rings + SMP2P ready bits).
+   The `.ko` runs on L1: the `pmic_glink` service layer. Neither replaces the other; the 104-byte blob is **neither changed nor deleted**.
+2. **The L1 server lives in the ADSP firmware**, not in the AP kernel. Inside the ADSP firmware `adsp.b14`/`adsp.b17` you can find
+   `PMIC_RTR_ADSP_APPS`, `/dev/ipc_router`, `pmic_glink.c` and the error strings of the `xm_*` property handlers directly.
+3. **Client parameters are settled**: client name = `battery_charger` (`.rodata+0x259a`), client id = `0x800a`
+   (= upstream `PMIC_GLINK_OWNER_BATTMGR` = 32778).
+4. **The L1 codec is already implemented in this repository**: `K60Battmgr.c` (254 lines) already encodes/decodes
+   24 B requests / 16 B notifications / 24 B responses / the 16+128 B Model special case in full, and `K60Battery.cpp`
+   wires it into IOPMPowerSource.
+5. **Two real gaps** (not "there is no code", but "the code is not connected"):
+   - **Gap A**: no kernel code calls `k60_handoff_build()` and publishes the result to the `/chosen`
+     `k60-adsp-glink-handoff` property; `K60Battery.cpp:426` consumes that property, but the producer is missing.
+   - **Gap B**: the generated `K60_BATTERY_NOTIFY_REPLY_TYPE/BYTES` values are always `0`, which makes `subscribe_due=0`,
+     so the current implementation **never sends a subscription request** and therefore never receives a `0x07` notification.
+6. **"The asymmetric fourth header word" is solved** (it had been listed as an open question): in the request frame
+   `{owner,type,opcode,battery=0,property,value}` `+0xc` is the `battery` slot and `+0x10` is `property`; in the response
+   frame `{owner,type,opcode,property,value,result}` `+0xc` *is* `property`. They are not the same field, so there is no asymmetry.
 
 ---
 
-## 1. 两层模型
+## 1. The two-layer model
 
 ```
-      ┌─────────────────────────── AP 侧（XNU）───────────────────────────┐
- L1   │ K60Battery.cpp  ──►  K60Battmgr.c  ──►  K60PmicGlink.cpp          │
-      │  (IOPMPowerSource)   (24/16/28 B 帧)    (PMIC_RTR_ADSP_APPS 通道)  │
-      └──────────────────────────────┬───────────────────────────────────┘
-                                     │ GLINK FIFO（tx/rx 环，SMEM 里）
- L0   │ K60PmicGlink.cpp discover():  k60_smem_find(desc/tx/rx/smp2p)     │
-      │ K60HandoffBuild.c:            k60_smem_alloc + 104 B blob         │
-      │ K60AdspPas.c / K60AdspBoot.c: AUTH_AND_RESET / INIT_IMAGE / ...   │
-      └──────────────────────────────┬───────────────────────────────────┘
-                                     │ SMC (PAS1)
-                               ┌─────┴─────┐
-                               │  ADSP FW  │  pmic_glink 服务端（adsp.b14/b17）
-                               └───────────┘
+      ┌───────────────────────────── AP side (XNU) ─────────────────────────────┐
+ L1   │ K60Battery.cpp  ──►  K60Battmgr.c  ──►  K60PmicGlink.cpp                │
+      │  (IOPMPowerSource)   (24/16/28 B frames)    (PMIC_RTR_ADSP_APPS channel)│
+      └─────────────────────────────────────┬───────────────────────────────────┘
+                                            │ GLINK FIFO (tx/rx rings, in SMEM)
+ L0   │ K60PmicGlink.cpp discover():  k60_smem_find(desc/tx/rx/smp2p)           │
+      │ K60HandoffBuild.c:            k60_smem_alloc + 104 B blob               │
+      │ K60AdspPas.c / K60AdspBoot.c: AUTH_AND_RESET / INIT_IMAGE / ...         │
+      └─────────────────────────────────────┬───────────────────────────────────┘
+                                            │ SMC (PAS1)
+                                      ┌─────┴─────┐
+                                      │  ADSP FW  │  pmic_glink server (adsp.b14/b17)
+                                      └───────────┘
 ```
 
-- **L0（`docs/research/battery/GLINK-HANDOFF.md`）**：104 字节 blob 的逐字段校验。它保证「SMEM 分区里
-  有 32 B 的 GLINK desc、tx/rx 环、20–340 B 的 SMP2P 项，且 host 侧的 head/tail 初始为 0」。
-- **L1（本文）**：跑在这条通道之上的 12 B 头 + 业务负载。L0 通只能说明「管道打通了」，
-  不说明「对端会回答 `0x30` 属性请求」。
-- 因此：**L1 需要一份新契约，而不是把 104 字节改大**。改 104 字节会同时破坏已发布的
-  `K60BatteryConfig.c` 解析器与 `patches/xnu/0611` 的消费方。
+- **L0 (`docs/research/battery/GLINK-HANDOFF.md`)**: field-by-field validation of the 104-byte blob. It guarantees that "the SMEM
+  partition holds a 32 B GLINK desc, the tx/rx rings, a 20–340 B SMP2P entry, and the host-side head/tail start at 0".
+- **L1 (this document)**: the 12 B header + business payload running on top of that channel. L0 passing only means "the pipe is open",
+  it does not mean "the peer will answer a `0x30` property request".
+- Therefore: **L1 needs a new contract, not a bigger 104 bytes**. Changing the 104 bytes would break both the shipped
+  `K60BatteryConfig.c` parser and the consumer in `patches/xnu/0611`.
 
 ---
 
-## 2. 仓库里已有的实现（全部在 git，分支 `feat/charger`）
+## 2. What is already implemented in this repository (all in git, branch `feat/charger`)
 
-| 组件 | 文件 | 作用 | 状态 |
+| Component | File | Role | Status |
 |---|---|---|---|
-| L1 编解码器 | `drivers/PongPower/K60Battmgr.c`（254 行）/`.h`（74 行） | 24 B 属性请求、28 B 订阅、16 B 通知、24 B 响应、16+128 B Model | 已实现，已接入 |
-| 通道传输 | `drivers/PongPower/K60PmicGlink.cpp`（130 行） | `qcom_glink_channel(&native,"PMIC_RTR_ADSP_APPS",256,4,...)` | 已实现 |
-| SMEM 分配 | `drivers/PongPower/K60Smem.c:113` `k60_smem_alloc()` | 从 SMEM 分区分配项（改编自 pong-power `QcomSmem.c`） | 已实现 |
-| 104 B 组装 | `drivers/PongPower/K60HandoffBuild.c:33` `k60_handoff_build()` | `plan_ok()` 校验 + 逐字段写出 | 已实现，**无内核调用者** |
-| PAS1 装载 | `drivers/PongPower/K60AdspPas.c`（90 行） | `AUTH_AND_RESET`/`INIT_IMAGE`/`MEM_SETUP`/`SHUTDOWN` | 已实现 |
-| 启动编排 | `drivers/PongPower/K60AdspBoot.c:178` `k60_adsp_probe_from_handoff()` | 映射 ramdisk → FAT → 映射 carveout → `k60_adsp_bring_up()` | 已实现，需 boot-arg `pong_adsp` |
-| 消费方 | `drivers/PongPower/K60Battery.cpp:347` `begin()` | 读 `/chosen` 属性 → 解析 → 开传输 → 发布电源 | 已实现，被上面两处缺口卡住 |
+| L1 codec | `drivers/PongPower/K60Battmgr.c` (254 lines) / `.h` (74 lines) | 24 B property request, 28 B subscription, 16 B notification, 24 B response, 16+128 B Model | implemented, wired in |
+| channel transport | `drivers/PongPower/K60PmicGlink.cpp` (130 lines) | `qcom_glink_channel(&native,"PMIC_RTR_ADSP_APPS",256,4,...)` | implemented |
+| SMEM allocation | `drivers/PongPower/K60Smem.c:113` `k60_smem_alloc()` | allocates an item from the SMEM partition (adapted from pong-power `QcomSmem.c`) | implemented |
+| 104 B assembly | `drivers/PongPower/K60HandoffBuild.c:33` `k60_handoff_build()` | `plan_ok()` validation + field-by-field write | implemented, **no kernel caller** |
+| PAS1 load | `drivers/PongPower/K60AdspPas.c` (90 lines) | `AUTH_AND_RESET`/`INIT_IMAGE`/`MEM_SETUP`/`SHUTDOWN` | implemented |
+| boot orchestration | `drivers/PongPower/K60AdspBoot.c:178` `k60_adsp_probe_from_handoff()` | map ramdisk → FAT → map carveout → `k60_adsp_bring_up()` | implemented, needs boot-arg `pong_adsp` |
+| consumer | `drivers/PongPower/K60Battery.cpp:347` `begin()` | read `/chosen` property → parse → open transport → publish power | implemented, blocked by the two gaps above |
 
-关键行号：
+Key line numbers:
 
-- `K60Battmgr.h:12` `#define K60_BATTMGR_OWNER 32778u`（= `0x800a`）
+- `K60Battmgr.h:12` `#define K60_BATTMGR_OWNER 32778u` (= `0x800a`)
 - `K60Battmgr.h:13-16` `REQUEST_BYTES 24` / `NOTIFY_BYTES 28` / `MODEL_BYTES 128`
 - `K60HandoffBuild.h:14` `#define K60_HANDOFF_BYTES 104u`
 - `K60BatteryConfig.h:17` `#define K60_ADSP_HANDOFF_PROPERTY "k60-adsp-glink-handoff"`
 - `K60PmicGlink.cpp:84` `qcom_glink_channel(&native, "PMIC_RTR_ADSP_APPS", 256, 4, intents, &callbacks, this, 1)`
-- `K60AdspBoot.c:185` `PE_parse_boot_argn("pong_adsp", &enabled, sizeof(enabled))`（默认 0，不跑）
-- `patches/xnu/0614-k60-adsp-call-site.patch:13` 调 `k60_adsp_probe_from_handoff()`
+- `K60AdspBoot.c:185` `PE_parse_boot_argn("pong_adsp", &enabled, sizeof(enabled))` (default 0, does not run)
+- `patches/xnu/0614-k60-adsp-call-site.patch:13` calls `k60_adsp_probe_from_handoff()`
 
 ---
 
-## 3. L1 契约
+## 3. L1 contract
 
-### 3.1 客户端注册
+### 3.1 Client registration
 
-`.ko` 的注册点 `0xa90–0xad4`（`battery_chg_probe` 内）：
+The `.ko`'s registration site `0xa90–0xad4` (inside `battery_chg_probe`):
 
 ```
 $ llvm-objdump -dr --start-address=0xa90 --stop-address=0xad8 qti_battery_charger_main_m81.ko
@@ -100,7 +101,7 @@ $ llvm-objdump -dr --start-address=0xa90 --stop-address=0xad8 qti_battery_charge
                             R_AARCH64_ADD_ABS_LO12_NC   battery_chg_callback....cfi_jt
      aac: add  x11, x11, #0x0
                             R_AARCH64_ADD_ABS_LO12_NC   battery_chg_state_cb....cfi_jt
-     ab0: add  x1, sp, #0x8                   ; &client（栈上）
+     ab0: add  x1, sp, #0x8                   ; &client (on stack)
      ab8: str  w23, [x20, #0x240]             ; bcdev->state = 1
      abc: str  x19, [x20]                     ; bcdev->dev
      ac0: str  w8,  [sp, #0x10]               ; client.id   = 0x800a
@@ -110,11 +111,11 @@ $ llvm-objdump -dr --start-address=0xa90 --stop-address=0xad8 qti_battery_charge
      ad0: bl   ...          R_AARCH64_CALL26  pmic_glink_register_client
 ```
 
-> 注意：client 结构体建在栈上（`add x1, sp, #0x8` 作为第一参数传给
-> `pmic_glink_register_client`），五个字依次是 name / id / priv / callback / state_cb。
-> 这解释了为什么 `.ko` 不需要 `devm_pmic_glink_client_alloc()`——它自己管生命周期。
+> Note: the client struct is built on the stack (`add x1, sp, #0x8` is passed as the first argument to
+> `pmic_glink_register_client`); its five words are name / id / priv / callback / state_cb in that order.
+> That explains why the `.ko` has no need for `devm_pmic_glink_client_alloc()` — it manages the lifetime itself.
 
-`.rodata+0x259a` 处字节：
+Bytes at `.rodata+0x259a`:
 
 ```
 $ llvm-readelf -x .rodata qti_battery_charger_main_m81.ko | grep -A1 '0x00002590'
@@ -122,33 +123,33 @@ $ llvm-readelf -x .rodata qti_battery_charger_main_m81.ko | grep -A1 '0x00002590
 0x000025a0 795f6368 61726765 72004572 ...      y_charger.Er
 ```
 
-| 字段 | 值 | 来源 |
+| Field | Value | Source |
 |---|---|---|
 | client name | `battery_charger` | `.rodata+0x259a` |
-| client id | `0x800a`（32778） | `mov w8,#0x800a` → `[client+0x8]` |
-| 通道名 | `PMIC_RTR_ADSP_APPS` | **不在 .ko 里**（`grep -c PMIC_RTR_ADSP_APPS` = 0）；在 `dts/mondrian.dts:174,191` 与 ADSP 固件里 |
+| client id | `0x800a` (32778) | `mov w8,#0x800a` → `[client+0x8]` |
+| channel name | `PMIC_RTR_ADSP_APPS` | **not in the .ko** (`grep -c PMIC_RTR_ADSP_APPS` = 0); it is in `dts/mondrian.dts:174,191` and in the ADSP firmware |
 
-### 3.2 帧格式
+### 3.2 Frame format
 
-12 字节公共头，`__le32 × 3`：`{owner, type, opcode}`。`owner` 恒为 `0x800a`；`type` 1 = 请求/响应，
-2 = 通知。帧长由 opcode 决定：
+A 12-byte common header, `__le32 × 3`: `{owner, type, opcode}`. `owner` is always `0x800a`; `type` 1 = request/response,
+2 = notification. The frame length is decided by the opcode:
 
-| 方向 | opcode | 帧长 | 布局 |
+| Direction | opcode | Frame length | Layout |
 |---|---|---|---|
-| 请求 | `0x30`/`0x32`/`0x34`/`0x50` 等属性 GET | 24 B | `{owner,1,opcode,battery=0,property,value}` |
-| 请求 | `0x04` 订阅通知 | 28 B | `{owner,2,0x04,battery_id,power_state,low_cap,high_cap}` |
-| 请求 | `0x36` ship mode | 16 B | `{owner,1,0x36,battery_id}` |
-| 请求 | `0x02` subsys-up | 28 B | `{owner,2,0x02,...}` |
-| 响应 | `0x30` 属性值 | 24 B | `{owner,1,0x30,property,value,result}` |
-| 响应 | `0x30` Model | 144 B | `{owner,1,0x30,property,model[128]}` |
-| 通知 | `0x07` | 16 B | `{owner,2,0x07,notification_code}` |
+| Request | `0x30`/`0x32`/`0x34`/`0x50` and other property GETs | 24 B | `{owner,1,opcode,battery=0,property,value}` |
+| Request | `0x04` subscribe to notifications | 28 B | `{owner,2,0x04,battery_id,power_state,low_cap,high_cap}` |
+| Request | `0x36` ship mode | 16 B | `{owner,1,0x36,battery_id}` |
+| Request | `0x02` subsys-up | 28 B | `{owner,2,0x02,...}` |
+| Response | `0x30` property value | 24 B | `{owner,1,0x30,property,value,result}` |
+| Response | `0x30` Model | 144 B | `{owner,1,0x30,property,model[128]}` |
+| Notification | `0x07` | 16 B | `{owner,2,0x07,notification_code}` |
 
-**请求与响应的 `+0xc` 不是同一字段**：请求在 `+0xc` 放 `battery`（恒 0），`+0x10` 才是 `property`；
-响应在 `+0xc` 直接放 `property`。这正是上游结构体的定义差异：
+**`+0xc` is not the same field in requests and responses**: in a request `+0xc` holds `battery` (always 0) and `+0x10`
+is `property`; in a response `+0xc` holds `property` directly. This is exactly how the upstream structs differ:
 
 ```c
-/* drivers/power/supply/qcom_battmgr.c（上游） */
-struct qcom_battmgr_property_request {   /* :99-104，24 B */
+/* drivers/power/supply/qcom_battmgr.c (upstream) */
+struct qcom_battmgr_property_request {   /* :99-104, 24 B */
     struct pmic_glink_hdr hdr;           /* +0x00 owner/type/opcode */
     __le32 battery;                      /* +0x0c */
     __le32 property;                     /* +0x10 */
@@ -158,51 +159,51 @@ struct qcom_battmgr_message {            /* :125-136 */
     struct pmic_glink_hdr hdr;
     union {
         struct { __le32 property; __le32 value; __le32 result; } intval; /* +0x0c/+0x10/+0x14 */
-        struct { __le32 property; char model[128]; } strval;             /* 132 B 负载 */
+        struct { __le32 property; char model[128]; } strval;             /* 132 B payload */
     };
 };
 ```
 
-`.ko` 侧实测印证（`battery_chg_callback` 的 `0x30` 分支从 `data+0x10` 拷 128 B Model）：
+Confirmed by measurement on the `.ko` side (`battery_chg_callback`'s `0x30` branch copies the 128 B Model from `data+0x10`):
 
 ```
 $ llvm-objdump -d --start-address=0x21cc --stop-address=0x2238 qti_battery_charger_main_m81.ko
-    21cc: cmp  x2, #0x90              ; 144 B = 12 头 + 128 Model + 4
-    21d0: b.ne 0x234c                 ; 长度不符 → 走 0x234c 的 24/32/52 B 分支
+    21cc: cmp  x2, #0x90              ; 144 B = 12 B header + 128 Model + 4
+    21d0: b.ne 0x234c                 ; length mismatch → takes the 24/32/52 B branch at 0x234c
     21d4: ldr  x8, [x19, #0x140]      ; bcdev->model_buf
     21d8: cbz  x8, 0x234c
     21dc: ldp  x10, x9,  [x20, #0x20]
-    21e0: ldp  x12, x11, [x20, #0x10] ; 从 data+0x10 起（跳过 12 B 头 + property）
+    21e0: ldp  x12, x11, [x20, #0x10] ; from data+0x10 (skips the 12 B header + property)
     21ec: stp  x10, x9,  [x8, #0x10]
     21f0: stp  x12, x11, [x8]
-    ...                               ; 共 8 组 ldp/stp = 128 B
+    ...                               ; 8 ldp/stp pairs in total = 128 B
     2224: ldr  x0, [x19, #0x140]
-    2228: bl   strcmp                 ; 第二参 .rodata+0x1aee = "Debug_Board"
+    2228: bl   strcmp                 ; second argument .rodata+0x1aee = "Debug_Board"
     222c: cmp  w0, #0x0
     2230: cset w8, eq
-    2234: strb w8, [x19, #0x30e]      ; +0x30e = (板名 == "Debug_Board")
+    2234: strb w8, [x19, #0x30e]      ; +0x30e = (board name == "Debug_Board")
 ```
 
-### 3.3 完成语义
+### 3.3 Completion semantics
 
-每个请求都要等到同 opcode 的响应，否则 250 jiffies 超时返回 `-110`（`-ETIMEDOUT`）：
+Every request waits for a response with the same opcode; otherwise it times out after 250 jiffies and returns `-110` (`-ETIMEDOUT`):
 
 ```
 $ llvm-objdump -dr --start-address=0x6d0 --stop-address=0x74c qti_battery_charger_main_m81.ko
-     6d0: add  x19, x20, #0xa8            ; bcdev+0xa8 = 请求互斥量
+     6d0: add  x19, x20, #0xa8            ; bcdev+0xa8 = request mutex
      6d4: mov  x0, x19
      6d8: bl   ...   R_AARCH64_CALL26  mutex_lock
-     6dc: str  wzr, [x20, #0xd8]!         ; 清 completion（bcdev+0xd8）
-     6e0: ldur x0, [x20, #-0x38]          ; pmic_glink client 句柄
+     6dc: str  wzr, [x20, #0xd8]!         ; clear completion (bcdev+0xd8)
+     6e0: ldur x0, [x20, #-0x38]          ; pmic_glink client handle
      6e4: mov  w2, w21                    ; len
      6e8: mov  x1, x22                    ; data
      6ec: bl   ...   R_AARCH64_CALL26  pmic_glink_write
      6f0: mov  w21, w0
-     6f4: cbnz w0, 0x708                  ; 写失败 → 直接解锁返回
+     6f4: cbnz w0, 0x708                  ; write failed → unlock and return directly
      6f8: mov  w1, #0xfa                  ; 250 jiffies
      6fc: mov  x0, x20
      700: bl   ...   R_AARCH64_CALL26  wait_for_completion_timeout
-     704: cbz  w0, 0x72c                  ; 超时 → 0x72c
+     704: cbz  w0, 0x72c                  ; timeout → 0x72c
      708: mov  x0, x19
      70c: bl   ...   R_AARCH64_CALL26  mutex_unlock
      710: mov  w0, w21
@@ -214,7 +215,7 @@ $ llvm-objdump -dr --start-address=0x6d0 --stop-address=0x74c qti_battery_charge
      748: mov  w21, #-0x6e                ; -110 = -ETIMEDOUT
 ```
 
-响应侧统一走 `0x2464` 完成尾：
+The response side always goes through the completion tail at `0x2464`:
 
 ```
 $ llvm-objdump -d --start-address=0x2464 --stop-address=0x2488 qti_battery_charger_main_m81.ko
@@ -226,165 +227,170 @@ $ llvm-objdump -d --start-address=0x2464 --stop-address=0x2488 qti_battery_charg
     2478: mov w0, wzr
 ```
 
-> 推论（对 L1 实现的要求）：**没有 transaction id**。未回答的请求会让整条通道失去同步，
-> 因此 `K60Battmgr.c:194` 的 `k60_battmgr_timeout()` 把通道标记 `poisoned`，
-> 必须 CLOSE/ACK/OPEN 之后才能再发。这与 `.ko` 的 250 jiffies 硬超时是同一约束的两种表达。
+> Corollary (a requirement on the L1 implementation): **there is no transaction id**. An unanswered request desynchronises
+> the whole channel, so `k60_battmgr_timeout()` in `K60Battmgr.c:194` marks the channel `poisoned` and nothing may be sent
+> again until CLOSE/ACK/OPEN. That and the `.ko`'s 250-jiffy hard timeout are two expressions of the same constraint.
 
-### 3.4 通知
+### 3.4 Notifications
 
-`.ko` 的 `0x07` 分支（`0x24c8`）先无条件打印收到的通知码，再走第二张跳转表：
+The `.ko`'s `0x07` branch (`0x24c8`) first prints the notification code it received unconditionally, then goes through a second jump table:
 
 ```
 $ llvm-objdump -dr --start-address=0x24c8 --stop-address=0x2514 qti_battery_charger_main_m81.ko
     24c8: bti  j
-    24cc: cmp  x2, #0x10                 ; 负载必须是 16 B
+    24cc: cmp  x2, #0x10                 ; payload must be 16 B
     24d0: b.ne 0x25b0
-    24d4: ldr  w2, [x20, #0xc]           ; notification code 在 +0xc
+    24d4: ldr  w2, [x20, #0xc]           ; notification code is at +0xc
     24d8: adrp x0, ...  R_AARCH64_ADR_PREL_PG_HI21  .rodata+0x2489
     24dc: adrp x1, ...  R_AARCH64_ADR_PREL_PG_HI21  .rodata+0x14cc
-    24e8: bl   ...   R_AARCH64_CALL26  printk   ; 先无条件打印通知码
+    24e8: bl   ...   R_AARCH64_CALL26  printk   ; prints the notification code unconditionally first
     24ec: ldr  w9, [x20, #0xc]
-    24f0: sub  w8, w9, #0x30             ; 索引 = code - 0x30
+    24f0: sub  w8, w9, #0x30             ; index = code - 0x30
     24f4: cmp  w8, #0x20                 ; 0x30..0x50
-    24f8: b.hi 0x2660                    ; >0x50 走另一条
-    24fc: adrp x9, ...  R_AARCH64_ADR_PREL_PG_HI21  .rodata+0x57  ; 第二张表
+    24f8: b.hi 0x2660                    ; >0x50 takes the other path
+    24fc: adrp x9, ...  R_AARCH64_ADR_PREL_PG_HI21  .rodata+0x57  ; second table
     2500: add  x9, x9, #0x0
-    2504: adr  x10, 0x2470               ; 表基址 0x2470
+    2504: adr  x10, 0x2470               ; table base 0x2470
     2508: ldrb w11, [x9, x8]
     250c: add  x10, x10, x11, lsl #2
     2510: br   x10
 ```
 
-`0x2660` 只认 `0x80`：
+`0x2660` accepts only `0x80`:
 
 ```
 $ llvm-objdump -d --start-address=0x2660 --stop-address=0x2678 qti_battery_charger_main_m81.ko
     2660: cmp w9, #0x80
-    2664: b.ne 0x2470                ; 其余全部忽略
+    2664: b.ne 0x2470                ; everything else is ignored
     266c: ldr w8, [x19, #0x23c]
     2670: add x20, x19, #0x138
 ```
 
-对应上游 `qcom_battmgr_notification()`（`:933-964`）的分发：`0x81`/`0x80`/`0x30` → `bat_psy`，
-`0x32` → `usb_psy`，`0x34` → `wls_psy`。**通知帧是 16 B，不是 24 B**；`K60Battmgr.c:152`
-的 `bytes != 16` 拒收与之一致。
+This matches the dispatch in upstream `qcom_battmgr_notification()` (`:933-964`): `0x81`/`0x80`/`0x30` → `bat_psy`,
+`0x32` → `usb_psy`, `0x34` → `wls_psy`. **The notification frame is 16 B, not 24 B**; the `bytes != 16` rejection at
+`K60Battmgr.c:152` agrees with that.
 
-### 3.5 opcode 表
+### 3.5 opcode table
 
-| opcode | 方向 | 语义 | 证据 |
+| opcode | Direction | Meaning | Evidence |
 |---|---|---|---|
-| `0x04` | 请求 | 订阅通知（type=2） | `0x2168`；上游 `:1291-1292` |
-| `0x07` | 通知 | 属性组变更 | `0x24c8`；上游 `:951-957` |
-| `0x30` | 请求/响应 | battery 属性 GET | `0x21cc`；上游 `:1096` |
-| `0x32`/`0x34` | 请求/响应 | usb / wireless 属性 GET | 02 §4；上游 `:1199`/`:1240` |
-| `0x36` | 请求 | ship mode（16 B） | `0x27fc` 模板 |
-| `0x40` | 响应 | 置 `bcdev+0x30f`（仅 `data+0xc==1`） | `0x22ac` |
-| `0x42` | 响应 | 完成 `bcdev+0x118` | `0x22cc` |
-| `0x43` | 响应 | 完成 `bcdev+0xf8` | `0x22ec` |
-| `0x44` | 响应 | 存 `data+0xc` → `bcdev+0x314` | `0x230c` |
-| `0x48` | 响应 | 完成（与 0x04 同尾） | 02 §4 |
-| `0x50` | 请求→响应 | 小米扩展 GET（XM prop map 187 项）；响应 52 B → 拷 32 B 到 `+0x620`、32 B → 拷 16 B 到 `+0x628`、116 B → 拷 96 B 到 `+0x1f0` | `0x2324` |
-| `0x51` | 请求→响应 | 小米扩展 SET；响应走通用 ack 分支 | `0x2168` |
+| `0x04` | Request | subscribe to notifications (type=2) | `0x2168`; upstream `:1291-1292` |
+| `0x07` | Notification | property group changed | `0x24c8`; upstream `:951-957` |
+| `0x30` | Request/response | battery property GET | `0x21cc`; upstream `:1096` |
+| `0x32`/`0x34` | Request/response | usb / wireless property GET | 02 §4; upstream `:1199`/`:1240` |
+| `0x36` | Request | ship mode (16 B) | `0x27fc` template |
+| `0x40` | Response | sets `bcdev+0x30f` (only when `data+0xc==1`) | `0x22ac` |
+| `0x42` | Response | completes `bcdev+0x118` | `0x22cc` |
+| `0x43` | Response | completes `bcdev+0xf8` | `0x22ec` |
+| `0x44` | Response | stores `data+0xc` → `bcdev+0x314` | `0x230c` |
+| `0x48` | Response | completes (same tail as 0x04) | 02 §4 |
+| `0x50` | Request→response | Xiaomi extension GET (XM prop map, 187 entries); response 52 B → copy 32 B to `+0x620`, 32 B → copy 16 B to `+0x628`, 116 B → copy 96 B to `+0x1f0` | `0x2324` |
+| `0x51` | Request→response | Xiaomi extension SET; the response takes the generic ack branch | `0x2168` |
 
-`0x22ac` 原始片段：
+The raw fragment at `0x22ac`:
 
 ```
 $ llvm-objdump -d --start-address=0x22ac --stop-address=0x22c8 qti_battery_charger_main_m81.ko
     22ac: bti  j
-    22b0: cmp  x2, #0x10                 ; 负载必须是 16 B
+    22b0: cmp  x2, #0x10                 ; payload must be 16 B
     22b4: b.ne 0x255c
     22b8: ldr  w8, [x20, #0xc]           ; data+0xc
     22bc: cmp  w8, #0x1
-    22c0: b.ne 0x2464                    ; 不是 1 也照样 complete
-    22c4: strb w8, [x19, #0x30f]         ; 只有 ==1 才置位
+    22c0: b.ne 0x2464                    ; completes anyway when it is not 1
+    22c4: strb w8, [x19, #0x30f]         ; only sets it when ==1
 ```
 
-### 3.6 属性域：wire `prop_id` 是「map 下标」，不是 map 里的值
+### 3.6 Property domains: the wire `prop_id` is the "map index", not the value in the map
 
-probe 在 `0x7c4`–`0x83c` 为四个域各建一条 5 字段记录：
+The probe builds one 5-field record per domain at `0x7c4`–`0x83c`:
 
-| 域 | map 指针（只读） | 运行时副本 | 条目数 | GET | SET |
+| Domain | map pointer (read-only) | runtime copy | Entry count | GET | SET |
 |---|---|---|---|---|---|
 | battery | `bcdev+0x150` ← `.rodata+0x2d68` | `+0x158` | `+0x160` = 25 | `+0x164` = `0x30` | `+0x168` = `0x31` |
 | usb | `bcdev+0x188` ← `.rodata+0x2dcc` | `+0x190` | `+0x198` = 13 | `+0x19c` = `0x32` | `+0x1a0` = `0x33` |
 | wireless | `bcdev+0x1c0` ← `.rodata+0x2e00` | `+0x1c8` | `+0x1d0` = 7 | `+0x1d4` = `0x34` | `+0x1d8` = `0x35` |
 | xiaomi | `bcdev+0x1f8` ← `.rodata+0x2e1c` | `+0x200` | `+0x208` = 187 | `+0x20c` = `0x50` | `+0x210` = `0x51` |
 
-`battery_psy_get_prop`（`0x32a8`）先拿 psy 属性枚举在 map 里**线性搜索**，命中后用**下标**当 `prop_id` 发请求：
+`battery_psy_get_prop` (`0x32a8`) first does a **linear search** for the psy property enum in the map, then sends the
+request with the **index** as the `prop_id`:
 
 ```
 $ llvm-objdump -dr --start-address=0x32e4 --stop-address=0x3374 qti_battery_charger_main_m81.ko
-    32e4: ldr  w8, [x0, #0x160]        ; 条目数（battery = 25）
-    32fc: ldr  x9, [x20, #0x150]       ; map 指针
+    32e4: ldr  w8, [x0, #0x160]        ; entry count (battery = 25)
+    32fc: ldr  x9, [x20, #0x150]       ; map pointer
     3304: ldr  w10, [x9, x22, lsl #2]  ; map[i]
-    3308: cmp  w10, w21                ; == 调用方给的 psy 属性？
-    330c: b.eq 0x3344                  ; 命中，i 即下标
-    3318: b.ne 0x3304                  ; 继续扫
+    3308: cmp  w10, w21                ; == the psy property the caller passed?
+    330c: b.eq 0x3344                  ; hit, i is the index
+    3318: b.ne 0x3304                  ; keep scanning
     3344: tbnz w22, #0x1f, 0x33a8
     3348: mov  x8, #0x800a
     334c: movk x8, #0x1, lsl #32       ; {owner=0x800a, type=1}
-    3350: stp  wzr, w22, [sp, #0xc]    ; +0xc = 0，+0x10 = 下标
+    3350: stp  wzr, w22, [sp, #0xc]    ; +0xc = 0, +0x10 = index
     335c: ldr  w8, [x20, #0x164]       ; GET opcode
     3364: mov  w2, #0x18               ; 24 B
     336c: str  w8, [sp, #0x8]          ; +0x8 = opcode
     3370: bl   battery_chg_write
 ```
 
-回包侧对称：`+0xc` 当下标做边界检查、`+0x10` 当值写进 `*_prop_cache`（`0x23a4`–`0x23bc`）：
+The reply side is symmetric: `+0xc` is bounds-checked as the index and `+0x10` is written into `*_prop_cache` as the
+value (`0x23a4`–`0x23bc`):
 
 ```
-    23a4: ldr  w8, [x20, #0xc]         ; prop_id = 下标
-    23a8: ldr  w9, [x19, #0x198]       ; 该域条目数
+    23a4: ldr  w8, [x20, #0xc]         ; prop_id = index
+    23a8: ldr  w9, [x19, #0x198]       ; entry count of that domain
     23ac: cmp  w8, w9
-    23b0: b.hs 0x2470                  ; 越界丢弃
+    23b0: b.hs 0x2470                  ; out of range, dropped
     23b4: ldr  w9, [x20, #0x10]        ; value
-    23b8: ldr  x10, [x19, #0x190]      ; 运行时副本
+    23b8: ldr  x10, [x19, #0x190]      ; runtime copy
 ```
 
-结论：
+Conclusion:
 
-1. **wire `prop_id` = 该域 map 数组的下标**（`0..count-1`）；map 里的值才是 `enum power_supply_property`。
-2. 服务端回 `0x30`/`0x32`/`0x34` 时，`+0xc` 必须**原样回显请求里的下标**；`.ko` 用它做边界检查后写
-   `bcdev+0x158/0x190/0x1c8/0x200[下标]`。
-3. map 里的枚举值是**小米扩展过的 `power_supply.h`** 排序，不是上游 `sm8350_*_prop_map` 的取值
-   （例如 battery `map[4] = 0x2e`、`map[13] = 0x33`，上游枚举没有这些下标）。要把「下标 → 属性名」
-   钉死，需要小米内核的 `power_supply.h`，本仓没有——这是 `04-PROP-MAP.md` 的取证边界。
+1. **The wire `prop_id` = the index into that domain's map array** (`0..count-1`); the value in the map is the `enum power_supply_property`.
+2. When the server answers `0x30`/`0x32`/`0x34`, `+0xc` must **echo the index from the request unchanged**; `.ko` uses it
+   for the bounds check and then writes `bcdev+0x158/0x190/0x1c8/0x200[index]`.
+3. The enum values in the map follow the ordering of the **Xiaomi-extended `power_supply.h`**, not the values in upstream
+   `sm8350_*_prop_map` (for example battery `map[4] = 0x2e`, `map[13] = 0x33`, indices the upstream enum does not have).
+   Pinning "index → property name" down needs the Xiaomi kernel's `power_supply.h`, which this repository does not have - that
+   is the evidence boundary of `04-PROP-MAP.md`.
+
 ---
 
-## 4. 三方对照
+## 4. Three-way comparison
 
-| 维度 | 上游 `qcom_battmgr` | 实物 `.ko` | 本仓 `K60Battmgr.c` |
+| Dimension | Upstream `qcom_battmgr` | Physical `.ko` | This repo's `K60Battmgr.c` |
 |---|---|---|---|
 | owner | `PMIC_GLINK_OWNER_BATTMGR` = 32778 | `0x800a` | `K60_BATTMGR_OWNER 32778u` |
-| client name | `battmgr` | `battery_charger` | 不适用（无 pmic_glink 核心） |
-| 请求帧 | 24 B `{hdr,battery,property,value}` | 24 B 同形 | 24 B 同形（`out+16=property`） |
-| 订阅帧 | 28 B，type=2 | 28 B，type=2 | 28 B，type=2 |
-| 通知帧 | 16 B | 16 B | 16 B（`bytes != 16` 拒收） |
-| Model 响应 | 132 B 负载 | 144 B 总长（12+128+4 对齐） | `16 + 128` |
-| battery prop map | 19 项（`sm8350_bat_prop_map`，`:401-421`） | 25 项 | 18 字段 |
-| usb prop map | 7 项 | 13 项 | 5 字段 |
-| wls prop map | 5 项（`sm8350_wls_prop_map`，`:839-845`） | 7 项 | 1 字段 |
-| 小米扩展 | 无 | `xm_prop_map` 187 项 + `0x50`/`0x51` | 无 |
-| 超时 | 由 `pmic_glink` 核心 | 250 jiffies → `-110` | `poisoned` 标记 |
+| client name | `battmgr` | `battery_charger` | not applicable (no pmic_glink core) |
+| request frame | 24 B `{hdr,battery,property,value}` | 24 B, same shape | 24 B, same shape (`out+16=property`) |
+| subscription frame | 28 B, type=2 | 28 B, type=2 | 28 B, type=2 |
+| notification frame | 16 B | 16 B | 16 B (`bytes != 16` rejected) |
+| Model response | 132 B payload | 144 B total (12+128+4 alignment) | `16 + 128` |
+| battery prop map | 19 entries (`sm8350_bat_prop_map`, `:401-421`) | 25 entries | 18 fields |
+| usb prop map | 7 entries | 13 entries | 5 fields |
+| wls prop map | 5 entries (`sm8350_wls_prop_map`, `:839-845`) | 7 entries | 1 field |
+| Xiaomi extension | none | `xm_prop_map` 187 entries + `0x50`/`0x51` | none |
+| timeout | by the `pmic_glink` core | 250 jiffies → `-110` | `poisoned` flag |
 
-**差异要点**：小米在 AOSP 内核里给 battmgr 加了 `xm_prop_map`（187 项）与 `0x50`/`0x51` 两个私有
-opcode。这解释了为什么 `.ko` 的 prop map 比上游宽，也说明**不能用上游 map 覆盖 `.ko` 的 map**。
-`K60Battmgr.c` 只实现 18 个字段（够 `IOPMPowerSource` 用），是刻意收窄而非遗漏。
+**Key difference**: Xiaomi added `xm_prop_map` (187 entries) and two private opcodes `0x50`/`0x51` to battmgr in the AOSP
+kernel. That explains why the `.ko`'s prop map is wider than upstream, and it also means **the upstream map must not
+overwrite the `.ko`'s map**. `K60Battmgr.c` implements only 18 fields (enough for `IOPMPowerSource`); that is a deliberate
+narrowing, not an omission.
 
 ---
 
-## 5. ADSP 固件证据
+## 5. ADSP firmware evidence
 
-`/mnt/e/k60-work/firmware/adsp/`（23.5 MB，`adsp.b00`–`b25` + `adsp.mdt`）：
+`/mnt/e/k60-work/firmware/adsp/` (23.5 MB, `adsp.b00`–`b25` + `adsp.mdt`):
 
 ```
 $ for f in adsp.b*; do echo "$f $(strings -a -n 5 $f | grep -c pmic_glink)"; done
 adsp.b14 20
 adsp.b17 12
-（其余 0）
+(the rest 0)
 ```
 
-`adsp.b14`/`adsp.b17` 内的字符串（决定性）：
+Strings inside `adsp.b14`/`adsp.b17` (decisive):
 
 ```
 PMIC_RTR_ADSP_APPS
@@ -402,36 +408,36 @@ pmic_glink.c:ERROR: xm_get_power_supply_ss_auth
 pmic_glink.c:ERROR: xm_set_power_supply_push_wls_fw_bin: property_id:%d total_length:%d ...
 ```
 
-结论：
+Conclusion:
 
-1. `pmic_glink` 的**服务端在 ADSP 固件里**，`.ko` 只是客户端。
-2. 通道名 `PMIC_RTR_ADSP_APPS` 在 ADSP 侧同名注册——这与 `dts/mondrian.dts:174`
-   （`qcom,glink-channels = "PMIC_RTR_ADSP_APPS"`）和 `:191`（`qcom,pmic-glink-channel`）一致。
-3. 因此「路线 A（真 pmic_glink 服务端）」在协议层**真实存在**，不是推测。
-4. 仍缺：AP 侧 `pmic_glink.c` 里 `PMIC_RTR_ADSP_APPS` 对应的 ipc_router 端口号/GUID；
-   ADSP 侧 battery 服务的 opcode 实现（固件是二进制，未反汇编）。
+1. The **pmic_glink server lives inside the ADSP firmware**; the `.ko` is only a client.
+2. The channel name `PMIC_RTR_ADSP_APPS` is registered under the same name on the ADSP side — consistent with
+   `dts/mondrian.dts:174` (`qcom,glink-channels = "PMIC_RTR_ADSP_APPS"`) and `:191` (`qcom,pmic-glink-channel`).
+3. Therefore "route A (a real pmic_glink server)" **really exists** at the protocol layer; it is not speculation.
+4. Still missing: the ipc_router port number/GUID that corresponds to `PMIC_RTR_ADSP_APPS` in the AP-side `pmic_glink.c`;
+   the opcode implementation of the battery service on the ADSP side (the firmware is binary and has not been disassembled).
 
-> 注意：`adsp.b14`/`adsp.b17` 是 PIL 分片，字符串偏移**不能**当 VA 用。要真正定位
-> `pmic_glink_open` 的实现，需要按 `adsp.mdt` 的 program header 拼接后做 ELF 解析。
+> Note: `adsp.b14`/`adsp.b17` are PIL segments, so string offsets **cannot** be used as VAs. To actually locate the
+> `pmic_glink_open` implementation you have to concatenate them per the `adsp.mdt` program headers and then do ELF parsing.
 
 ---
 
-## 6. 缺口与推进顺序
+## 6. Gaps and order of work
 
-### 缺口 A：104 B blob 没有生产者
+### Gap A: the 104 B blob has no producer
 
 ```
 $ grep -rn "k60_handoff_build(" --include=*.c --include=*.h --include=*.patch .
-drivers/PongPower/K60HandoffBuild.c:33   （定义）
-drivers/PongPower/K60HandoffBuild.h:35   （声明）
-patches/xnu/0611-k60-smem-handoff.patch  （注释/声明/定义）
-scripts/tests/test-k60-handoff-build.c   （测试）
+drivers/PongPower/K60HandoffBuild.c:33   (definition)
+drivers/PongPower/K60HandoffBuild.h:35   (declaration)
+patches/xnu/0611-k60-smem-handoff.patch  (comment/declaration/definition)
+scripts/tests/test-k60-handoff-build.c   (test)
 ```
 
-消费方 `K60Battery.cpp:426` 在等 `/chosen` 上的 `k60-adsp-glink-handoff`，但没有任何内核代码
-调用 `k60_handoff_build()` 并把它写到 `/chosen`。**这是 L0 的唯一阻塞点**。
+The consumer `K60Battery.cpp:426` waits for `k60-adsp-glink-handoff` on `/chosen`, but no kernel code calls
+`k60_handoff_build()` and writes it to `/chosen`. **This is the only blocker on L0**.
 
-### 缺口 B：订阅参数恒为 0
+### Gap B: the subscription parameters are always 0
 
 ```
 $ sed -n '277,280p' scripts/build-k60-physical-battery.py
@@ -441,80 +447,82 @@ $ sed -n '277,280p' scripts/build-k60-physical-battery.py
         f'#define K60_BATTERY_NOTIFY_REPLY_BYTES {notify_bytes}u\n')
 ```
 
-`notify_type`/`notify_bytes` 来自 `qualification()`，没有 wire capture 时为 0 →
-`K60Battmgr.c:66` `subscribe_due = 0` → 永不发 `0x04` 订阅 → 永远收不到 `0x07` 通知。
-**这不会让属性读取失效**（属性轮询仍然工作），但会让「充电中/拔出」变成最多一个刷新周期才反映。
+`notify_type`/`notify_bytes` come from `qualification()` and are 0 without a wire capture → `K60Battmgr.c:66`
+`subscribe_due = 0` → the `0x04` subscription is never sent → the `0x07` notification is never received.
+**This does not break property reads** (property polling still works), but it turns "charging / unplugged" into
+something that reflects at most one refresh cycle late.
 
-> 现在可以从本文 §3.2 直接推出候选值：订阅请求 28 B，回包若是「+0xc 起四个零字」则
-> `notify_reply_bytes = 28`。`type` 需真机抓一次确认（`.ko` 的 `0x04` 分支按长度分派，
-> 未固定 type）。**在抓到之前不要把猜的值写进生成器**——`K60Battmgr.c:163-166` 的注释
-> 明确说明「宁可拒收也不接受含糊的 ACK」。
+> Candidate values can now be derived straight from §3.2 of this document: the subscription request is 28 B, so if the
+> reply is "four zero words starting at +0xc" then `notify_reply_bytes = 28`. `type` needs one on-device capture to
+> confirm (the `.ko`'s `0x04` branch dispatches on length, not on a fixed type). **Do not write a guessed value into the
+> generator before that capture** - the comment at `K60Battmgr.c:163-166` states plainly that a vague ACK is rejected
+> rather than accepted.
 
-### 推进顺序
+### Order of work
 
-1. **（L0）补生产者**：在 AP 侧调用 `k60_smem_partition` → `k60_handoff_build()` →
-   发布 `/chosen` 属性。这一步做完，`K60Battery.cpp` 的 `blocked rc=` 分支才会消失。
-2. **（L0）补固件装载**：`adsp.b00`–`b25` 按 `adsp.mdt` 拼接后放进 ramdisk，
-   由 `k60_adsp_probe_from_handoff()`（boot-arg `pong_adsp=1`）装载。
-3. **（L1）抓订阅 ACK**：通道通后抓一次 `0x04` 回包，填 `notify_type`/`notify_bytes`。
-4. **（L1）验证属性路径**：`0x30`/`0x32`/`0x34` 逐个跑通，对照 `K60Battmgr.c:106`
-   `value_valid()` 的量纲范围。
+1. **(L0) add the producer**: on the AP side call `k60_smem_partition` → `k60_handoff_build()` → publish the `/chosen`
+   property. Only after this step does the `blocked rc=` branch in `K60Battery.cpp` disappear.
+2. **(L0) add the firmware load**: concatenate `adsp.b00`–`b25` per `adsp.mdt` into the ramdisk and let
+   `k60_adsp_probe_from_handoff()` (boot-arg `pong_adsp=1`) load it.
+3. **(L1) capture the subscription ACK**: once the channel works, capture one `0x04` reply and fill in `notify_type`/`notify_bytes`.
+4. **(L1) verify the property path**: get `0x30`/`0x32`/`0x34` working one by one and check the dimensional ranges of
+   `value_valid()` at `K60Battmgr.c:106`.
 
 ---
 
-## 7. 未决问题
+## 7. Open questions
 
-| # | 问题 | 现状 |
+| # | Question | Current state |
 |---|---|---|
-| 1 | `+0xc` 在请求/响应里语义不同 | **已解**：请求是 `battery` 槽位，响应是 `property`（§3.2） |
-| 2 | 通道名 / GUID / IPCRTR 端口 | 名字已定 `PMIC_RTR_ADSP_APPS`；端口号/GUID 仍缺（在 AP 内核 `pmic_glink.c` 里） |
-| 3 | `type` 字段 1/2 的完整语义 | 1 = REQ_RESP，2 = NOTIFY（上游 `pmic_glink.h`）；`.ko` 的 `0x40`–`0x44` 是否也用 2 待抓 |
-| 4 | `0x37`/`0x48` 语义 | 仍未知（02 §4 列为「同尾 complete」，未定位到业务动作） |
-| 5 | `check_status_work` 的 4 条请求 | 未逐条展开（charger-ko 阶段二 05 文档负责） |
-| 6 | `xm_prop_map` 187 项的具体含义 | 全 0 占位，需 ADSP 侧 `xm_*` 反汇编 |
-| 7 | ADSP 侧 battery 服务的 opcode 实现 | 固件未反汇编 |
+| 1 | `+0xc` has a different meaning in requests and responses | **solved**: `battery` slot in a request, `property` in a response (§3.2) |
+| 2 | channel name / GUID / IPCRTR port | name settled as `PMIC_RTR_ADSP_APPS`; port number/GUID still missing (in the AP kernel `pmic_glink.c`) |
+| 3 | full meaning of the `type` field values 1/2 | 1 = REQ_RESP, 2 = NOTIFY (upstream `pmic_glink.h`); whether the `.ko`'s `0x40`–`0x44` also use 2 needs a capture |
+| 4 | meaning of `0x37`/`0x48` | still unknown (02 §4 lists them as "same tail, complete"; no business action located) |
+| 5 | the four requests in `check_status_work` | not expanded one by one (owned by the charger-ko phase two 05 document) |
+| 6 | what the 187 `xm_prop_map` entries mean | all-zero placeholders; needs a disassembly of the ADSP-side `xm_*` |
+| 7 | the opcode implementation of the battery service on the ADSP side | firmware not disassembled |
 
 ---
 
-## 8. 复现命令
+## 8. Reproduction commands
 
 ```bash
 KO=/mnt/e/k60-work/firmware/qti_battery_charger_main_m81.ko
 
-# 客户端名与 id
+# client name and id
 llvm-objdump -dr --start-address=0xa90 --stop-address=0xad8 $KO
 llvm-readelf -x .rodata $KO | grep -A1 '0x00002590'  # 0x259a = battery_charger
 
-# 通道名不在模块里
+# the channel name is not in the module
 strings -a $KO | grep -c PMIC_RTR_ADSP_APPS        # 0
 
-# 请求模板 / 完成语义
+# request template / completion semantics
 llvm-objdump -dr --start-address=0x688 --stop-address=0x74c $KO
 llvm-objdump -d  --start-address=0x2464 --stop-address=0x2488 $KO
 
-# callback 跳转表
+# callback jump tables
 llvm-objdump -d  --start-address=0x211c --stop-address=0x2170 $KO
 llvm-objdump -d  --start-address=0x24c8 --stop-address=0x2514 $KO
 
-# 通知分支
+# notification branch
 llvm-objdump -d  --start-address=0x2660 --stop-address=0x2678 $KO
 
-# ADSP 固件里的服务端
+# the server in the ADSP firmware
 for f in /mnt/e/k60-work/firmware/adsp/adsp.b*; do
   printf '%s %s\n' "$(basename $f)" "$(strings -a -n 5 $f | grep -c pmic_glink)"
 done
 
-# 本仓缺口
+# the gaps in this repository
 grep -rn "k60_handoff_build(" --include=*.c --include=*.h .
 sed -n '277,280p' scripts/build-k60-physical-battery.py
 ```
 
 ---
 
-## 相关文档
+## Related documents
 
-- [01-SYMBOL-MAP.md](../charger/01-SYMBOL-MAP.md) — `.ko` 的 675 个符号与 232 个函数
-- [02-GLINK-CONTRACT.md](../charger/02-GLINK-CONTRACT.md) — client 注册、16 B 头、opcode 表、四张 prop map
-- [03-REVERSE.md](../charger/03-REVERSE.md) — probe / write / callback 关键路径
-- [GLINK-HANDOFF.md](GLINK-HANDOFF.md) — L0 的 104 字节契约
-- [ADSP-PAS1.md](../audio/ADSP-PAS1.md) — PAS1 调用序列与镜像事实
+- [01-SYMBOL-MAP.md](../charger/01-SYMBOL-MAP.md) — the `.ko`'s 675 symbols and 232 functions
+- [02-GLINK-CONTRACT.md](../charger/02-GLINK-CONTRACT.md) — client registration, 16 B header, opcode table, four prop maps
+- [03-REVERSE.md](../charger/03-REVERSE.md) — the key probe / write / callback paths
+- [GLINK-HANDOFF.md](GLINK-HANDOFF.md) — the 104-byte L0 contract
+- [ADSP-PAS1.md](../audio/ADSP-PAS1.md) — PAS1 call sequence and image facts

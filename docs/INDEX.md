@@ -1,200 +1,200 @@
-# 文档总索引（INDEX）
+# Documentation index (INDEX)
 
-> 唯一文档入口。目标：新接手的人 5 分钟内知道**先读什么、文档在哪、哪些已过时**。
+> The single entry point for documentation. Goal: someone taking over knows **what to read first, where the documents are, and which are out of date** within 5 minutes.
 >
-> 最后更新：2026-11-12。本索引由 `scripts/check-doc-links.py` 校验：文中每个相对链接
-> 必须指向真实存在的文件。
+> Last updated: 2026-11-12. This index is checked by `scripts/check-doc-links.py`: every relative link in it
+> must point at a file that actually exists.
 
 ---
 
-## 0. 先读这五份
+## 0. Read these five first
 
-| 顺序 | 文档 | 为什么先读 |
+| Order | Document | Why read it first |
 |---|---|---|
-| 1 | [`../README.md`](../README.md) / [`../README_EN.md`](../README_EN.md) | 设备身份、八步进度、仓库结构、构建入口 |
-| `engineering/REPO-MAP.md` | **仓库与目录登记表**：三个组件仓库路径、构建副本、yibiya 镜像、打镜像该用哪个 DTB |
-| 2 | [`engineering/STATUS.md`](engineering/STATUS.md) | 当前硬件状态明细与变更记录 |
-| 3 | [`engineering/EIGHT-STEP-SPEC.md`](engineering/EIGHT-STEP-SPEC.md) | 八步流程的完整定义（目的/必做/证据/通过条件/反模式） |
-| 4 | [`engineering/HARD-RULES.md`](engineering/HARD-RULES.md) | 铁则 ★1–★35，从踩过的坑提炼的可执行规则 |
-| 5 | [`engineering/PITFALLS.md`](engineering/PITFALLS.md) | 坑记录 P-01–P-130，每条含症状/根因/判据/教训 |
+| 1 | [`../README.md`](../README.md) / [`../README_EN.md`](../README_EN.md) | Device identity, eight-step progress, repository layout, build entry point |
+| `engineering/REPO-MAP.md` | **Repository and directory register**: the three component repository paths, build copies, the yibiya mirror, which DTB to use when building an image |
+| 2 | [`engineering/STATUS.md`](engineering/STATUS.md) | Current hardware state detail and change log |
+| 3 | [`engineering/EIGHT-STEP-SPEC.md`](engineering/EIGHT-STEP-SPEC.md) | The complete definition of the eight-step process (purpose / mandatory / evidence / pass condition / anti-patterns) |
+| 4 | [`engineering/HARD-RULES.md`](engineering/HARD-RULES.md) | Iron rules ★1–★35, executable rules distilled from pitfalls we hit |
+| 5 | [`engineering/PITFALLS.md`](engineering/PITFALLS.md) | Pitfall log P-01–P-130, each with symptom / root cause / criterion / lesson |
 
-**要做触摸/GPU 之前，额外读：**
-- [`research/EIGHT-STEPS.toml`](research/EIGHT-STEPS.toml) — 该硬件的八步证据，⑦ 未通过不得刷机
-- [`research/SOURCES.toml`](research/SOURCES.toml) — 必须考察的参考源清单
+**Before working on touch/GPU, read additionally:**
+- [`research/EIGHT-STEPS.toml`](research/EIGHT-STEPS.toml) — the eight-step evidence for that hardware; no flashing while ⑦ is failing
+- [`research/SOURCES.toml`](research/SOURCES.toml) — the list of reference sources that must be examined
 
 ---
 
-## 1. 目录结构
+## 1. Directory structure
 
 ```
 docs/
-├─ INDEX.md              本文件
-├─ engineering/          ★ 核心工程文档（铁则、坑、硬件真值、八步规范、现状）
-├─ research/             ★ 八步证据与研究清单（EIGHT-STEPS.toml / SOURCES.toml）
-├─ state/                工作状态快照（会话指令、下一步、可信度台账）
-├─ plans/                实施方案
-├─ audits/               对比审计与诊断记录
-├─ reference/            长期参考（决策、问题、USB、历史台账）
-├─ ops/                  运行手册
-└─ archive/              已过时/被取代的交接与旧索引
+├─ INDEX.md              this file
+├─ engineering/          ★ core engineering documents (iron rules, pitfalls, hardware truth, eight-step spec, current state)
+├─ research/             ★ eight-step evidence and research inventories (EIGHT-STEPS.toml / SOURCES.toml)
+├─ state/                work-state snapshots (session directives, next steps, trust ledger)
+├─ plans/                implementation plans
+├─ audits/               comparison audits and diagnostic records
+├─ reference/            long-term reference (decisions, issues, USB, history ledger)
+├─ ops/                  runbooks
+└─ archive/              out-of-date / superseded handoffs and old indexes
 ```
 
 ---
 
-## 2. engineering/ —— 核心工程文档
+## 2. engineering/ — core engineering documents
 
-| 文件 | 一句话摘要 |
+| File | One-line summary |
 |---|---|
-| [`STATUS.md`](engineering/STATUS.md) | 当前硬件状态明细 + 2026-11-11/11-12 变更记录（README 的详细版） |
-| [`IOS27.md`](engineering/IOS27.md) | **iOS 27 分支（`feat/ios27`）**：iPhone 16 Pro Max（iPhone17,2）、arm64e、xnu-12377 + Darwin 26、F0–F4 阶段门与 IPSW 哈希 |
-| [`EIGHT-STEP-SPEC.md`](engineering/EIGHT-STEP-SPEC.md) | 八步流程规范：① 同型 ② 官方 ③ 反编译 ④ 广域 ⑤ 方案 ⑥ 深挖 ⑦ 核验 ⑧ 上机 |
-| [`FIRMWARE-REBUILD.md`](engineering/FIRMWARE-REBUILD.md) | **固件卷重建手册**：谁在构建、为什么它不可复现、Mu_Basecore 必须停在记录的 pin 上（P-217）、现场四个卷、P-154 已关闭与下次重建的实验协议 |
-| [`BOOT-PROCEDURE.md`](engineering/BOOT-PROCEDURE.md) | **启动流程唯一入口**（铁则 8）：门禁 → 先挂串口抓取 → `fastboot boot` → 判读"控制台没出现"=早启动挂死 |
-| [`HARD-RULES.md`](engineering/HARD-RULES.md) | 铁则 ★1–★35，每条含来源、硬规则、判别方法 |
-| [`PITFALLS.md`](engineering/PITFALLS.md) | 坑记录 P-01–P-130：症状 → 真因 → 判别 → 教训 |
-| [`TAGS.md`](engineering/TAGS.md) | tag 策略：只留 boot-proven、main 基线、版本里程碑三种 |
-| [`PITFALL-TO-RULE-INDEX.md`](engineering/PITFALL-TO-RULE-INDEX.md) | 坑 → 铁则反查表 |
-| [`TOOLBOX.md`](engineering/TOOLBOX.md) | 可复用工具与脚本清单 |
-| [`PLAYBOOKS.md`](engineering/PLAYBOOKS.md) | 操作手册 PB-1–PB-10 |
-| [`ANDROID-HW-TRUTH.md`](engineering/ANDROID-HW-TRUTH.md) | Android 实机实测的硬件真值（协议、寄存器、固件路径） |
-| [`K60-TOUCH-DT-EVIDENCE.md`](engineering/K60-TOUCH-DT-EVIDENCE.md) | K60 触摸节点的 DT 权威数据 |
-| [`K60-TOUCH-CHECKLIST.md`](engineering/K60-TOUCH-CHECKLIST.md) | 触摸八步核对清单 |
-| [`TOUCH-STATEMACHINE.md`](engineering/TOUCH-STATEMACHINE.md) | 官方 Goodix 驱动状态机逐段提取（481 行） |
-| [`ENVIRONMENT.md`](engineering/ENVIRONMENT.md) | 构建环境、工具链路径、SSH 主机 |
-| [`LOCAL-ASSETS.md`](engineering/LOCAL-ASSETS.md) | 本地资源索引（参考仓库、固件、镜像） |
-| [`REPO-INVENTORY.md`](engineering/REPO-INVENTORY.md) | 全部 git 仓库清单与用途 |
-| [`DISK-HYGIENE.md`](engineering/DISK-HYGIENE.md) | 磁盘卫生：空间门禁判据、回收顺序、WSL 虚拟盘压缩（需管理员） |
-| [`README.md`](engineering/README.md) | 本目录的简介与阅读顺序 |
+| [`STATUS.md`](engineering/STATUS.md) | Current hardware state detail + 2026-11-11/11-12 change log (the long version of the README) |
+| [`IOS27.md`](engineering/IOS27.md) | **iOS 27 branch (`feat/ios27`)**: iPhone 16 Pro Max (iPhone17,2), arm64e, xnu-12377 + Darwin 26, F0–F4 phase gates and IPSW hashes |
+| [`EIGHT-STEP-SPEC.md`](engineering/EIGHT-STEP-SPEC.md) | Eight-step process spec: ① same model ② official ③ reverse engineering ④ wide search ⑤ plan ⑥ deep dive ⑦ verification ⑧ on device |
+| [`FIRMWARE-REBUILD.md`](engineering/FIRMWARE-REBUILD.md) | **Firmware volume rebuild manual**: who is building, why it is not reproducible, Mu_Basecore must stay on the recorded pin (P-217), the four volumes in the field, P-154 closed and the experiment protocol for the next rebuild |
+| [`BOOT-PROCEDURE.md`](engineering/BOOT-PROCEDURE.md) | **The single entry point for the boot procedure** (iron rule 8): gate → attach the serial capture first → `fastboot boot` → read "console never appeared" as a hang in early boot |
+| [`HARD-RULES.md`](engineering/HARD-RULES.md) | Iron rules ★1–★35, each with source, hard rule and how to tell |
+| [`PITFALLS.md`](engineering/PITFALLS.md) | Pitfall log P-01–P-130: symptom → real cause → how to tell → lesson |
+| [`TAGS.md`](engineering/TAGS.md) | Tag policy: only three kinds, boot-proven, the main baseline and release milestones |
+| [`PITFALL-TO-RULE-INDEX.md`](engineering/PITFALL-TO-RULE-INDEX.md) | Pitfall → iron rule reverse lookup table |
+| [`TOOLBOX.md`](engineering/TOOLBOX.md) | Inventory of reusable tools and scripts |
+| [`PLAYBOOKS.md`](engineering/PLAYBOOKS.md) | Runbooks PB-1–PB-10 |
+| [`ANDROID-HW-TRUTH.md`](engineering/ANDROID-HW-TRUTH.md) | Hardware truth measured on the real Android device (protocols, registers, firmware paths) |
+| [`K60-TOUCH-DT-EVIDENCE.md`](engineering/K60-TOUCH-DT-EVIDENCE.md) | Authoritative DT data for the K60 touch node |
+| [`K60-TOUCH-CHECKLIST.md`](engineering/K60-TOUCH-CHECKLIST.md) | Touch eight-step checklist |
+| [`TOUCH-STATEMACHINE.md`](engineering/TOUCH-STATEMACHINE.md) | The official Goodix driver state machine extracted section by section (481 lines) |
+| [`ENVIRONMENT.md`](engineering/ENVIRONMENT.md) | Build environment, toolchain paths, SSH hosts |
+| [`LOCAL-ASSETS.md`](engineering/LOCAL-ASSETS.md) | Index of local assets (reference repositories, firmware, images) |
+| [`REPO-INVENTORY.md`](engineering/REPO-INVENTORY.md) | Every git repository and what it is for |
+| [`DISK-HYGIENE.md`](engineering/DISK-HYGIENE.md) | Disk hygiene: free-space gate criterion, reclaim order, WSL virtual disk compaction (needs admin) |
+| [`README.md`](engineering/README.md) | What this directory is and the reading order |
 
 ---
 
-## 3. research/ —— 八步证据与研究清单
+## 3. research/ — eight-step evidence and research inventories
 
-| 文件 | 说明 |
+| File | Description |
 |---|---|
-| [`EIGHT-STEPS.toml`](research/EIGHT-STEPS.toml) | **门禁数据源**：逐硬件的 ①~⑧ 证据、⑦ 三类核验、⑧ success/failure 预测 |
-| [`SOURCES.toml`](research/SOURCES.toml) | **门禁数据源**：每个子系统必须考察的参考源，逐条填 `examined` + `finding` |
-| `01-same-hardware.md` | 触摸调研 ① 同型 |
-| `02-official-docs.md` | 触摸调研 ② 官方 |
-| `03-reverse-and-device-data.md` | 触摸调研 ③ 反编译/取证 |
-| `04-device-data.md` | 触摸调研 ④ 设备数据 |
-| `05-plan.md` | 触摸调研 ⑤ 方案 |
-| `06-deep-dive.md` | 触摸调研 ⑥ 深挖 |
-| `07-verification.md` | 触摸调研 ⑦ 核验 |
-| `08-on-device.md` | 触摸调研 ⑧ 上机 |
-| `09-CLOCK-FIX-PLAN.md` | GENI 时钟修复方案 |
-| `10-SE-HANG-ROUND3.md` | SE 挂死第三轮诊断 |
-| `wifi/RESEARCH.md` | **WiFi 八步 ①②③**：Pong 同 SoC 同芯片的 PCIe0 冷启动、PWF2 固件包、K60 本机真值 |
-| `wifi/BOOT-DEATH-BISECT.md` | **WiFi series 死因考古（静态）**：0618 MHI 注入不存在、0011 stage 门与 229 series 均被对照排除，剩余差异与缺失的对照格子 |
-| `wifi/BLOB-RESIDENCY.md` | **11.19 MB 固件 blob 与装载边界**：最窄余量 1.14×（117 MB 镜像 vs `ReadFile` 128 MB），可证伪判断、五格判别矩阵、全家族实测段表与 `z0` 上机判决（silent） |
-| `audio/RESEARCH.md` | **音频八步 ①②③**：Pong 的 ADSP PAS1 + AudioReach/PRM + WCD938x（约 107 KB）、官方无组件、K60 待测项 |
-| `battery/RESEARCH.md` | **电池 ①②④**：ADSP GLINK 交接租约的四标志、解锁链、单位转换 |
+| [`EIGHT-STEPS.toml`](research/EIGHT-STEPS.toml) | **Gate data source**: the ①~⑧ evidence per piece of hardware, the three kinds of ⑦ verification, ⑧ success/failure prediction |
+| [`SOURCES.toml`](research/SOURCES.toml) | **Gate data source**: the reference sources each subsystem must examine, filled in item by item with `examined` + `finding` |
+| `01-same-hardware.md` | touch research ① same model |
+| `02-official-docs.md` | touch research ② official |
+| `03-reverse-and-device-data.md` | touch research ③ reverse engineering / forensics |
+| `04-device-data.md` | touch research ④ device data |
+| `05-plan.md` | touch research ⑤ plan |
+| `06-deep-dive.md` | touch research ⑥ deep dive |
+| `07-verification.md` | touch research ⑦ verification |
+| `08-on-device.md` | touch research ⑧ on device |
+| `09-CLOCK-FIX-PLAN.md` | GENI clock fix plan |
+| `10-SE-HANG-ROUND3.md` | SE hang, round three diagnosis |
+| `wifi/RESEARCH.md` | **WiFi eight-step ①②③**: PCIe0 cold boot on Pong with the same SoC and the same chip, the PWF2 firmware package, K60 local truth |
+| `wifi/BOOT-DEATH-BISECT.md` | **WiFi series death-cause archaeology (static)**: the 0618 MHI injection does not exist, the 0011 stage gate and the 229 series are both ruled out by controls, the remaining differences and the missing control cells |
+| `wifi/BLOB-RESIDENCY.md` | **The 11.19 MB firmware blob and the load boundary**: narrowest headroom 1.14× (117 MB image vs `ReadFile` 128 MB), the falsifiable claim, the five-cell discrimination matrix, the measured segment table across the whole family and the `z0` on-device verdict (silent) |
+| `audio/RESEARCH.md` | **Audio eight-step ①②③**: Pong's ADSP PAS1 + AudioReach/PRM + WCD938x (about 107 KB), no official component, the K60 items still to be tested |
+| `battery/RESEARCH.md` | **Battery ①②④**: the four flags of the ADSP GLINK handoff lease, the unlock chain, unit conversion |
 
-| [`battery/HANDOFF-PUBLISH.md`](research/battery/HANDOFF-PUBLISH.md) | **ADSP 交接发布者**：早期钩子、持续所有权、只读live发现/104字节发布、通知资格与离线测试；平台adapter已接线，板级资源与停机证明仍缺 |
-| [`battery/INTEGRATION-ORDER.md`](research/battery/INTEGRATION-ORDER.md) | **ADSP 交接集成时间轴**：六步与 IOKitBSDInit/电池/root 挂载的前后界限、默认关闭门控、零交接访问宿主断言和未来检查清单 |
-| [`battery/PAS1-PROVIDER-CONTRACT.md`](research/battery/PAS1-PROVIDER-CONTRACT.md) | **PAS1 provider 契约**：acquire/revalidate/abort 参数、返回码、持续所有权及未就绪行为；真实 provider 仍为 battery/audio/charger 共享阻塞 |
-| [`battery/CARRIER-BLOB-PLAN.md`](research/battery/CARRIER-BLOB-PLAN.md) | **ADSP 生产 blob 契约**：冻结顺序 K60A ABI、26文件/23,506,184字节、生成器/校验器与host断言要求；Lead负责build-strict/归档接线，完整platform adapter另见下文，板级ownership服务未安装 |
-| [`battery/PAS1-PROVIDER-INSTALL.md`](research/battery/PAS1-PROVIDER-INSTALL.md) | **PAS1 平台安装**：完整回调/source/log矩阵、runtime安装点、native SCM/映射安全、31/34宿主场景；板级ownership/资源/stopped服务仍缺，硬件未验证 |
-| `charger/01-SYMBOL-MAP.md` | **充电器 ③ 反编译**：`qti_battery_charger_main_m81.ko` 的 675 个符号、232 个函数、对外依赖只有 pmic_glink/power_supply/typec/debugfs/panel |
-| `charger/02-GLINK-CONTRACT.md` | **充电器 GLINK 契约**：client `battery_charger`/id `0x800a`、16 B 头、opcode 表、四张 prop map；104 B handoff 只覆盖 L0；§10 钉死 ADSP 侧名字三元组寻址（无端口/GUID） |
-| `charger/03-REVERSE.md` | **充电器关键路径**：probe/write/callback 跳转表/subsys-up/ship mode，逐条附 objdump 原始片段 |
-| `charger/04-PROP-MAP.md` | **充电器属性映射**：四张 prop map 的 .rodata 偏移与 25/13/7/187 条目、wire prop_id 实为该域 map 的**下标**、与 `K60Battmgr.c` 字段表 18 项逐项交叉验证 |
-| `charger/05-OPEN-QUESTIONS.md` | **充电器未决结案**：+0xc 不对称、`0x37` shutdown、`0x48` 未识别、type 1/2、`check_status_work` 四条请求、无线升级 0x40–0x44/0x51，附 bcdev 字段表 30 项 |
-| `charger/06-SUBSCRIPTION-CONSTANT.md` | **订阅应答常量定值**：`K60_BATTERY_NOTIFY_REPLY_TYPE = 1` / `_BYTES = 16`，依据 ADSP opcode-0x04 handler `0x60155910` 逐指令 + 四字节锚点 + 全固件 30 处 `0x800a` 组包点穷举；含生成器/测试落点与交给 touch agent 的交接段 |
-| `charger/07-DEVICE-CRITERIA.md` | **充电器 ⑧ 判据**：订阅成立（`subscription-ack=1/16` → `subscribed=1`）、四属性区间（3.3–5.0 V / 0.1–6 A / 1–100 % / 0–60 °C）、与 Android 同窗口（±60 mV、±150 mA 仅 \|I\|≥100 mA、±3 pp、±3 °C，ΔT≤10 s），每条附失败行原文 |
-| `display/RESEARCH.md` | **显示结论层（本板真值）**：面板 m11a 1440x3200 DSC cmd 单 DSI 三档 60·90·120、5 条供电轨、DSI `0xae94000` / PHY `0xae94400` / MDP `0xae00000`、XML 缺口与已转派的 owner |
-| `storage/RESEARCH.md` | **存储结论层（本板真值）**：UFS PHY `0x1d80000` + `qcom,ufs-phy-qmp-v4-cape`、控制器 `0x1d84000` / ICE / HWKM、IRQ SPI 265、与 liuqin 的双源交叉验证 |
-| `memory/RESEARCH.md` | **内存布局结论层（本板真值）**：DDR 保留区与寄存器窗口，以及跨板边界——DXE Heap `0xC7000000` 与 Kernel `0xBB000000` 绝不可跨板抄 |
-| `11-KEY-EVIDENCE-RING.md` | 关键证据闭环清单 |
-| `GENI-ACCESS-PRECONDITIONS.md` | GENI 引擎可访问性前置条件 |
+| [`battery/HANDOFF-PUBLISH.md`](research/battery/HANDOFF-PUBLISH.md) | **ADSP handoff publisher**: early hook, persistent ownership, read-only live discovery / 104-byte publish, notification eligibility and offline tests; the platform adapter is wired, the board-level resources and the stopped proof are still missing |
+| [`battery/INTEGRATION-ORDER.md`](research/battery/INTEGRATION-ORDER.md) | **ADSP handoff integration timeline**: the six steps and their before/after boundaries against IOKitBSDInit / battery / root mount, the default-off gate, the host assertion that nothing touches the handoff at zero and the future checklist |
+| [`battery/PAS1-PROVIDER-CONTRACT.md`](research/battery/PAS1-PROVIDER-CONTRACT.md) | **PAS1 provider contract**: acquire/revalidate/abort parameters, return codes, persistent ownership and not-ready behaviour; the real provider is still the shared blocker for battery/audio/charger |
+| [`battery/CARRIER-BLOB-PLAN.md`](research/battery/CARRIER-BLOB-PLAN.md) | **ADSP production blob contract**: frozen-order K60A ABI, 26 files / 23,506,184 bytes, the generator/verifier and the host assertion requirements; the Lead owns the build-strict / archive wiring, the full platform adapter is described below, the board-level ownership service is not installed |
+| [`battery/PAS1-PROVIDER-INSTALL.md`](research/battery/PAS1-PROVIDER-INSTALL.md) | **PAS1 platform install**: the full callback/source/log matrix, the runtime install point, native SCM / mapping safety, 31/34 host scenarios; the board-level ownership/resources/stopped services are still missing, the hardware is unverified |
+| `charger/01-SYMBOL-MAP.md` | **Charger ③ reverse engineering**: the 675 symbols and 232 functions of `qti_battery_charger_main_m81.ko`, external dependencies only pmic_glink/power_supply/typec/debugfs/panel |
+| `charger/02-GLINK-CONTRACT.md` | **Charger GLINK contract**: client `battery_charger` / id `0x800a`, 16 B header, opcode table, four prop maps; the 104 B handoff only covers L0; §10 pins down the ADSP-side name-triple addressing (no port/GUID) |
+| `charger/03-REVERSE.md` | **Charger key paths**: probe / write / callback jump table / subsys-up / ship mode, each with its raw objdump fragment |
+| `charger/04-PROP-MAP.md` | **Charger property maps**: the .rodata offset of each of the four prop maps and their 25/13/7/187 entries, the wire prop_id is actually an **index** into that domain's map, cross-checked item by item against the 18 fields of the `K60Battmgr.c` field table |
+| `charger/05-OPEN-QUESTIONS.md` | **Charger open questions closed**: the +0xc asymmetry, `0x37` shutdown, the unidentified `0x48`, type 1/2, the four requests in `check_status_work`, wireless upgrade 0x40–0x44/0x51, plus the 30 fields of the bcdev field table |
+| `charger/06-SUBSCRIPTION-CONSTANT.md` | **Subscription reply constants pinned down**: `K60_BATTERY_NOTIFY_REPLY_TYPE = 1` / `_BYTES = 16`, based on reading the ADSP opcode-0x04 handler `0x60155910` instruction by instruction + a four-byte anchor + an exhaustive sweep of the 30 `0x800a` packet-building sites in the firmware; includes where the generator/tests go and the handoff section for the touch agent |
+| `charger/07-DEVICE-CRITERIA.md` | **Charger ⑧ criteria**: subscription established (`subscription-ack=1/16` → `subscribed=1`), the four property ranges (3.3–5.0 V / 0.1–6 A / 1–100 % / 0–60 °C), the same window as Android (±60 mV, ±150 mA only at \|I\|≥100 mA, ±3 pp, ±3 °C, ΔT≤10 s), each with the verbatim failing line |
+| `display/RESEARCH.md` | **Display conclusion layer (truth for this board)**: panel m11a 1440x3200 DSC cmd single DSI three modes 60·90·120, 5 power rails, DSI `0xae94000` / PHY `0xae94400` / MDP `0xae00000`, the XML gap and the owner it was handed to |
+| `storage/RESEARCH.md` | **Storage conclusion layer (truth for this board)**: UFS PHY `0x1d80000` + `qcom,ufs-phy-qmp-v4-cape`, controller `0x1d84000` / ICE / HWKM, IRQ SPI 265, dual-source cross-check against liuqin |
+| `memory/RESEARCH.md` | **Memory layout conclusion layer (truth for this board)**: DDR reserved regions and register windows, plus the cross-board boundary — DXE Heap `0xC7000000` and Kernel `0xBB000000` must never be copied across boards |
+| `11-KEY-EVIDENCE-RING.md` | Key-evidence closure checklist |
+| `GENI-ACCESS-PRECONDITIONS.md` | GENI engine accessibility preconditions |
 | [`ios-mondrian-traps.md`](research/ios-mondrian-traps.md) | **Same phone, second port**: 16 KiB granule, the 9 GiB window and its four rules, a pinned physmap seed, the splash FB alias, the 607-byte boot-args ceiling, SPMI PPID, and the slot a failed boot deactivates |
-| [`REFERENCE-INDEX.md`](research/REFERENCE-INDEX.md) | **参考仓库事实索引（人读）**：42 个参考仓库逐条 文件:行 + 可信度，按供电/音频/WiFi/触摸/显示/GPU/存储/USB/电池分区；机器可读部分同源进 `SOURCES.toml` |
+| [`REFERENCE-INDEX.md`](research/REFERENCE-INDEX.md) | **Reference repository fact index (for humans)**: 42 reference repositories item by item with file:line + confidence, grouped by power/audio/WiFi/touch/display/GPU/storage/USB/battery; the machine-readable part comes from the same source into `SOURCES.toml` |
 
-> 01–08 是早期按八步逐份写的调研，`EIGHT-STEPS.toml` 是它们的结构化汇总与门禁数据源。
-> 两者冲突时以 `EIGHT-STEPS.toml` 为准。
+> 01–08 are the early research written one document per step; `EIGHT-STEPS.toml` is their structured summary and the gate data source.
+> Where the two conflict, `EIGHT-STEPS.toml` wins.
 
 ---
 
-## 4. state/ —— 工作状态快照
+## 4. state/ — work-state snapshots
 
-| 文件 | 说明 | 状态 |
+| File | Description | State |
 |---|---|---|
-| `state/SESSION-DIRECTIVES-2026-11-07.md` | 2026-11-07 会话的用户指令总账 | 参考 |
-| `state/STATE-2026-11-07.md` | 2026-11-07 的当前真相快照 | **过时**，现以 `engineering/STATUS.md` 为准 |
-| `engineering/BATTERY-INTEGRATION.md` | **电池栈编译集成**：构建脚本 4 处改动、defconfig 开关、宏链路、归档构建时机、无 PAS1 时的运行时行为 |
-| `BOOT-ARGS.md` | **Boot 参数参考**：每个参数的接受值/默认/陷阱，608 字节预算，三个 GPU 开关的串行依赖 |
-| `state/TRUST-LEDGER.md` | 数值可信度台账（T/E/C 分级） | 参考 |
-| `state/NEXT-STEPS.md` | 当时的推进顺序 | **过时** |
+| `state/SESSION-DIRECTIVES-2026-11-07.md` | Ledger of user directives from the 2026-11-07 session | reference |
+| `state/STATE-2026-11-07.md` | Snapshot of current truth on 2026-11-07 | **out of date**, `engineering/STATUS.md` is authoritative now |
+| `engineering/BATTERY-INTEGRATION.md` | **Battery stack build integration**: 4 changes to the build script, the defconfig switch, the macro chain, when the archive is built, runtime behaviour without PAS1 |
+| `BOOT-ARGS.md` | **Boot-args reference**: accepted value / default / trap for each argument, the 608-byte budget, the serial dependency between the three GPU switches |
+| `state/TRUST-LEDGER.md` | Numeric trust ledger (T/E/C grading) | reference |
+| `state/NEXT-STEPS.md` | The order of work at the time | **out of date** |
 
 ---
 
-## 5. plans/ —— 实施方案
+## 5. plans/ — implementation plans
 
-| 文件 | 说明 |
+| File | Description |
 |---|---|
-| `plans/GPU-ENABLE-PLAN.md` | Adreno 730 scanout 启用方案（47 KB，6 章节） |
-| [`plans/BACKLOG.md`](plans/BACKLOG.md) | **白天待办**：上游追平（全动态查询）+ P0~P3 实现优先级 |
-| [`plans/GPU-TODO.md`](plans/GPU-TODO.md) | **GPU/Metal 待办**：官方 AdrenoMetal 8 个性能提交、pong-metal 中间层 diff、内核侧对齐、缺失文件清单 |
-| `plans/APPLY-PIPELINE.md` | 生成并写入 iOS 16 OS 窗口的完整流程 |
-| `plans/K60-TOUCH-PARAMS.md` | K60 Goodix / GENI-SPI 触摸参数表 |
-| `plans/120HZ-PORT-PLAN.md` | 120Hz 移植方案 |
-| [`plans/WIFI-REBUILD-CHECKLIST.md`](plans/WIFI-REBUILD-CHECKLIST.md) | **WiFi 对照镜像重出核对清单**：从 origin/main 按 4.5 GiB 窗口重出，对照 mhi3/mhi4 逐字段；五条硬差异（0010 装配路径、series 224 vs 229、`.config` 开关、buttons 节点、freeze 盲区） |
-| 其余 | 见目录 |
+| `plans/GPU-ENABLE-PLAN.md` | Adreno 730 scanout enablement plan (47 KB, 6 sections) |
+| [`plans/BACKLOG.md`](plans/BACKLOG.md) | **Daytime to-do**: catching up with upstream (fully dynamic query) + P0~P3 implementation priority |
+| [`plans/GPU-TODO.md`](plans/GPU-TODO.md) | **GPU/Metal to-do**: the 8 performance commits in official AdrenoMetal, the pong-metal middle-layer diff, kernel-side alignment, the list of missing files |
+| `plans/APPLY-PIPELINE.md` | The full procedure for generating and writing the iOS 16 OS window |
+| `plans/K60-TOUCH-PARAMS.md` | K60 Goodix / GENI-SPI touch parameter table |
+| `plans/120HZ-PORT-PLAN.md` | 120 Hz port plan |
+| [`plans/WIFI-REBUILD-CHECKLIST.md`](plans/WIFI-REBUILD-CHECKLIST.md) | **WiFi control-image rebuild checklist**: rebuild from origin/main against the 4.5 GiB window and compare field by field against mhi3/mhi4; five hard differences (0010 assembly path, series 224 vs 229, the `.config` switches, the buttons node, the freeze blind spot) |
+| The rest | see the directory |
 
 ---
 
-## 6. audits/ —— 对比审计与诊断
+## 6. audits/ — comparison audits and diagnostics
 
-| 文件 | 说明 |
+| File | Description |
 |---|---|
-| `audits/PONG16-DIFF-AUDIT.md` | 与 pong `ios16` 分支的机械差异审计 |
-| `audits/FORK-REVIEW.md` | Fork 巡查与吸收记录 |
-| `audits/REFERENCE-WALL-AUDIT-2026-11-02.md` | 对照 ios-sweet-k60 已验证墙的审计 |
-| `audits/USERLAND-ROUTES-2026-11-02.md` | 三种 userland 路线对比 |
-| 其余 | 见目录 |
+| `audits/PONG16-DIFF-AUDIT.md` | Mechanical difference audit against the pong `ios16` branch |
+| `audits/FORK-REVIEW.md` | Fork survey and absorption log |
+| `audits/REFERENCE-WALL-AUDIT-2026-11-02.md` | Audit against the ios-sweet-k60 proven wall |
+| `audits/USERLAND-ROUTES-2026-11-02.md` | Comparison of three userland routes |
+| The rest | see the directory |
 
 ---
 
-## 7. reference/ —— 长期参考
+## 7. reference/ — long-term reference
 
-| 文件 | 说明 |
+| File | Description |
 |---|---|
-| `reference/DECISIONS.md` | 决策记录 SSOT（D-YYYYMMDD-NN） |
-| `reference/ISSUES.md` | 问题台账 SSOT（I-YYYYMMDD-NN） |
-| `reference/HISTORY-LEDGER.md` | commit 级历史台账 |
-| `reference/USB-LOG-CHANNEL.md` | USB 内核日志通道调研 |
-| 其余 | 见目录 |
+| `reference/DECISIONS.md` | Decision record SSOT (D-YYYYMMDD-NN) |
+| `reference/ISSUES.md` | Issue ledger SSOT (I-YYYYMMDD-NN) |
+| `reference/HISTORY-LEDGER.md` | commit-level history ledger |
+| `reference/USB-LOG-CHANNEL.md` | Research on the USB kernel log channel |
+| The rest | see the directory |
 
 ---
 
-## 8. archive/ —— 已归档
+## 8. archive/ — archived
 
-已过时或被取代的交接、旧索引与历史盘点，16 个文件。**不要作为当前依据。**
+Out-of-date or superseded handoffs, old indexes and historical inventories, 16 files. **Do not use them as a current basis.**
 
 ---
 
-## 9. 仓库根部的关键文件
+## 9. Key files at the repository root
 
-| 文件 | 说明 |
+| File | Description |
 |---|---|
-| [`../README.md`](../README.md) / [`../README_EN.md`](../README_EN.md) | 设备简介与八步进度（中英互链） |
-| [`../CREDITS.md`](../CREDITS.md) | 贡献者与全部外部来源 |
-| [`../porting.toml`](../porting.toml) | 14 个子系统的记录（官网设备页数据源） |
-| [`../board.toml`](../board.toml) | 设备配置与组件选择 |
-| [`../AGENTS.md`](../AGENTS.md) | 仓库级 agent 约定 |
-| `research/SUBAGENT-DELIVERABLES.md` | **Subagent 交付物台账**：落库文件 + 产出断言 + 提交，门禁验证断言成立 |
-| `engineering/DIVISION-OF-LABOR.md` | **上下游分工与仓库覆盖**：哪些跟踪、哪些 pick、为什么参考实现不能 pick |
+| [`../README.md`](../README.md) / [`../README_EN.md`](../README_EN.md) | Device introduction and eight-step progress (Chinese and English cross-linked) |
+| [`../CREDITS.md`](../CREDITS.md) | Contributors and every external source |
+| [`../porting.toml`](../porting.toml) | The record for the 14 subsystems (data source for the website device page) |
+| [`../board.toml`](../board.toml) | Device configuration and component selection |
+| [`../AGENTS.md`](../AGENTS.md) | Repository-level agent conventions |
+| `research/SUBAGENT-DELIVERABLES.md` | **Subagent deliverables ledger**: landed file + output assertion + commit, the gate verifies the assertion holds |
+| `engineering/DIVISION-OF-LABOR.md` | **Upstream/downstream division of labour and repository coverage**: which ones we track, which we pick, why the reference implementation cannot be picked |
 
 ---
 
-## 10. 门禁与检查
+## 10. Gates and checks
 
 ```bash
-python3 scripts/research-gate.py            # 研究完整性（SOURCES.toml）
-python3 scripts/eight-step-gate.py --build  # 八步 ①~⑥
-python3 scripts/eight-step-gate.py --flash  # 八步 ①~⑦ + ⑧ 预测
-python3 scripts/porting-gate.py --quick     # porting.toml schema + README 表格一致性
+python3 scripts/research-gate.py            # research completeness (SOURCES.toml)
+python3 scripts/eight-step-gate.py --build  # eight-step ①~⑥
+python3 scripts/eight-step-gate.py --flash  # eight-step ①~⑦ + ⑧ prediction
+python3 scripts/porting-gate.py --quick     # porting.toml schema + README table consistency
 python3 scripts/render-eight-step-table.py --check
 ```
 
-四个门禁在 build / flash 前自动运行，任一失败即中止。
+The four gates run automatically before build / flash; any failure aborts.

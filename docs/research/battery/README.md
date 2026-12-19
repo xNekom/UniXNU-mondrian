@@ -1,5 +1,5 @@
-# 电池研究
+# Battery research
 
-- [GLINK-HANDOFF.md](GLINK-HANDOFF.md) — ADSP GLINK 交接契约（104 字节 blob 的逐字段校验）
-- [PMIC-GLINK-SERVICE.md](PMIC-GLINK-SERVICE.md) — L1 服务层契约（pmic_glink 客户端、帧格式、完成语义、缺口）
-- [HANDOFF-PUBLISH-SPEC.md](HANDOFF-PUBLISH-SPEC.md) — 104 B handoff 的逐字节发布规格（调用序列、时机、失败语义）
+- [GLINK-HANDOFF.md](GLINK-HANDOFF.md) — ADSP GLINK handoff contract (field-by-field validation of the 104-byte blob)
+- [PMIC-GLINK-SERVICE.md](PMIC-GLINK-SERVICE.md) — L1 service-layer contract (pmic_glink client, frame format, completion semantics, gaps)
+- [HANDOFF-PUBLISH-SPEC.md](HANDOFF-PUBLISH-SPEC.md) — byte-by-byte publication specification for the 104 B handoff (call sequence, timing, failure semantics)

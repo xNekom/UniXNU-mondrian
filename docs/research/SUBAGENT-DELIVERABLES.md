@@ -1,71 +1,74 @@
-# Subagent 交付物台账
+# Subagent deliverables ledger
 
-> 为什么有这张表（P-150）：派出去的 subagent 产出的调研报告，如果不立刻落进仓库，
-> 就会随着上下文压缩一起消失，下一轮又从零开始调研 —— 同一件事调查三遍。
+> Why this table exists (P-150): when the research report a dispatched subagent produces is not
+> landed in the repository immediately, it disappears with context compaction and the next round
+> starts from zero — the same thing investigated three times.
 >
-> 但「落库」还不够。落库了也可能被忘掉：文件写好了，改动没做，等于没查。
-> 所以每条记录还带一列 **产出断言** —— 一句门禁能机器验证的话，
-> 用来证明「这份调研派生出的改动真的在树上」。
+> But landing it is not enough. A landed report can still be forgotten: the file is written, the
+> change is not made, which is the same as not having investigated.
+> So every record also carries an **output assertion** column — one sentence a gate can verify by
+> machine, to prove that "the change this research led to is really in the tree".
 >
-> ## 规则（AGENTS.md 铁则 8）
+> ## Rules (AGENTS.md iron rule 8)
 >
-> 1. 派出 subagent 时立刻登记一行，状态 `running`
-> 2. subagent 返回后，**同一轮内**把结论写进 `落库文件`
-> 3. 同时填 `产出断言`，必须是能失败的一句话：
->    - `file:drivers/PongPower/K60Battery.cpp` 文件存在且非空
->    - `grep:configs/mondrian_defconfig:CONFIG_XNU_K60_PHYSICAL_BATTERY=y` 文件里含这行
->    - `series:0602-k60-physical-battery.patch` series 里有这条
->    - `git:drivers/NativeUfs/CompletionWait.h` 已被 git 跟踪
-> 4. 状态改 `landed` 时填 `落库提交`
-> 5. **断言不成立 = 门禁失败**。调研写了但改动没做，构建就不过。
+> 1. Log a row the moment you dispatch a subagent, state `running`
+> 2. When the subagent returns, write the conclusions into the `landed file` **in the same round**
+> 3. Fill in the `output assertion` at the same time, and it must be a sentence that can fail:
+>    - `file:drivers/PongPower/K60Battery.cpp` the file exists and is not empty
+>    - `grep:configs/mondrian_defconfig:CONFIG_XNU_K60_PHYSICAL_BATTERY=y` the file contains this line
+>    - `series:0602-k60-physical-battery.patch` this entry is in series
+>    - `git:drivers/NativeUfs/CompletionWait.h` is tracked by git
+> 4. When you change the state to `landed`, fill in the `landing commit`
+> 5. **An assertion that does not hold is a gate failure.** The research was written but the change
+>    was not made, so the build does not pass.
 
 ---
 
-## 当前
+## Current
 
-| 编号 | 任务 | 派发时间 | 落库文件 | 产出断言 | 状态 | 落库提交 |
+| ID | Task | Dispatched | Landed file | Output assertion | State | Landing commit |
 |---|---|---|---|---|---|---|
-| SA-01 | 电池栈构建集成调研 | 2026-11-12 11:35 | `docs/engineering/BATTERY-INTEGRATION.md` | `grep:configs/mondrian_defconfig:CONFIG_XNU_K60_PHYSICAL_BATTERY` | landed | PENDING |
-| SA-02 | 音频/DSP 栈差距调研 | 2026-11-12 11:36 | `docs/research/audio/GAP-ANALYSIS.md` | `grep:docs/research/audio/GAP-ANALYSIS.md:PAS1` | landed | PENDING |
-| SA-03 | WiFi 实现差距调研 | 2026-11-12 11:37 | `docs/research/wifi/GAP-ANALYSIS.md` | `file:docs/research/wifi/FIRMWARE.md` | landed | PENDING |
+| SA-01 | battery stack build integration research | 2026-11-12 11:35 | `docs/engineering/BATTERY-INTEGRATION.md` | `grep:configs/mondrian_defconfig:CONFIG_XNU_K60_PHYSICAL_BATTERY` | landed | PENDING |
+| SA-02 | audio/DSP stack gap research | 2026-11-12 11:36 | `docs/research/audio/GAP-ANALYSIS.md` | `grep:docs/research/audio/GAP-ANALYSIS.md:PAS1` | landed | PENDING |
+| SA-03 | WiFi implementation gap research | 2026-11-12 11:37 | `docs/research/wifi/GAP-ANALYSIS.md` | `file:docs/research/wifi/FIRMWARE.md` | landed | PENDING |
 | SA-04 | charger .ko reverse engineering (symbol map, glink contract, key paths) | 2026-11-14 11:44 | `docs/research/charger/02-GLINK-CONTRACT.md` | `grep:docs/research/charger/02-GLINK-CONTRACT.md:battery_charger` | landed | a53cb04 |
 | SA-05 | charger prop map and open-question closure (04/05) | 2026-11-14 13:02 | `docs/research/charger/04-PROP-MAP.md` | `grep:docs/research/charger/04-PROP-MAP.md:battery_prop_map` | landed | 3d05e43 |
 | SA-CONFIG-CONSISTENCY | defconfig vs generated .config checker | 2026-11-12 19:35 | `docs/research/evidence/SA-CONFIG-CONSISTENCY.md` | `grep:docs/research/evidence/SA-CONFIG-CONSISTENCY.md:.config` | landed | `faacc2d` |
 | SA-BOOT-EVIDENCE | boot evidence audit: battery image reached SpringBoard, k60_touch_se=19 killed touch | 2026-11-12 19:35 | `docs/research/evidence/SA-BOOT-EVIDENCE-20261112.md` | `grep:docs/research/evidence/SA-BOOT-EVIDENCE-20261112.md:k60_touch_se` | landed | `faacc2d` |
 
-## 已落库并应用
+## Landed and applied
 
-| 编号 | 任务 | 落库文件 | 产出断言 | 落库提交 |
+| ID | Task | Landed file | Output assertion | Landing commit |
 |---|---|---|---|---|
-| — | （暂无） | — | — | — |
+| — | (none yet) | — | — | — |
 
 ---
 
-## 反面教材（调研做了但没落库，或落库了但没应用）
+## Counter-examples (research done but not landed, or landed but not applied)
 
-| 调研内容 | 做了什么 | 结果 | 本可避免的方式 |
+| Research | What was done | Result | How it could have been avoided |
 |---|---|---|---|
-| `0403` 固件补丁 | 读完、验了 sha256、算出 1627/1609/1488/1486 的来源 | 只写进 PITFALLS，没接进构建，后来又回退 | 断言 `series:0403-k60-goodix-fw.patch` 早就会暴露「没接进构建」 |
-| `Ath12kWifi` 适配性 | 读完 `nw_abi.h` + `nw_wifi.c`，判定不能驱动 QCA6490 | 写进 RESEARCH.md，但没转成任何改动 | 断言 `file:drivers/PongWifi/nw_abi.h` 会要求真的把 ABI 落成代码 |
-| `1e1a70e` ADT 修复 | 早几个小时就看到了 | 拖到最后才取，中间在 DTS 上绕了好几圈 | 断言 `grep:<devicetree.py>:configured_hardware` 会早早要求取回 |
-| 上游 13 个分支 | 列全了分支和提交 | 只「报告」，一个都没 pick，直到被追问 | 断言 `series:0401-k60-embedded-init.patch` 会要求真的取进来 |
+| `0403` firmware patch | read it, verified the sha256, worked out where 1627/1609/1488/1486 came from | written into PITFALLS only, never wired into the build, later rolled back | the assertion `series:0403-k60-goodix-fw.patch` would have exposed "not wired into the build" immediately |
+| `Ath12kWifi` suitability | read `nw_abi.h` + `nw_wifi.c`, concluded it cannot drive the QCA6490 | written into RESEARCH.md but never turned into any change | the assertion `file:drivers/PongWifi/nw_abi.h` would have demanded actually landing the ABI as code |
+| `1e1a70e` ADT fix | spotted it hours earlier | picked at the very end, after several detours around the DTS | the assertion `grep:<devicetree.py>:configured_hardware` would have demanded picking it up early |
+| 13 upstream branches | listed every branch and commit | only "reported", not one picked, until someone pressed | the assertion `series:0401-k60-embedded-init.patch` would have demanded actually bringing it in |
 
-**共同模式**：调研 → 写一段文档 → 继续在别处瞎试。文档写了但没变成改动。
-产出断言就是为了堵这个：**没有改动，构建不过。**
+**The common pattern**: research → write a document → keep trying things elsewhere. The document was written but never became a change.
+The output assertion exists to plug exactly this: **no change, no passing build.**
 
 ---
 
-## 历史遗留（2026-11-08 那批 teammate，落库于 2026-11-12）
+## Historical leftovers (the 2026-11-08 batch of teammates, landed 2026-11-12)
 
-这批 teammate 当时产出了 ~560 KB 调研，但全部留在 `scratch/`，不在版本控制里，
-后续几轮完全没被引用。按铁则 8 补做落库。
+That batch of teammates produced ~560 KB of research at the time, but all of it stayed in `scratch/`, outside
+version control, and later rounds never referenced it. Landed retroactively under iron rule 8.
 
-| 编号 | 任务 | 落库文件 | 产出断言 | 状态 | 落库提交 |
+| ID | Task | Landed file | Output assertion | State | Landing commit |
 |---|---|---|---|---|---|
-| SA-BT | 蓝牙调研（bt-porter） | `docs/research/evidence/bluetooth-kext-symbol-detail.txt` | `file:docs/research/evidence/bluetooth-kext-symbol-detail.txt` | running | — |
-| SA-GPU | GPU/触摸/按键（gpu-rebaser 等） | `docs/research/evidence/touch-gpu-notes.txt` | `file:docs/research/evidence/touch-gpu-notes.txt` | running | — |
-| SA-SB | SpringBoard 真相 | `docs/research/evidence/springboard-truth.txt` | `file:docs/research/evidence/springboard-truth.txt` | running | — |
+| SA-BT | Bluetooth research (bt-porter) | `docs/research/evidence/bluetooth-kext-symbol-detail.txt` | `file:docs/research/evidence/bluetooth-kext-symbol-detail.txt` | running | — |
+| SA-GPU | GPU/touch/buttons (gpu-rebaser and others) | `docs/research/evidence/touch-gpu-notes.txt` | `file:docs/research/evidence/touch-gpu-notes.txt` | running | — |
+| SA-SB | SpringBoard truth | `docs/research/evidence/springboard-truth.txt` | `file:docs/research/evidence/springboard-truth.txt` | running | — |
 
-**注意**：这三条的 `状态` 现在是 running 而不是 landed —— 因为原始输出落库了，
-但「提炼成结论并用于决策」这一步还没做。门禁会在 6 小时后提醒。
-真正 landed 的条件是：读一遍、把结论写进对应 `RESEARCH.md`、填上 sha。
+**Note**: these three have `State` set to running and not landed — the raw output was landed, but the step of
+distilling it into a conclusion and using it for a decision has not been done. The gate reminds after 6 hours.
+The condition for really landing them is: read it once, write the conclusion into the matching `RESEARCH.md`, fill in the sha.

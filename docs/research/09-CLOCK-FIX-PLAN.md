@@ -1,39 +1,39 @@
-# K60 触摸时钟修复 —— 完整可行性确认方案
+# K60 touch clock fix — full feasibility confirmation plan
 
-> 2026-11-09 15:00。三方交叉验证（Linux 源码 + 官方 sheng 实现 + 我们真机日志）。
-> **本文确认方案完整可行后才动手改代码**（遵循用户指示）。
+> 2026-11-09 15:00. Three-way cross-check (Linux source + the official sheng implementation + our device logs).
+> **This document changes code only once the plan is confirmed fully feasible** (following the user's instruction).
 
-## 0. 结论先行
+## 0. Conclusion first
 
-**根因是判定式错误，不是时钟真的没开。改 20 行代码即可让触摸走过 SE 门。**
+**The root cause is a faulty predicate, not clocks that are really off. Changing 20 lines is enough to get touch past the SE gate.**
 
-## 1. 证据链（三方独立来源）
+## 1. Evidence chain (three independent sources)
 
-### 证据 1：我们自己的真机日志（最强）
-`docs/research/touch/06-deep-dive.md:31`，日志 `usblog-20261108-213652`：
+### Evidence 1: our own device log (strongest)
+`docs/research/touch/06-deep-dive.md:31`, log `usblog-20261108-213652`:
 ```
 goodix: clocks stay off: 0 0x80000002 0x4220
 ```
-| CBCR | 值 | bit31 (CLK_OFF) | bit1 (HWCG) | 真实状态 |
+| CBCR | Value | bit31 (CLK_OFF) | bit1 (HWCG) | Real state |
 |---|---|---|---|---|
-| `M_AHB` | `0x00000000` | 0 | 0 | **已开** |
-| `S_AHB` | **`0x80000002`** | **1** | **1** | **HWCG 空闲，访问时唤醒（正常）** |
-| `SE4` | `0x00004220` | 0 | 0 | **已开** |
+| `M_AHB` | `0x00000000` | 0 | 0 | **on** |
+| `S_AHB` | **`0x80000002`** | **1** | **1** | **HWCG idle, wakes on access (normal)** |
+| `SE4` | `0x00004220` | 0 | 0 | **on** |
 
-我们的判定：`(M | S | SE4) & CLOCK_OFF` → 因为 S 的 bit31=1 → **永真** → 永远 `return false`。
+Our predicate: `(M | S | SE4) & CLOCK_OFF` → because S has bit31=1 → **always true** → always `return false`.
 
-### 证据 2：Linux clk-branch.c（本地副本 `impl/bt/research/02-official-docs/assets/clk-branch.c`）
+### Evidence 2: Linux clk-branch.c (local copy `impl/bt/research/02-official-docs/assets/clk-branch.c`)
 ```
-:16-26  clk_branch_in_hwcg_mode()  读 hwcg_reg 的 hwcg_bit
+:16-26  clk_branch_in_hwcg_mode()  reads the hwcg_bit of hwcg_reg
 :61-72  clk_branch_wait()
         /*
          * Skip checking halt bit if we're explicitly ignoring the bit or the
          * clock is in hardware gated mode
          */
 ```
-**HWCG 模式下 Linux 整体跳过 halt 检查** —— 官方立场：HWCG 分支的 CLK_OFF 不算"没开"。
+**In HWCG mode Linux skips the halt check entirely** — the official position: CLK_OFF on a HWCG branch does not count as "off".
 
-### 证据 3：官方 sheng `TouchProbe.cpp:404-406`（SM8550 同 SoC 家族，已验证可用）
+### Evidence 3: official sheng `TouchProbe.cpp:404-406` (SM8550, same SoC family, verified working)
 ```cpp
 // Branches with hardware clock gating (bit 1) show CLK_OFF while idle and wake on access,
 // so only a branch without that bit must have CLK_OFF clear.
@@ -44,16 +44,16 @@ ok = running(M_AHB) && running(S_AHB) &&
 :421
 if (!ok) { fail(2, -110); return false; }   // never touch the engine without running clocks
 ```
-**关键**：sheng 对 M_AHB/S_AHB 用宽松判定（含 HWCG），对 CORE/CORE_2X/S4 用硬判定。
+**Key**: sheng uses the lenient predicate for M_AHB/S_AHB (HWCG allowed) and the strict one for CORE/CORE_2X/S4.
 
-## 2. 修复方案（20 行，改 3 处）
+## 2. The fix (20 lines, 3 places)
 
-### 改动 1：修正判定式（核心）
+### Change 1: correct the predicate (core)
 ```c
-/* 现在（错） */
+/* current (wrong) */
 if (!((rd(M_AHB_CBCR) | rd(S_AHB_CBCR) | rd(SE4_CBCR)) & CLOCK_OFF)) return true;
 
-/* 改为（对） */
+/* change to (right) */
 static inline bool cbcr_running(uint32_t cbcr) {
     /* HWCG (bit1) branches show CLK_OFF while idle and wake on access
      * (Linux clk-branch.c:61-72, sheng TouchProbe.cpp:404-406). */
@@ -69,43 +69,43 @@ for (int i = 0; i < 1000; i++) {
 printf("goodix: clocks stay off: m=%#x s=%#x se4=%#x\n", m, s, se4);
 ```
 
-### 改动 2：**删掉 HWCG 清除**（这是有害的）
+### Change 2: **delete the HWCG clear** (it is harmful)
 ```c
-/* 之前我加的（错！）—— 会把 S_AHB 的正常 HWCG 状态破坏掉 */
+/* what I added earlier (wrong!) — destroys S_AHB's normal HWCG state */
 wr(GCC_QUP0_M_AHB_CBCR, rd(GCC_QUP0_M_AHB_CBCR) & ~2u);
 wr(GCC_QUP0_S_AHB_CBCR, rd(GCC_QUP0_S_AHB_CBCR) & ~2u);
 wr(GCC_QUP0_SE4_CBCR,  rd(GCC_QUP0_SE4_CBCR) & ~2u);
 ```
-**必须删除**：HWCG 位是硬件正常状态，清掉可能导致时钟分支行为异常。
+**Must be deleted**: the HWCG bit is the hardware's normal state; clearing it can make the clock branch behave abnormally.
 
-### 改动 3：分阶段打印（诊断用）
-在访问 SE 前打印所有 CBCR 原始值，这样即使挂死也能从上次输出看到状态。
+### Change 3: staged printing (for diagnosis)
+Print the raw value of every CBCR before touching the SE, so that even a hang leaves the state visible in the last output.
 
-## 3. 为什么这次一定不会再挂死
+## 3. Why it certainly will not hang this time
 
-| 风险 | 保障 |
+| Risk | Safeguard |
 |---|---|
-| 判定误判 → 进 SE 但时钟没开 | `cbcr_running()` 与 sheng 逐字一致 + 真机数据验证 |
-| 清 HWCG 破坏时钟 | 改动 2 明确删除 |
-| 进 SE 后挂死 | 保留 `k60_touch_se=1` 门控（默认关），只有显式开启才进 |
-| 改坏构建 | `fix-patch-hunks.py` 自动校正 hunk |
+| Wrong predicate → enter the SE with clocks off | `cbcr_running()` is word-for-word sheng's + verified against device data |
+| Clearing HWCG breaks the clocks | change 2 deletes it explicitly |
+| Hang after entering the SE | the `k60_touch_se=1` gate stays (off by default); only an explicit enable enters |
+| Breaking the build | `fix-patch-hunks.py` corrects hunks automatically |
 
-## 4. 执行顺序（安全）
+## 4. Execution order (safe)
 
-1. **改代码 + 构建**（不动 boot-arg，`k60_touch_se` 保持关闭）
-2. **刷机验证系统仍正常启动** ← 这一步确认改动无害
-3. **加 `k60_touch_se=1` 再刷** ← 这一步才真正测试 SE
-4. 看日志：
-   - 出现 `Pong touch: clocks ok m=0 s=0x80000002 se4=0x4220` → **判定修好了**
-   - 下一步出现 GENI 识别日志 → **SE 通了**
-   - 0 日志挂死 → 退回改动 2 的检查（是否还有别处清 HWCG）
+1. **change the code + build** (boot-arg untouched, `k60_touch_se` stays off)
+2. **flash and verify the system still boots normally** ← this step confirms the change is harmless
+3. **add `k60_touch_se=1` and flash again** ← only this step really tests the SE
+4. read the log:
+   - `Pong touch: clocks ok m=0 s=0x80000002 se4=0x4220` appears → **the predicate is fixed**
+   - GENI identification lines appear next → **the SE works**
+   - 0 log, hang → go back and check change 2 (is something else still clearing HWCG)
 
-## 5. 剩余未知（诚实列出）
+## 5. Remaining unknowns (listed honestly)
 
-| 未知 | 影响 | 应对 |
+| Unknown | Impact | Response |
 |---|---|---|
-| GENI `IF_DISABLE_RO` bit0=1（FIFO 被禁） | 即使时钟对了，FIFO 仍可能被拒（`GeniSpi.c:80` 硬拒 −95） | 有两个钩子：`use_dma` 或 `allow_fifo_disabled`。我们的代码是否已处理？需查 |
-| Goodix 固件加载协议 | SE 通了之后才暴露 | 分阶段推进 |
-| AVDD GPIO71 上电时序 | 探测失败可能 | 分阶段 |
+| GENI `IF_DISABLE_RO` bit0=1 (FIFO disabled) | even with correct clocks the FIFO may still be refused (hard refusal −95 in `GeniSpi.c:80`) | there are two hooks: `use_dma` or `allow_fifo_disabled`. Does our code already handle it? Needs a look |
+| Goodix firmware load protocol | only surfaces once the SE works | advance in stages |
+| AVDD GPIO71 power-up timing | probe may fail | in stages |
 
-**但这些都是 SE 通之后的问题。当前第一步只需让时钟判定正确。**
+**But these are all problems that come after the SE works. The first step right now is only to make the clock predicate correct.**

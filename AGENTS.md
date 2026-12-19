@@ -215,6 +215,40 @@ green and destroyed the touch agent's work, seven files of it unrecoverable.
    code, patches and scripts need a licence. A repository without a licence
    keeps all rights - read the idea, write your own.
 
+## Why this work is publishable
+
+Booting another operating system on hardware we own, and publishing the code
+that does it, rests on four separate points. They decide what may go into this
+repository and what may only be pointed at.
+
+- **Our code versus Apple's.** A patch, bootloader or driver written here is
+  our copyright, and publishing it is publishing our own work. An IPSW,
+  Apple's kernel, its kexts, a decrypted `kernelcache` or a modified copy of
+  iOS is Apple's, and redistributing it is infringement. That is why `.gitignore`
+  covers `out/`, `build/`, `artifacts/`, `evidence/` and the `*.ipsw`, `*.img`,
+  `*.bin` fetch inputs: the user obtains them, and a `SOURCES.toml` entry
+  records where from instead of the tree carrying the bytes.
+- **Interoperability.** Reverse engineering a system to make independent
+  software talk to different hardware is protected fair use in the United
+  States (`Sega v. Accolade`, `Sony v. Connectix`); it is the same basis
+  projects like Project Sandcastle and the QEMU iOS work rely on.
+- **Circumvention.** DMCA section 1201 forbids bypassing a technological
+  protection measure, but the U.S. Copyright Office renews exemptions every
+  three years for security research, jailbreaking and interoperability on
+  phones and tablets. Research or interoperability keeps a patch inside the
+  exemption; using it to pirate apps or defeat paid services does not.
+- **Ownership and contract.** Buying the phone conveys the hardware, so
+  modifying our own device is not a criminal matter, though it voids the
+  warranty. A EULA breach is a civil dispute, and in practice the exposure
+  that matters is redistribution of Apple's files, not hobbyist use.
+
+Practical consequence, and the only rule this section adds: no Apple binary,
+extracted firmware image or decryption key enters the tree or a release; the
+repository carries patches, drivers, scripts, measurements and instructions for
+the user to obtain those inputs themselves. Legal detail varies by country, so
+treat this as the project's standing position, not as advice for a specific
+jurisdiction.
+
 ## Conventions
 
 - One branch per change: `feat/`, `fix/`, `refactor/`, `docs/`, `chore/`,

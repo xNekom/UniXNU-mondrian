@@ -1,148 +1,148 @@
-# Goodix GT9916R (Berlin-D) 上电→出报告 状态机提取
+# Goodix GT9916R (Berlin-D) power-on → report state machine extraction
 
-依据：官方 vendor Linux 驱动 `<workspace>\impl\touch-protocol\refs\`（下称 `brl_hw.c` / `core.c` /`fwupdate.c`），
-主线内核 `refs\linux-master\goodix_berlin_core.c`（下称 `mainline`），
-以及我们自己的补丁 `<repo>\patches\xnu\zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-pong-touch-console.patch`（下称 `patch`）。
-所有行号均为实测。
+Sources: the official vendor Linux driver `<workspace>\impl\touch-protocol\refs\` (hereafter `brl_hw.c` / `core.c` /`fwupdate.c`),
+the mainline kernel `refs\linux-master\goodix_berlin_core.c` (hereafter `mainline`),
+and our own patch `<repo>\patches\xnu\zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-pong-touch-console.patch` (hereafter `patch`).
+All line numbers are measured, not estimated.
 
 ---
 
-## 0. 一句话答案（先给结论）
+## 0. The one-line answer (conclusion first)
 
-**官方在 `brl_send_config()` 之后什么也不做——只有一句 `msleep(100)`（`brl_hw.c:555`）就返回，
-调用者随即去注册 IRQ（`core.c:2153→2156→2026`）。没有 reset、没有模式命令、没有 COORD-MODE。**
+**After `brl_send_config()` the official driver does nothing — one `msleep(100)` (`brl_hw.c:555`) and it returns;
+the caller immediately goes off to register the IRQ (`core.c:2153→2156→2026`). No reset, no mode command, no COORD-MODE.**
 
-反过来，官方 Berlin-D **连 config 都不需要下发**：主线驱动 `mainline:728-805` 的整个 probe 只有
-上电 + 读版本 + 读 IC_INFO + 注册 IRQ，**零条命令、零字节 config**，注释写明
-"只处理已经烧好固件的 multitouch"（`mainline:14-24`）。
+Conversely, official Berlin-D **does not even need config downloaded**: the whole probe in `mainline:728-805` is
+power on + read version + read IC_INFO + register IRQ, **zero commands, zero bytes of config**, and the comment says so
+outright: it only handles multitouch whose firmware is already flashed (`mainline:14-24`).
 
-所以「能出报告」所需的状态，在 **`brl_power_on()` 结束那一刻就已经达成**（`brl_hw.c:206-258`，
-Berlin-D 实际只有 4 步：上电轨 → 释放 reset → `brl_dev_confirm` → 100 ms）。
+So the state you need in order to "produce reports" is **already reached the moment `brl_power_on()` returns**
+(`brl_hw.c:206-258`; on Berlin-D it is really only 4 steps: power rails → release reset → `brl_dev_confirm` → 100 ms).
 
-### ⚠ 但先纠正任务书里的一个前提
+### ⚠ But first, one premise in the task brief is wrong
 
-任务书假设「`k60_touch_minimal=1` 跳过全部命令」。**实测它没有。** 三个 minimal 运行
-（`usblog-20261111-101548 / 115745 / 181651`）的日志逐行相同：
+The brief assumes "`k60_touch_minimal=1` skips all commands". **Measured: it does not.** The three minimal runs
+(`usblog-20261111-101548 / 115745 / 181651`) have line-for-line identical logs:
 
 ```
-goodix: CMD-FIX frame 00 00 05 90 81 16 01 00      ← 发了，进 rawdata
+goodix: CMD-FIX frame 00 00 05 90 81 16 01 00      ← sent, enters rawdata
 goodix: CMD-FIX ack=80 OK
-goodix: CFG-START frame 00 00 04 04 08 00 00 00    ← 发了，进"等 config 数据"
+goodix: CFG-START frame 00 00 04 04 08 00 00 00    ← sent, enters "waiting for config data"
 goodix: CFG-START ack=80 OK-config-ready
-goodix: CFG download SKIP (minimal path)           ← 只跳了数据
+goodix: CFG download SKIP (minimal path)           ← only the data is skipped
 ```
 
-对应代码：`patch:4100-4152`（`0x90/0x81`）与 `patch:4164-4195`（`CFG-START`）
-**都在 `k60_touch_minimal` 守卫之外**，守卫只包住 4 处（`patch:2866 / 2888 / 4345 / 4487`）。
+The matching code: `patch:4100-4152` (`0x90/0x81`) and `patch:4164-4195` (`CFG-START`)
+**both sit outside the `k60_touch_minimal` guard**; the guard wraps only 4 places (`patch:2866 / 2888 / 4345 / 4487`).
 
-⇒ **两种路径都从未进入过"官方定义的正常扫描状态"。**
-minimal 停在「rawdata 模式 + 等 config 数据」，完整流程停在「config 已写→被硬复位作废」。
+⇒ **Neither path has ever entered "the official normal scanning state".**
+minimal stops at "rawdata mode + waiting for config data"; the full flow stops at "config written → invalidated by a hard reset".
 
-而 `reports=` 在**每一次**运行里都是 0（含 minimal），`0x10308` 首字节恒为 `0x00`。
-所谓「minimal 时 INT 变低」在约 24 次心跳里只有 0–2 次，且与 `reports` 无关——
-**INT 变低不等于出了报告**（见 §4）。
+And `reports=` is 0 in **every** run (minimal included), with the first byte of `0x10308` permanently `0x00`.
+The claimed "INT goes low under minimal" happens 0–2 times in about 24 heartbeats and is unrelated to `reports` —
+**INT going low is not a report** (see §4).
 
-所以真正要解释的不是"完整流程破坏了 minimal 的好状态"，而是：
-**两条路径各自缺哪一步，让芯片始终不进扫描。** 答案是 §5 的三条根因。
+So what actually needs explaining is not "the full flow broke minimal's good state" but:
+**which step each of the two paths is missing, such that the chip never starts scanning.** The answer is the three root causes in §5.
 
-**最关键的一步（任务书点名要查的那一步）**：`brl_send_config()` 之后官方**没有任何动作**，
-既没有 reset 也没有 work-mode 命令（`brl_hw.c:553-559`）。
-我们在这之后加了 `CFG-RESET` 硬复位（`patch:4438-4442`）——这一步官方**不存在**，
-它把刚写进 `fw_buffer_addr`（RAM，`brl_hw.c:520`）的 config 全部作废。
-**这是完整流程特有的、且方向性错误的一步。**
+**The most critical step (the one the brief asked about)**: after `brl_send_config()` the official driver **does nothing**,
+neither a reset nor a work-mode command (`brl_hw.c:553-559`).
+We added a `CFG-RESET` hard reset after it (`patch:4438-4442`) — that step **does not exist** officially,
+and it invalidates the entire config just written to `fw_buffer_addr` (RAM, `brl_hw.c:520`).
+**This is a step unique to the full flow, and it points in the wrong direction.**
 
 ---
 
-## 1. 官方完整启动序列（按时间，逐字）
+## 1. The official full startup sequence (in order, verbatim)
 
-### 步骤 1 — 上电与复位：`brl_power_on()`
-
-```
-函数: goodix_brl_hw.c:206 brl_power_on(cd, on=true)
-操作: iovdd(iovdd_gpio 或 regulator) on      :214-222
-延时: usleep_range(3000, 3100)               :223
-操作: avdd(avdd_gpio 或 regulator) on        :224-232
-延时: usleep_range(15000, 15100)             :233
-操作: gpio_direction_output(reset_gpio, 1)   ← 释放复位
-延时: usleep_range(4000, 4100)               :235
-目的: 让芯片 ROM 起来，总线可用
-证据: brl_hw.c:213-235
-```
-
-### 步骤 2 — 设备握手：`brl_dev_confirm()`
+### Step 1 — power and reset: `brl_power_on()`
 
 ```
-函数: goodix_brl_hw.c:75 brl_dev_confirm()
-操作: write(0x10000, 8×0xAA); read(0x10000, 8) 比对
-重试: 3 次，每次失败 usleep_range(5000,5100)
-目的: 确认"总线通了且 ROM 在跑"，不是测试装饰
-证据: brl_hw.c:83-96
+function: goodix_brl_hw.c:206 brl_power_on(cd, on=true)
+op:       iovdd(iovdd_gpio or regulator) on      :214-222
+delay:    usleep_range(3000, 3100)               :223
+op:       avdd(avdd_gpio or regulator) on        :224-232
+delay:    usleep_range(15000, 15100)             :233
+op:       gpio_direction_output(reset_gpio, 1)   ← release reset
+delay:    usleep_range(4000, 4100)               :235
+purpose:  bring up the chip ROM, make the bus usable
+evidence: brl_hw.c:213-235
+```
+
+### Step 2 — device handshake: `brl_dev_confirm()`
+
+```
+function: goodix_brl_hw.c:75 brl_dev_confirm()
+op:       write(0x10000, 8×0xAA); read(0x10000, 8) and compare
+retries:  3, usleep_range(5000,5100) on each failure
+purpose:  confirm "the bus works and the ROM is running", not a decorative test
+evidence: brl_hw.c:83-96
       memset(tx_buf, DEV_CONFIRM_VAL, sizeof(tx_buf));      :83
       ret = hw_ops->write(cd, BOOTOPTION_ADDR, tx_buf, 8);  :85
       ret = hw_ops->read (cd, BOOTOPTION_ADDR, rx_buf, 8);  :89
 ```
 
-> ⚠ **这是 Berlin-D 唯一被官方执行的"初始化写"。**
+> ⚠ **This is the only "initialisation write" that officially runs on Berlin-D.**
 
-### 步骤 3 — `brl_reset_after()`：**Berlin-D 直接返回**
+### Step 3 — `brl_reset_after()`: **Berlin-D returns immediately**
 
 ```
-函数: goodix_brl_hw.c:107 brl_reset_after()
-证据: brl_hw.c:114-115
+function: goodix_brl_hw.c:107 brl_reset_after()
+evidence: brl_hw.c:114-115
       if (cd->bus->ic_type != IC_TYPE_BERLIN_A)
               return 0;
 ```
 
-⇒ Berlin-D 上，hold-cpu(0x0002)、clk_sta0(0xD807=0xFF)、clk_sta1(0xD806=0x77)、
-trim_D12(0xD006=0x3C)、软复位(0xD808=0xFA) **一条都不执行**（那些在 `:124-199`，属 Berlin-A 专属）。
+⇒ On Berlin-D, hold-cpu(0x0002), clk_sta0(0xD807=0xFF), clk_sta1(0xD806=0x77),
+trim_D12(0xD006=0x3C) and soft reset(0xD808=0xFA) **are not executed at all** (they live at `:124-199`, Berlin-A only).
 
-### 步骤 4 — 100 ms 静置
-
-```
-函数: goodix_brl_hw.c:243
-操作: msleep(GOODIX_NORMAL_RESET_DELAY_MS)   // = 100，goodix_ts_core.h:56
-目的: 等固件完全启动
-```
-
-**上电序列到此结束。芯片已经进入"能产生报告"的状态。**
-主线驱动同构：`mainline:249-291` 上电 → `:276 dev_confirm` → `:281 msleep(100)` → 直接读版本、
-读 IC_INFO、注册中断（`mainline:774-797`）。
-
-### 步骤 5 — 读版本、读 IC_INFO（只读，不改状态）
+### Step 4 — 100 ms settle
 
 ```
-函数: goodix_brl_hw.c:643 brl_read_version()   → 读 0x10014，28 字节 + 校验
-函数: goodix_brl_hw.c:892 brl_get_ic_info()     → 读 0x10070，先读 2 字节长度
-证据: brl_hw.c:652-658, 901-938
-调用顺序: core.c:2106 → 2144
+function: goodix_brl_hw.c:243
+op:       msleep(GOODIX_NORMAL_RESET_DELAY_MS)   // = 100, goodix_ts_core.h:56
+purpose:  wait for the firmware to finish booting
 ```
 
-### 步骤 6 — 发 config（**条件性**，官方可能整段跳过）
+**The power-on sequence ends here. The chip is already in the state that "can produce reports".**
+The mainline driver is structurally identical: `mainline:249-291` power on → `:276 dev_confirm` → `:281 msleep(100)` → straight to reading
+the version, reading IC_INFO, registering the interrupt (`mainline:774-797`).
+
+### Step 5 — read version, read IC_INFO (read-only, no state change)
 
 ```
-函数: core.c:2065 goodix_send_ic_config(cd, CONFIG_TYPE_NORMAL)
-关键守卫: core.c:2081-2085
+function: goodix_brl_hw.c:643 brl_read_version()   → read 0x10014, 28 bytes + checksum
+function: goodix_brl_hw.c:892 brl_get_ic_info()     → read 0x10070, length first as 2 bytes
+evidence: brl_hw.c:652-658, 901-938
+call order: core.c:2106 → 2144
+```
+
+### Step 6 — send config (**conditional**, the official driver may skip the whole block)
+
+```
+function: core.c:2065 goodix_send_ic_config(cd, CONFIG_TYPE_NORMAL)
+key guard: core.c:2081-2085
       config_id = goodix_get_file_config_id(cfg->data);
       if (cd->ic_info.version.config_id == config_id) {
               ts_info("config id is equal 0x%x, skiped", config_id);
-              return 0;                      ← 相等就一件不发
+              return 0;                      ← equal means nothing is sent
       }
 ```
 
-若需要发，走 `brl_send_config()`（`brl_hw.c:493`）：
+If it does need sending, it goes through `brl_send_config()` (`brl_hw.c:493`):
 
-| 序 | 操作 | 行号 | 等待条件 |
+| # | operation | lines | wait condition |
 |---|---|---|---|
-| 6.1 | `send_cfg_cmd(START=0x04, len=4)` | :511-513 | `ack==0x80` **且** `state==0x80` |
-| 6.2 | `write(fw_buffer_addr, cfg, len)`（=0x1205c, 1488B） | :520 | 见 6.1 |
-| 6.3 | `read(fw_buffer_addr, tmp, len)` + `memcmp` | :525-535 | 回读必须逐字节相同 |
-| 6.4 | `send_cfg_cmd(WRITE=0x05, len=4)` | :537-540 | `ack==0x80` **且** `state==0x80` |
-| 6.5 | `send_cfg_cmd(EXIT=0x06, len=4)`（在 `exit:` 标签，**无论成败都发**） | :545-551 | `ack==0x80` **且** `state==0x80` |
+| 6.1 | `send_cfg_cmd(START=0x04, len=4)` | :511-513 | `ack==0x80` **and** `state==0x80` |
+| 6.2 | `write(fw_buffer_addr, cfg, len)` (=0x1205c, 1488B) | :520 | see 6.1 |
+| 6.3 | `read(fw_buffer_addr, tmp, len)` + `memcmp` | :525-535 | read-back must match byte for byte |
+| 6.4 | `send_cfg_cmd(WRITE=0x05, len=4)` | :537-540 | `ack==0x80` **and** `state==0x80` |
+| 6.5 | `send_cfg_cmd(EXIT=0x06, len=4)` (at the `exit:` label, **sent on success and on failure**) | :545-551 | `ack==0x80` **and** `state==0x80` |
 
-### 步骤 7 — `brl_send_config()` 之后：**只有 100 ms**
+### Step 7 — after `brl_send_config()`: **only 100 ms**
 
 ```
-证据: brl_hw.c:553-556
+evidence: brl_hw.c:553-556
       if (!ret) {
               ts_info("success send config");
               msleep(100);
@@ -151,102 +151,102 @@ trim_D12(0xD006=0x3C)、软复位(0xD808=0xFA) **一条都不执行**（那些�
       return ret;
 ```
 
-**没有 `brl_reset()`。没有 `brl_dev_confirm()`。没有 `0x90/0x00`。没有任何模式命令。**
+**No `brl_reset()`. No `brl_dev_confirm()`. No `0x90/0x00`. No mode command of any kind.**
 
-调用链随后是 `core.c:2153 goodix_send_ic_config(...)` → `core.c:2156 goodix_ts_stage2_init(cd)`
-→ `core.c:2026 goodix_ts_irq_setup(cd)` → 注册中断，开始收报告。
+The call chain then is `core.c:2153 goodix_send_ic_config(...)` → `core.c:2156 goodix_ts_stage2_init(cd)`
+→ `core.c:2026 goodix_ts_irq_setup(cd)` → register the interrupt and start collecting reports.
 
-### 步骤 8 — 中断注册与报告读取（运行态）
+### Step 8 — interrupt registration and report reads (runtime)
 
 ```
-函数: core.c:1291 goodix_ts_irq_setup()
-操作: gpio_to_irq(irq_gpio) → devm_request_threaded_irq(..., ts_bdata->irq_flags | IRQF_ONESHOT, ...)
-证据: core.c:1297-1309
-读法: brl_hw.c:1169 brl_event_handler()
+function: core.c:1291 goodix_ts_irq_setup()
+op:       gpio_to_irq(irq_gpio) → devm_request_threaded_irq(..., ts_bdata->irq_flags | IRQF_ONESHOT, ...)
+evidence: core.c:1297-1309
+read path: brl_hw.c:1169 brl_event_handler()
       pre_read_len = IRQ_EVENT_HEAD_LEN(8) + BYTES_PER_POINT(8)*2 + 2 = 26   :1179-1180
       read(touch_data_addr, pre_buf, 26)                                     :1181
-      if (pre_buf[0] == 0x00) return -EINVAL;   ← 只在有报告时才继续          :1188
+      if (pre_buf[0] == 0x00) return -EINVAL;   ← only continues when there is a report   :1188
       checksum_cmp(pre_buf, 8, U8_LE)                                        :1193
       if (event_status & GOODIX_TOUCH_EVENT /*0x80*/) → touch_handler         :1199-1202
-清标志: brl_hw.c:1226 brl_after_event_handler()
+clear flag: brl_hw.c:1226 brl_after_event_handler()
       write(touch_data_addr, &0, 1)                                          :1234
 ```
 
 ---
 
-## 2. 与我们的实现逐项对照
+## 2. Item-by-item comparison with our implementation
 
-| # | 步骤 | 官方 | 我们（patch 行号） | 差异 |
+| # | step | official | ours (patch lines) | difference |
 |---|---|---|---|---|
-| 1 | 上电轨 | iovdd 3ms → avdd 15ms（`brl_hw.c:213-233`） | 同序（`patch:2440` 附近已按此实现） | 一致 |
-| 2 | 释放 reset + 4ms | `brl_hw.c:234-235` | 一致 | 一致 |
-| 3 | `dev_confirm` 写 8×0xAA @0x10000 | **必做**（`brl_hw.c:236`） | minimal 跳过（`patch:2866-2870`），完整流程做（`:2869`） | minimal 少做（实测仍能读回，非根因） |
-| 4 | `brl_reset_after` | **Berlin-D 直接 return**（`brl_hw.c:114-115`） | 未实现 | 一致（本来就不该做） |
-| 5 | 100 ms 静置 | `brl_hw.c:243` | `sleep_ms(100)`（`patch:2871`） | 一致 |
-| 6 | `0xC900 = 0x01` + 回读校验 | **Berlin-A 专属**，D 上被 `ic_type != IC_TYPE_BERLIN_A` 拦掉（`brl_hw.c:59-61`） | **每次启动都写**，minimal 才跳过（`patch:2888-2911`，实测 `rb=01` 通过） | ★ 我们在 D 上写了一个官方明令 D 不用的寄存器 |
-| 7 | `0x90/0x81`（进 rawdata） | **只在容值测试路径**（`brl_hw.c:1313`，由 inspect 触发），**且必定配 `0x90/0x00` 退出**（`:1348-1351`） | **每次启动无条件发**（`patch:4100-4152`，**在 minimal 守卫之外**；三个 minimal 日志均有 `CMD-FIX ack=80`） | ★★ **两条路径都发了**，把测试模式入口当成启动步骤 |
-| 8 | `CFG-START(0x04)` | 条件性（`core.c:2082` config_id 相等就跳过） | **无条件发**（`patch:4164-4195`，**minimal 也发**，日志 `CFG-START ack=80 OK-config-ready`） | ★★ 两条路径都发了；且少了 config_id 相等跳过 |
-| 9 | 等 config 命令完成 | `ack==0x80` **且** `state==0x80`（`brl_hw.c:461` `cmd_ack.state == target_status`） | **只查 `ack[1]`**（`patch:4144 / 4189 / 4397 / 4410 / 4500`） | ★★ **从不检查 state 字段** |
-| 10 | config 数据写 `fw_buffer_addr` | `:520` | `k60_fw_buffer_addr`（`patch:4363`），已实测 `bad=0` | 一致（地址已修正） |
-| 11 | 回读 memcmp | `:525-535` | 每 64B 回读比对（`patch:4367-4375`） | 一致 |
-| 12 | `CFG-WRITE(0x05)` | `:539`，等 `ack+state` | `patch:4383-4398`，只等 ack | 差 state |
-| 13 | `CFG-EXIT(0x06)` | `:547`，等 `ack+state`，之后 `msleep(100)` | `patch:4400-4412`，等 ack 后 `sleep_ms(100)` | 差 state |
-| 14 | **config 之后复位** | **官方不复位** | **我们硬复位 gpio20 低 2ms→高→100ms**（`patch:4438-4442`） | ★★ **凭空多出的一步** |
-| 15 | 复位后重新握手 | 上电路径上 reset 释放后紧接 `dev_confirm`（`brl_hw.c:234-241`）；但 `brl_reset()` 本身不跑它（`:310-323`） | **复位后只重写 0xC900，不跑 dev_confirm**（`patch:4444-4456`） | 次要风险，见 §3.2 标注 |
-| 16 | `0x90/0x00`（回坐标模式） | 只在容值测试退出时发（`brl_hw.c:1348`） | 完整流程发（`patch:4492-4501`），minimal 跳过（`:4487`） | 我们"补发"的这一步本身是对的，但它救不回第 14/15 步 |
-| 17 | 注册 IRQ | `core.c:2026 / 1304` | 轮询（不注册中断） | 见 §4 |
+| 1 | power rails | iovdd 3ms → avdd 15ms (`brl_hw.c:213-233`) | same order (already implemented around `patch:2440`) | matches |
+| 2 | release reset + 4ms | `brl_hw.c:234-235` | matches | matches |
+| 3 | `dev_confirm` write 8×0xAA @0x10000 | **mandatory** (`brl_hw.c:236`) | minimal skips it (`patch:2866-2870`), full flow does it (`:2869`) | minimal does less (still reads back when measured; not the root cause) |
+| 4 | `brl_reset_after` | **Berlin-D returns immediately** (`brl_hw.c:114-115`) | not implemented | matches (it should never run) |
+| 5 | 100 ms settle | `brl_hw.c:243` | `sleep_ms(100)` (`patch:2871`) | matches |
+| 6 | `0xC900 = 0x01` + read-back check | **Berlin-A only**, blocked on D by `ic_type != IC_TYPE_BERLIN_A` (`brl_hw.c:59-61`) | **written on every boot**, skipped only by minimal (`patch:2888-2911`, measured `rb=01` passes) | ★ we write, on D, a register the official driver explicitly does not use on D |
+| 7 | `0x90/0x81` (enter rawdata) | **only on the capacitance test path** (`brl_hw.c:1313`, triggered by inspect), **and always paired with a `0x90/0x00` exit** (`:1348-1351`) | **sent unconditionally on every boot** (`patch:4100-4152`, **outside the minimal guard**; all three minimal logs carry `CMD-FIX ack=80`) | ★★ **both paths send it**, treating a test-mode entry as a startup step |
+| 8 | `CFG-START(0x04)` | conditional (`core.c:2082`, skipped when config_id is equal) | **sent unconditionally** (`patch:4164-4195`, **minimal sends it too**, log `CFG-START ack=80 OK-config-ready`) | ★★ both paths send it; and the config_id equality skip is missing |
+| 9 | wait for the config command to complete | `ack==0x80` **and** `state==0x80` (`brl_hw.c:461` `cmd_ack.state == target_status`) | **checks `ack[1]` only** (`patch:4144 / 4189 / 4397 / 4410 / 4500`) | ★★ **the state field is never checked** |
+| 10 | config data written to `fw_buffer_addr` | `:520` | `k60_fw_buffer_addr` (`patch:4363`), measured `bad=0` | matches (address already fixed) |
+| 11 | read-back memcmp | `:525-535` | read back and compare every 64B (`patch:4367-4375`) | matches |
+| 12 | `CFG-WRITE(0x05)` | `:539`, waits for `ack+state` | `patch:4383-4398`, waits for ack only | missing state |
+| 13 | `CFG-EXIT(0x06)` | `:547`, waits for `ack+state`, then `msleep(100)` | `patch:4400-4412`, `sleep_ms(100)` after ack | missing state |
+| 14 | **reset after config** | **the official driver does not reset** | **we hard-reset gpio20 low 2ms → high → 100ms** (`patch:4438-4442`) | ★★ **a step invented out of nothing** |
+| 15 | re-handshake after reset | on the power path, reset release is immediately followed by `dev_confirm` (`brl_hw.c:234-241`); but `brl_reset()` itself does not run it (`:310-323`) | **after the reset we only rewrite 0xC900, no dev_confirm** (`patch:4444-4456`) | secondary risk, see the note in §3.2 |
+| 16 | `0x90/0x00` (back to coordinate mode) | sent only when leaving the capacitance test (`brl_hw.c:1348`) | full flow sends it (`patch:4492-4501`), minimal skips it (`:4487`) | this step we "added back" is itself correct, but it cannot rescue steps 14/15 |
+| 17 | register IRQ | `core.c:2026 / 1304` | polling (no interrupt registration) | see §4 |
 
 ---
 
-## 3. 我们缺的东西（按重要性排序）
+## 3. What we are missing (ordered by importance)
 
-### ★★★ 3.1 缺「固件 config 应用完成」这个**状态**：`cmd_ack.state == 0x80`
+### ★★★ 3.1 Missing the **state** "firmware finished applying config": `cmd_ack.state == 0x80`
 
-官方对命令缓冲**读两个字段**：`ack`（字节 1，命令帧是否被接收）和 `state`（字节 0，固件是否处理完）。
-`state` 只在 `wait_cmd_status()` 里读，而**只被 config 三阶段用**——这正是我们从未实现的那个判据。
+The official driver **reads two fields** of the command buffer: `ack` (byte 1, was the command frame accepted) and `state` (byte 0, did the firmware finish processing it).
+`state` is only read inside `wait_cmd_status()`, and **only the three config stages use it** — and that is exactly the criterion we never implemented.
 
 ```
-官方: goodix_brl_hw.c:450 wait_cmd_status()
+official: goodix_brl_hw.c:450 wait_cmd_status()
       ret = hw_ops->read(cd, misc->cmd_addr, cmd_ack.buf, sizeof(cmd_ack));   :459
       if (!ret && cmd_ack.state == target_status) {                            :461
               ts_debug("status check pass");
               return 0;
       }
       msleep(20);                                                              :466
-      ...重试 CONFIG_CMD_WAIT_RETRY = 20 次（:448）→ 最长 400 ms
+      ...retry CONFIG_CMD_WAIT_RETRY = 20 times (:448) → up to 400 ms
 ```
 
-`send_cfg_cmd()` 对 **START / WRITE / EXIT 三条命令每一条**都调用它：
+`send_cfg_cmd()` calls it for **each of the three commands START / WRITE / EXIT**:
 
 ```
-官方: goodix_brl_hw.c:484-489
+official: goodix_brl_hw.c:484-489
       ret = cd->hw_ops->send_cmd(cd, cfg_cmd);
       ...
       ret = wait_cmd_status(cd, CONFIG_CMD_STATUS_PASS /*0x80*/, CONFIG_CMD_WAIT_RETRY);
 ```
 
-而 `brl_send_cmd()` 自己的成功判据是**另一个字段**：
+While `brl_send_cmd()`'s own success criterion is **a different field**:
 
 ```
-官方: goodix_brl_hw.c:398
+official: goodix_brl_hw.c:398
       if (cmd_ack.ack == CMD_ACK_OK)  { msleep(40); return 0; }
 ```
 
-⇒ 官方是**两段式**：先 `ack==0x80`（命令帧被接收，`:398`），再 `state==0x80`（固件处理完毕，`:461`）。
-我们的 `patch` 在 5 处（`:4144/4189/4397/4410/4500`）**只做了第一段**。
+⇒ The official driver is **two-stage**: first `ack==0x80` (command frame accepted, `:398`), then `state==0x80` (firmware finished processing, `:461`).
+Our `patch` does **only the first stage** in all 5 places (`:4144/4189/4397/4410/4500`).
 
-**为什么这会导致无报告**：`CFG-EXIT` 之后，我们从来没观测到固件是否真的离开"接收 config"状态。
-日志里 `CFG-EXIT ack=80 OK-config-applied`（`usblog-20261111-130708/console.log:759`）这句
-"OK-config-applied" 是我们自己 `patch:4411` 打印的字符串，它只证明 ack 字节是 0x80，
-**不证明 config 已应用**。
-若固件始终没到 `state==0x80`，它就停在"等 config / 处理 config"的分支里，不会去组报告帧。
+**Why this produces no reports**: after `CFG-EXIT` we never once observed whether the firmware actually left the "receiving config" state.
+The log line `CFG-EXIT ack=80 OK-config-applied` (`usblog-20261111-130708/console.log:759`) —
+"OK-config-applied" is a string our own `patch:4411` prints; it only proves the ack byte is 0x80,
+**it does not prove the config was applied**.
+If the firmware never reaches `state==0x80`, it stays in the "waiting for config / processing config" branch and never assembles report frames.
 
-> 这正是任务书要求的「不是一个命令，而是一个状态」。
+> This is exactly what the brief asked for: "not a command, but a state".
 
-### ★★★ 3.2 凭空多出的 `CFG-RESET` 硬复位（官方从不做）
+### ★★★ 3.2 The invented `CFG-RESET` hard reset (the official driver never does this)
 
 ```
-我们: patch:4438-4442
+ours: patch:4438-4442
       printf("goodix: CFG-RESET assert reset (gpio%d)\n", PIN_RESET);
       gpio_set(PIN_RESET, false);
       sleep_ms(2);
@@ -254,47 +254,46 @@ trim_D12(0xD006=0x3C)、软复位(0xD808=0xFA) **一条都不执行**（那些�
       sleep_ms(100);
 ```
 
-官方 `brl_send_config()` 之后**只有 `msleep(100)`**（`brl_hw.c:555`），全程没有 reset。
-我们把它从 `fwupdate.c:924`（`goodix_update_finish()`，那是**烧 flash 固件**路径的收尾，
-不是下 config 的收尾）搬了过来——`goodix_send_ic_config()` 走的是 `brl_send_config()`
-（`core.c:2088`），**根本不经过 `goodix_update_finish()`**。
+After the official `brl_send_config()` there is **only `msleep(100)`** (`brl_hw.c:555`), no reset anywhere.
+We lifted this from `fwupdate.c:924` (`goodix_update_finish()`, which is the tail of the **flash-firmware-to-flash** path,
+not the tail of downloading config) — `goodix_send_ic_config()` goes through `brl_send_config()`
+(`core.c:2088`) and **never passes through `goodix_update_finish()`** at all.
 
-两个后果：
-1. **RAM 里的 config 被丢弃（确定）**。`brl_send_config` 写的是 `fw_buffer_addr = 0x1205c`（`:520`），
-   那是芯片 RAM。硬复位后固件重新从 flash 载入 config，我们刚写的 1488 字节全部作废。
-2. **复位后我们写 `0xC900`（官方在 D 上明令不碰，`brl_hw.c:59-61`），芯片因此处于
-   一个官方从未定义过的状态。** 官方 `brl_reset()`（`:310-323`）复位后只做
-   `return brl_select_spi_mode(cd);`（`:322`，在 D 上被 `:59-61` 拦成 no-op），
-   **也不跑 `dev_confirm`**——所以"复位后必须握手"不是官方规则，本项不作主要论据。
-   「推测」：复位后芯片停在 ROM 未握手，是 `int` 恒高的一种可能；但**第 1 点已足够解释无报告**。
+Two consequences:
+1. **The config in RAM is discarded (certain)**. `brl_send_config` writes to `fw_buffer_addr = 0x1205c` (`:520`),
+   which is chip RAM. After a hard reset the firmware reloads config from flash, and all 1488 bytes we just wrote are void.
+2. **After the reset we write `0xC900` (which the official driver explicitly does not touch on D, `brl_hw.c:59-61`), leaving the chip in
+   a state the official driver never defined.** The official `brl_reset()` (`:310-323`) after reset only does
+   `return brl_select_spi_mode(cd);` (`:322`, which `:59-61` turns into a no-op on D),
+   **and does not run `dev_confirm` either** — so "you must handshake after a reset" is not an official rule, and this item is not a main argument.
+   ("Inference": a chip sitting in ROM, un-handshaked, after a reset is one possible cause of `int` staying high; but **point 1 alone already explains the absence of reports**.)
 
-⇒ 复位后芯片处于一个**官方从未定义过**的状态，且刚写好的 config 已作废。
+⇒ After the reset the chip is in a state **the official driver never defined**, and the config just written is already void.
 
-### ★ 3.3 在 Berlin-D 上写 `0xC900 = 0x01`
+### ★ 3.3 Writing `0xC900 = 0x01` on Berlin-D
 
 ```
-官方: goodix_brl_hw.c:52-61
+official: goodix_brl_hw.c:52-61
       static int brl_select_spi_mode(struct goodix_ts_core *cd)
       {
               if (cd->bus->bus_type == GOODIX_BUS_TYPE_I2C ||
                               cd->bus->ic_type != IC_TYPE_BERLIN_A)
-                      return 0;                      ← D 直接不写
+                      return 0;                      ← D never writes it
 ```
 
-`0xC900` 是 **berlin_A SPI mode** 寄存器（`brl_hw.c:19-21`）。D 上它从未被官方写过。
-我们写了并"验证成功"（日志 `0xc900 SPI-enable write/verify -> OK (rb=01)`），
-但回读等于写入值只证明那个地址可读写，**不证明它是 SPI 模式寄存器**——在 D 上它可能是别的功能。
-`brl_reset_after()` 里真正的 D 侧初始化（clk_sta / D12 trim）反而被 `:114-115` 整段跳过，
-我们也没实现。
+`0xC900` is the **berlin_A SPI mode** register (`brl_hw.c:19-21`). On D the official driver never writes it.
+We wrote it and "verified success" (log `0xc900 SPI-enable write/verify -> OK (rb=01)`),
+but reading back the value you wrote only proves that address is readable and writable, **not that it is an SPI mode register** — on D it may be something else entirely.
+The real D-side initialisation in `brl_reset_after()` (clk_sta / D12 trim) is in turn skipped wholesale by `:114-115`,
+and we do not implement it either.
 
-### ★★★ 3.4 开机就发 `0x90/0x81` 进 rawdata，且**minimal 路径也没跳过**
+### ★★★ 3.4 Sending `0x90/0x81` into rawdata at boot, **and the minimal path does not skip it either**
 
-官方只在容值/裸数据测试里发这条（`brl_hw.c:1313`，由 `goodix_ts_inspect.c:1419-1429`
-的 `goodix_cap_test_prepare()` 调用），**并且 `brl_send_cmd` 无论成败都在 `exit:` 补一条
-`0x90/0x00` 回坐标模式**：
+Officially this is only sent in capacitance / raw-data tests (`brl_hw.c:1313`, called from `goodix_cap_test_prepare()` in
+`goodix_ts_inspect.c:1419-1429`), **and `brl_send_cmd` always adds a `0x90/0x00` back to coordinate mode at the `exit:` label, success or failure**:
 
 ```
-官方: goodix_brl_hw.c:1347-1351
+official: goodix_brl_hw.c:1347-1351
 exit:
       temp_cmd.cmd = 0x90;
       temp_cmd.data[0] = 0;
@@ -303,9 +302,9 @@ exit:
       /* enable irq & esd */  brl_irq_enbale(cd,true); goodix_ts_blocking_notify(NOTIFY_ESD_ON,NULL);  :1353-1354
 ```
 
-**代码实证**：`patch:4100-4152` 这段（`0x90/0x81`）没有任何 `k60_touch_minimal` 判断；
-`k60_touch_minimal` 只出现在 4 处（`patch:2866 / 2888 / 4345 / 4487`）。
-三个 minimal 运行日志里都有：
+**Code evidence**: the block at `patch:4100-4152` (`0x90/0x81`) contains no `k60_touch_minimal` test at all;
+`k60_touch_minimal` appears in only 4 places (`patch:2866 / 2888 / 4345 / 4487`).
+All three minimal run logs contain it:
 
 ```
 usblog-20261111-101548:758  goodix: CMD-FIX frame 00 00 05 90 81 16 01 00
@@ -313,169 +312,169 @@ usblog-20261111-115745:758  goodix: CMD-FIX frame 00 00 05 90 81 16 01 00
 usblog-20261111-181651:738  goodix: CMD-FIX frame 00 00 05 90 81 16 01 00
 ```
 
-而三者的 `COORD-MODE` 次数 = **0**（minimal 守卫 `patch:4487` 把 `0x90/0x00` 跳掉了）。
+And the `COORD-MODE` count in all three is **0** (the minimal guard at `patch:4487` skips `0x90/0x00`).
 
-⇒ **minimal 路径的实际状态是：「进了 rawdata，没有出来」，外加「发了 CFG-START，没有数据」。
-它不是"跳过全部命令"的干净状态，所以它证明不了"命令无害"。**
+⇒ **The real state of the minimal path is: "went into rawdata, never came out", plus "sent CFG-START, no data".
+It is not the clean "all commands skipped" state, so it cannot prove "the commands are harmless".**
 
-这也直接解释了为什么 minimal 的 `reports` 仍然是 0 —— 它从头到尾没在坐标模式上运行过。
+That also directly explains why minimal's `reports` is still 0 — it never ran in coordinate mode at any point.
 
-### 3.5 少了 `config_id` 相等则整段跳过
+### 3.5 Missing the "skip the whole block when `config_id` is equal" check
 
 ```
-官方: core.c:2081-2085
+official: core.c:2081-2085
       config_id = goodix_get_file_config_id(cfg->data);
       if (cd->ic_info.version.config_id == config_id) { ...; return 0; }
 ```
 
-我们无条件下发。我们的 config 包 `goodix_cfg_group_m11a.bin` 里 `cfg_id = 0x640fdf7d`
-（offset 139+30，实测），而芯片 IC_INFO 的 `version.config_id` 在同一结构里我们没打印过，
-所以**连"该不该发"都没判断**。
+We send unconditionally. Our config package `goodix_cfg_group_m11a.bin` carries `cfg_id = 0x640fdf7d`
+(offset 139+30, measured), while the chip's IC_INFO `version.config_id` sits in the same structure and we have never printed it,
+so **we have not even judged whether it should be sent**.
 
-### 3.6 命令帧只写 8 字节，官方写 16
-
-```
-官方: brl_hw.c:382   hw_ops->write(cd, misc->cmd_addr, cmd->buf, sizeof(*cmd));   // =16
-我们: patch:4133     goodix_write(command_address, f, sizeof(f));                  // f 是 uint8_t f[8]
-```
-
-`struct goodix_ts_cmd` 是 `state,ack,len,cmd,data[10]` 共 16 字节（`core.h:311-324`），
-`cmd_max_len` 我们实测打印为 16（日志 `MISC cmd=0x10174 cmax=16`）。写 8 字节时
-`data[2..9]` 保留的是上一次的内容。校验和只覆盖 `buf[2..4]`（`utils.c:42-53` 被 `brl_hw.c:376`
-以 `&buf[2], len-2` 调用），所以内容上够用，但与官方帧长不一致。
-
-### 3.7 ACK 后的静置时间不同
+### 3.6 Command frames are only 8 bytes, the official writes 16
 
 ```
-官方: brl_hw.c:399   msleep(40);   // 命令成功后固定等 40 ms
-我们: patch:4133-4142 轮询 15 次 × 20 ms，一旦读到非 0/0xff 就 break
+official: brl_hw.c:382   hw_ops->write(cd, misc->cmd_addr, cmd->buf, sizeof(*cmd));   // =16
+ours:     patch:4133     goodix_write(command_address, f, sizeof(f));                  // f is uint8_t f[8]
 ```
 
-官方在 `send_cmd` 成功后**无条件等 40 ms** 才继续；我们是"读到即走"。对 config 这类
-需要固件真正动作的命令，这个差别会放大 §3.1 的问题。
+`struct goodix_ts_cmd` is `state,ack,len,cmd,data[10]`, 16 bytes in total (`core.h:311-324`),
+and we measured `cmd_max_len` printed as 16 (log `MISC cmd=0x10174 cmax=16`). When writing 8 bytes,
+`data[2..9]` keeps whatever was there from the previous frame. The checksum only covers `buf[2..4]` (`utils.c:42-53`, called from `brl_hw.c:376`
+with `&buf[2], len-2`), so content-wise it is enough, but the frame length does not match the official one.
+
+### 3.7 Settle time after ACK differs
+
+```
+official: brl_hw.c:399   msleep(40);   // always 40 ms after a successful command
+ours:     patch:4133-4142 poll 15 times × 20 ms, break as soon as a non-0/0xff byte is read
+```
+
+The official driver **waits 40 ms unconditionally** after `send_cmd` succeeds before continuing; we "read it and go". For commands like config
+that need the firmware to actually act, this difference amplifies the problem in §3.1.
 
 ---
 
-## 4. INT 处理对照
+## 4. INT handling compared
 
-### 官方
+### Official
 
-| 项 | 官方实现 | 证据 |
+| item | official implementation | evidence |
 |---|---|---|
-| 触发类型 | 由 DT `irq-flags` 决定，`devm_request_threaded_irq(..., irq_flags \| IRQF_ONESHOT, ...)` | `core.c:1304-1309` |
-| 形态 | **threaded + ONESHOT**（上半部传 `NULL`） | `core.c:1305-1307` |
-| 处理函数第一步 | 置 `ts_esd->irq_status = true`、`irq_trig_cnt++`，再跑外部模块 `irq_event` | `core.c:1249-1262` |
-| 真正的读 | `hw_ops->event_handler()` → `brl_event_handler()`，**先读 26 字节**（8 头 + 2 触点 + 2 校验） | `core.c:1266`；`brl_hw.c:1179-1182` |
-| 读前的判定 | `if (pre_buf[0] == 0x00) return -EINVAL;` —— **首字节为 0 就是没报告，直接退出** | `brl_hw.c:1188-1191` |
-| 必清寄存器 | **有**。读完必须 `write(touch_data_addr, 0, 1)`，否则不再产生下一次中断 | `brl_hw.c:1226-1236` |
-| 清的前提 | `if (cd->tools_ctrl_sync) return 0;` —— 工具占着同步标志时不清 | `brl_hw.c:1232-1233` |
+| trigger type | determined by the DT `irq-flags`, `devm_request_threaded_irq(..., irq_flags \| IRQF_ONESHOT, ...)` | `core.c:1304-1309` |
+| shape | **threaded + ONESHOT** (top half passed `NULL`) | `core.c:1305-1307` |
+| first thing the handler does | set `ts_esd->irq_status = true`, `irq_trig_cnt++`, then run the external module `irq_event` | `core.c:1249-1262` |
+| the real read | `hw_ops->event_handler()` → `brl_event_handler()`, **reads 26 bytes first** (8 header + 2 points + 2 checksum) | `core.c:1266`; `brl_hw.c:1179-1182` |
+| check before reading | `if (pre_buf[0] == 0x00) return -EINVAL;` — **first byte 0 means no report, exit immediately** | `brl_hw.c:1188-1191` |
+| register that must be cleared | **yes**. After reading, `write(touch_data_addr, 0, 1)` is mandatory, otherwise no further interrupt is produced | `brl_hw.c:1226-1236` |
+| precondition for clearing | `if (cd->tools_ctrl_sync) return 0;` — do not clear while a tool holds the sync flag | `brl_hw.c:1232-1233` |
 
-> **「必须清某个寄存器否则不再中断」的机制确实存在**：就是往 `touch_data_addr` 首字节写 0。
-> 主线驱动一模一样：`mainline:599 regmap_write(cd->regmap, cd->touch_data_addr, 0);`
+> **The "you must clear some register or you get no further interrupts" mechanism really exists**: it is writing 0 to the first byte of `touch_data_addr`.
+> The mainline driver is identical: `mainline:599 regmap_write(cd->regmap, cd->touch_data_addr, 0);`
 
-### 我们
+### Ours
 
-- DT `irq-gpio=21, flags=0x2008` = `IRQF_ONESHOT(0x2000) | IRQ_TYPE_LEVEL_LOW(0x8)`，
-  与官方 `irq_flags | IRQF_ONESHOT` 语义一致（`core.c:1307`）。
-- 我们不注册中断，用轮询读电平 + 每 16 ms 盲读一次（继承 `hakios.goodix.c:1490,1525`）。
-  这条路在 PHK110 真机上可行，**不是故障点**。
-- 清标志我们做了（`patch:2931 goodix_write(touch_address, &zero, 1)`，日志
-  `FRAME clear write -> accepted`）。**但注意**：日志紧接着 `FRAME after ... (unchanged)`、
-  `FRAME +200ms ... (static)` —— 写完 0 之后首字节**仍是 `00 94 b7 56 ...`**，
-  说明这个"清"从未真正生效（那不是报告区应有的响应方式）。
+- DT `irq-gpio=21, flags=0x2008` = `IRQF_ONESHOT(0x2000) | IRQ_TYPE_LEVEL_LOW(0x8)`,
+  semantically consistent with the official `irq_flags | IRQF_ONESHOT` (`core.c:1307`).
+- We do not register an interrupt; we poll the level and blind-read once every 16 ms (inherited from `hakios.goodix.c:1490,1525`).
+  That path works on a real PHK110, **so it is not the fault point**.
+- We did implement the flag clear (`patch:2931 goodix_write(touch_address, &zero, 1)`, log
+  `FRAME clear write -> accepted`). **But note**: the log immediately follows with `FRAME after ... (unchanged)`,
+  `FRAME +200ms ... (static)` — after writing 0 the first byte **is still `00 94 b7 56 ...`**,
+  which says this "clear" never actually took effect (that is not how the report area should respond).
 
-- **关键观测**：`POLL hb int=...` 心跳里 `int` 是电平采样，不是"有没有报告"。
-  `usblog-20261111-181651`（minimal）24 次心跳里 2 次 `int=0`（行 2739、2938），
-  而 `reports=0` 全程不变 —— **INT 变低并不等于出了报告**。
-  `usblog-20261111-130708`（完整流程）19 次心跳全 `int=1`。
+- **Key observation**: in the `POLL hb int=...` heartbeat, `int` is a level sample, not "is there a report".
+  `usblog-20261111-181651` (minimal) has 2 of 24 heartbeats at `int=0` (lines 2739, 2938),
+  while `reports=0` never changes — **INT going low does not mean a report came out**.
+  `usblog-20261111-130708` (full flow) has `int=1` in all 19 heartbeats.
 
-| 运行 | 路径 | 心跳数 | int=0 次数 | reports | CFG 数据 | CFG-WRITE | CFG-RESET | COORD-MODE | 0xC900 | CMD-FIX(0x81) |
+| run | path | heartbeats | int=0 count | reports | CFG data | CFG-WRITE | CFG-RESET | COORD-MODE | 0xC900 | CMD-FIX(0x81) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `101548` | minimal | 17 | 0 | 0 | SKIP | 无 | 无 | 无 | 无 | **有** |
-| `115745` | minimal | 13 | 1 | 0 | SKIP | 无 | 无 | 无 | 无 | **有** |
-| `181651` | minimal | 24 | 2 | 0 | SKIP | 无 | 无 | 无 | 无 | **有** |
-| `011925` | 完整 | 17 | 1 | 0 | sent | 有 | 有 | 无 | 有 | 有 |
-| `001337` | 完整 | 23 | 0 | 0 | sent | 有 | 有 | 无 | 有 | 有 |
-| `130708` | 完整 | 19 | 0 | 0 | sent | 有 | 有 | 有 | 有 | 有 |
-| `191415` | 完整 | 24 | 0 | 0 | sent | 有 | 有 | 有 | 有 | 有 |
+| `101548` | minimal | 17 | 0 | 0 | SKIP | no | no | no | no | **yes** |
+| `115745` | minimal | 13 | 1 | 0 | SKIP | no | no | no | no | **yes** |
+| `181651` | minimal | 24 | 2 | 0 | SKIP | no | no | no | no | **yes** |
+| `011925` | full | 17 | 1 | 0 | sent | yes | yes | no | yes | yes |
+| `001337` | full | 23 | 0 | 0 | sent | yes | yes | no | yes | yes |
+| `130708` | full | 19 | 0 | 0 | sent | yes | yes | yes | yes | yes |
+| `191415` | full | 24 | 0 | 0 | sent | yes | yes | yes | yes | yes |
 
-**两个必须看清的事实：**
+**Two facts that must be read correctly:**
 
-1. **「minimal 时 INT 变低」并没有伴随报告。** 三个 minimal 运行 `reports` 全为 0，
-   `int=0` 只在 17/13/24 次心跳里出现 0–2 次。`0x10308` 首字节始终 `0x00`。
-   ⇒ `int` 电平**不是**"有没有报告"的判据，`brl_hw.c:1188` 的首字节判据才是。
-2. **minimal 与完整流程都没有在"坐标模式"下真正运行过。** minimal 缺 `0x90/0x00`（`patch:4487` 跳过），
-   完整流程做了 `CFG-RESET`（`patch:4438`）。
+1. **"INT goes low under minimal" is not accompanied by reports.** All three minimal runs have `reports` 0,
+   and `int=0` appears only 0–2 times in 17/13/24 heartbeats. The first byte of `0x10308` is always `0x00`.
+   ⇒ The `int` level is **not** the criterion for "is there a report"; the first-byte criterion at `brl_hw.c:1188` is.
+2. **Neither minimal nor the full flow ever actually ran in "coordinate mode".** minimal lacks `0x90/0x00` (skipped at `patch:4487`),
+   the full flow does `CFG-RESET` (`patch:4438`).
 
-所以"minimal 能中断、完整流程不能"这个对比，**其前提不成立**：两者都不能。
-差别只是 minimal 少了 config 写入与硬复位，所以它的失败发生在更早的 `0x90/0x81` 那一步。
+So the comparison "minimal can interrupt, the full flow cannot" **does not hold**: neither can.
+The only difference is that minimal skips the config write and the hard reset, so its failure happens earlier, at `0x90/0x81`.
 
-> `int=0` 的正确解读：它是「芯片把 INT 拉低过」的电平采样，可能来自上电/复位后的瞬态、
-> 也可能来自 rawdata 模式下的帧同步，但都不是 `event & 0x80` 的坐标报告。
-> 「推测」：`0x90/0x81` 之后芯片在 rawdata 帧周期里会短暂拉低 INT，这解释了 `int=0` 的零星出现。
+> Correct reading of `int=0`: it is a level sample of "the chip pulled INT low at some point", possibly from a transient after power-on/reset,
+> possibly from frame sync in rawdata mode, but none of it is a coordinate report with `event & 0x80`.
+> ("Inference": after `0x90/0x81` the chip briefly pulls INT low during rawdata frame periods, which explains the sporadic `int=0`.)
 
 ---
 
-## 5. 最可能的根因（三条，均有原文证据）
+## 5. Most likely root causes (three, all with source evidence)
 
-### 根因 1（两条路径共有）：启动就 `0x90/0x81` 进 rawdata，而 minimal 从不回坐标模式
+### Root cause 1 (common to both paths): `0x90/0x81` into rawdata at startup, and minimal never returns to coordinate mode
 
-- 官方只把 `0x90/0x81` 当**测试模式入口**用，且 `exit:` 无条件补 `0x90/0x00`（`brl_hw.c:1348-1351`）。
-- 我们 `patch:4100-4152` 在启动路径无条件发 `0x90/0x81`（**无 minimal 守卫**）。
-- minimal 的 `0x90/0x00` 被 `patch:4487` 跳掉 → 三个 minimal 日志 `CMD-FIX ack=80` 且 `COORD-MODE=0`。
-- 完整流程虽然发了 `0x90/0x00`（`patch:4492`），但在此之前先做了 `CFG-RESET` 硬复位。
-- **这条同时解释了两个现象**：minimal 为什么 `reports=0`，以及完整流程为什么也没有报告。
-- 硬证据：`brl_hw.c:1313`（唯一的 `0x81` 调用点）+ `:1348-1351`（强制配对退出）+ `patch:4487`（唯一跳过点）。
+- The official driver uses `0x90/0x81` only as a **test-mode entry**, and `exit:` unconditionally adds `0x90/0x00` (`brl_hw.c:1348-1351`).
+- Our `patch:4100-4152` sends `0x90/0x81` unconditionally on the startup path (**no minimal guard**).
+- minimal's `0x90/0x00` is skipped by `patch:4487` → all three minimal logs show `CMD-FIX ack=80` and `COORD-MODE=0`.
+- The full flow does send `0x90/0x00` (`patch:4492`), but only after doing the `CFG-RESET` hard reset.
+- **This explains both observations at once**: why minimal has `reports=0`, and why the full flow has no reports either.
+- Hard evidence: `brl_hw.c:1313` (the only `0x81` call site) + `:1348-1351` (mandatory paired exit) + `patch:4487` (the only skip point).
 
-### 根因 2（完整流程独有）：config 之后做了一次官方从不做的硬复位，作废刚写进 RAM 的 config
+### Root cause 2 (full flow only): a hard reset after config that the official driver never does, voiding the config just written to RAM
 
-- 官方 `brl_send_config()` 之后的全部动作 = `msleep(100)`（`brl_hw.c:553-556`）。
-- 我们 `patch:4438-4442` 硬复位、`:4444-4456` 只补 `0xC900`（D 上官方不碰的寄存器，`brl_hw.c:59-61`）。
-- config 写在 `0x1205c`（**RAM**，`brl_hw.c:520`），硬复位后固件从 flash 重载，1488 字节全废。
-  这是硬事实。
-- 附带的次要风险：复位后我们没有 `dev_confirm`。「推测」芯片可能停在 ROM。
-- 数据旁证：跑过 `CFG-RESET` 的 `130708 / 191415` 两次 `int` 全程为高（完整表见 §4）；样本少，仅旁证。
+- The entire action after the official `brl_send_config()` = `msleep(100)` (`brl_hw.c:553-556`).
+- Ours: `patch:4438-4442` hard reset, `:4444-4456` only re-adds `0xC900` (a register the official driver does not touch on D, `brl_hw.c:59-61`).
+- config is written to `0x1205c` (**RAM**, `brl_hw.c:520`); after a hard reset the firmware reloads from flash and all 1488 bytes are void.
+  This is a hard fact.
+- Attendant secondary risk: we do no `dev_confirm` after the reset. ("Inference": the chip may be stuck in ROM.)
+- Corroborating data: the two runs that performed `CFG-RESET`, `130708 / 191415`, have `int` high for the whole run (full table in §4); few samples, corroboration only.
 
-### 根因 3（完整流程独有）：只查 `ack` 不查 `state`，`CFG-EXIT` 的"已应用"从未被证实
+### Root cause 3 (full flow only): only `ack` is checked, never `state`, so `CFG-EXIT`'s "applied" was never confirmed
 
-- 官方 `wait_cmd_status()` 读 `cmd_ack.state == 0x80`（`brl_hw.c:461`），START/WRITE/EXIT 后各等一次，
-  最长 400 ms（`:448,466`）。
-- 我们 5 处判据全是 `ack[1] == 0x80`（`patch:4144/4189/4397/4410/4500`）。
-- 后果：无法确认固件是否离开了"接收/处理 config"分支。与 `0x10308` 首字节恒 `0x00`
-  （`brl_hw.c:1188` 正是官方"无报告"判据）吻合。
+- The official `wait_cmd_status()` reads `cmd_ack.state == 0x80` (`brl_hw.c:461`), once after each of START/WRITE/EXIT,
+  up to 400 ms (`:448,466`).
+- All 5 of our checks are `ack[1] == 0x80` (`patch:4144/4189/4397/4410/4500`).
+- Consequence: we cannot confirm whether the firmware left the "receiving/processing config" branch. That is consistent with the first byte of `0x10308` being constantly `0x00`
+  (and `brl_hw.c:1188` is precisely the official "no report" criterion).
 
-### 排除项（有证据，不必再查）
+### Ruled out (there is evidence; no need to look again)
 
-| 说法 | 排除依据 |
+| claim | basis for ruling it out |
 |---|---|
-| "必须下发 config 才会扫描" | 主线 `mainline:728-805` 零命令零 config 即可工作；`mainline:14-24` 明言只处理已烧好固件的 multitouch |
-| "minimal 跳过全部命令、所以命令无害" | **前提错误**：三个 minimal 运行都有 `CMD-FIX 0x90/0x81 ack=80` 与 `CFG-START ack=80`（`usblog:101548/758-761`、`115745/758-761`、`181651/738-741`），因为 `patch:4100-4152`、`patch:4164-4195` 不在 minimal 守卫内 |
-| "`dev_confirm` 有害" | minimal 跳过它仍能读版本/IC_INFO 并出现 `int=0`；且官方把它列为上电必做（`brl_hw.c:236`） |
-| "config 地址写错" | 已在 `patch:4363` 用 `fw_buffer_addr`；日志 `CFG-DL wrote=1488/1488 bad=0` |
-| "config 内容不对" | 本地 `goodix_cfg_group_m11a.bin` 按 `goodix_cfg_bin.c:45-98` 解析：`pkg_len=1609`，`head=56+65=121`，body 起点 `18+121=139`、长 1488，与 `patch:4215` 的 `k60_cfg[1488]` **逐字节同源**；body 内嵌 `goodix_config_head` 面板名 `NM`、`fw_pid=9916R`、`fw_vid=05 80 02 63`、`cfg_id=0x640fdf7d`、`cfg_len=1424`、`cfg_num=66`、校验和 `0x08d3` 自校验通过 |
-| "misc 偏移错" | 已由 head=8/point=8 交叉命中（本任务不复核） |
-| "INT 处理方式错" | 官方 DT 电平低触发（`core.c:1307`），轮询电平等价；`hakios.goodix.c:1525` 真机可用 |
+| "config must be downloaded before it scans" | mainline `mainline:728-805` works with zero commands and zero config; `mainline:14-24` states outright that it only handles multitouch whose firmware is already flashed |
+| "minimal skips all commands, so the commands are harmless" | **the premise is wrong**: all three minimal runs carry `CMD-FIX 0x90/0x81 ack=80` and `CFG-START ack=80` (`usblog:101548/758-761`, `115745/758-761`, `181651/738-741`), because `patch:4100-4152` and `patch:4164-4195` are outside the minimal guard |
+| "`dev_confirm` is harmful" | minimal skips it and can still read version/IC_INFO and show `int=0`; and the official driver lists it as mandatory at power-on (`brl_hw.c:236`) |
+| "the config address is wrong" | `patch:4363` already uses `fw_buffer_addr`; log `CFG-DL wrote=1488/1488 bad=0` |
+| "the config content is wrong" | local `goodix_cfg_group_m11a.bin` parsed per `goodix_cfg_bin.c:45-98`: `pkg_len=1609`, `head=56+65=121`, body starts at `18+121=139` and is 1488 long, **byte-for-byte the same source** as `k60_cfg[1488]` in `patch:4215`; the body-embedded `goodix_config_head` carries panel name `NM`, `fw_pid=9916R`, `fw_vid=05 80 02 63`, `cfg_id=0x640fdf7d`, `cfg_len=1424`, `cfg_num=66`, checksum `0x08d3` self-check passes |
+| "the misc offsets are wrong" | already cross-confirmed by head=8/point=8 (not re-checked in this task) |
+| "the INT handling is wrong" | the official DT uses level-low trigger (`core.c:1307`); polling the level is equivalent; `hakios.goodix.c:1525` works on a real device |
 
 ---
 
-## 6. 修复顺序（按根因，不动其它代码）
+## 6. Fix order (by root cause, without touching other code)
 
-按「先让芯片进入官方定义的扫描状态」排序，前三条是**状态**层面的，不做完它们，
-后面调什么都不会出报告。
+Ordered by "get the chip into the official scanning state first"; the first three are at the **state** level, and until they are done,
+no amount of tuning downstream will produce a report.
 
-1. **把 `0x90/0x81` 从启动路径彻底删掉**（`patch:4100-4152`）。启动时官方从不让芯片进 rawdata；
-   依据 `brl_hw.c:1313`（唯一调用点在容值测试）+ `:1348-1351`（强制配对退出）。
-   删掉后 minimal 与完整流程都会回到"上电即在坐标模式"的官方初始态。
-2. **删掉 `CFG-RESET` 硬复位整段**（`patch:4432-4456`）。官方 config 后只有 `msleep(100)`（`brl_hw.c:553-556`）；
-   这段会把刚写进 `0x1205c`（RAM，`:520`）的 1488 字节 config 全部作废。
-3. **把 5 处 ack 判据改成两段式**：先 `ack==0x80`（`brl_hw.c:398`），再轮询 `state==0x80`
-   （`brl_hw.c:450-472`，最多 20 次 × 20 ms = 400 ms，`:448`）。
-   这是唯一能证明「固件已应用 config」的官方判据。
-4. **`0xC900` 在 Berlin-D 上不要写**（`patch:2888-2911`），依据 `brl_hw.c:59-61`。
-5. **加 `config_id` 相等则整段跳过**（`core.c:2081-2085`）：先打印 `ic_info.version.config_id`
-   （`goodix_ic_info_version` 第 5 字节起 u32，`core.h:146-158`）与本地 `0x640fdf7d` 比对。
-6. 命令帧写满 16 字节（`brl_hw.c:382` vs `patch:4133` 的 8 字节）。
-7. 若要贴近官方时序，把 ack 后的"读到即走"改成官方那样固定 `msleep(40)`（`brl_hw.c:399`）。
+1. **Delete `0x90/0x81` from the startup path entirely** (`patch:4100-4152`). At startup the official driver never lets the chip enter rawdata;
+   basis `brl_hw.c:1313` (only call site is the capacitance test) + `:1348-1351` (mandatory paired exit).
+   Once deleted, both minimal and the full flow return to the official initial state of "powered on, therefore in coordinate mode".
+2. **Delete the whole `CFG-RESET` hard reset block** (`patch:4432-4456`). After the official config there is only `msleep(100)` (`brl_hw.c:553-556`);
+   this block voids all 1488 bytes of config just written to `0x1205c` (RAM, `:520`).
+3. **Turn the 5 ack checks into two-stage checks**: first `ack==0x80` (`brl_hw.c:398`), then poll `state==0x80`
+   (`brl_hw.c:450-472`, at most 20 × 20 ms = 400 ms, `:448`).
+   This is the only official criterion that can prove "the firmware has applied config".
+4. **Do not write `0xC900` on Berlin-D** (`patch:2888-2911`), basis `brl_hw.c:59-61`.
+5. **Add the "skip the whole block when `config_id` is equal" check** (`core.c:2081-2085`): first print `ic_info.version.config_id`
+   (a u32 starting at byte 5 of `goodix_ic_info_version`, `core.h:146-158`) and compare it with the local `0x640fdf7d`.
+6. Write command frames as a full 16 bytes (`brl_hw.c:382` vs the 8 bytes of `patch:4133`).
+7. If you want to match the official timing, change the "read it and go" after ack into the official fixed `msleep(40)` (`brl_hw.c:399`).
 
-> 验证只看一个判据：**`0x10308` 首字节是否出现非 `0x00`**。
-> 那就是官方自己的"有报告"判据（`brl_hw.c:1188`）。不要再用 INT 电平当成功标志——§4 已证明它不可靠。
+> Verification watches one criterion only: **does the first byte of `0x10308` become something other than `0x00`**.
+> That is the official driver's own "there is a report" criterion (`brl_hw.c:1188`). Stop using the INT level as a success flag — §4 has already shown it is unreliable.

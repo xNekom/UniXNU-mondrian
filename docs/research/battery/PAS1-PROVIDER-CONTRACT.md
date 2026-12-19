@@ -1,10 +1,10 @@
-# PAS1 provider 五阶段调用契约
+# PAS1 provider five-stage call contract
 
-> 2026-11-15；本分支已实现可注入的五阶段编排和持久 owner wrapper，宿主覆盖 77 个场景。真实 carrier、SCM/PAS、资源及硬件互斥后端未安装；未证明 PAS1、GLINK、电池、充电或音频可用。0619 仅留分支，不并 main。
+> 2026-11-15; this branch implements the injectable five-stage orchestration and the persistent owner wrapper, with host coverage of 77 scenarios. The real carrier, SCM/PAS, resource and hardware-exclusion backends are not installed; PAS1, GLINK, battery, charging and audio are not proven working. 0619 stays on a branch only and does not merge into main.
 
-源码以 [K60AdspOwnerStages.h](../../../drivers/PongPower/K60AdspOwnerStages.h)、[五阶段实现](../../../drivers/PongPower/K60AdspOwnerStages.c)、[持久 wrapper](../../../drivers/PongPower/K60AdspOwner.c) 和 [runtime](../../../drivers/PongPower/K60HandoffRuntime.cpp) 为准。调用点见 [INTEGRATION-ORDER.md](INTEGRATION-ORDER.md)，台账见 [HANDOFF-PUBLISH.md](HANDOFF-PUBLISH.md)。
+The source of truth is [K60AdspOwnerStages.h](../../../drivers/PongPower/K60AdspOwnerStages.h), the [five-stage implementation](../../../drivers/PongPower/K60AdspOwnerStages.c), the [persistent wrapper](../../../drivers/PongPower/K60AdspOwner.c) and the [runtime](../../../drivers/PongPower/K60HandoffRuntime.cpp). Call sites are in [INTEGRATION-ORDER.md](INTEGRATION-ORDER.md); the record is in [HANDOFF-PUBLISH.md](HANDOFF-PUBLISH.md).
 
-## 入口、参数与返回
+## Entry points, arguments and returns
 
 ~~~c
 int k60_owner_claim(K60OwnerSession *session,
@@ -27,33 +27,33 @@ int k60_adsp_owner_publish(const K60AdspOwnerLease *lease,
     const K60OwnerPublishOps *ops, void *context);
 ~~~
 
-Session 一次清零，之后不复制、不重置 live 状态；只有 API 可改动它。config/ops 在 claim 中复制，context、reader 缓冲、metadata 和排他 cookie 必须具有持久生命周期并满足不重叠约束。生产 wrapper 使用静态 session，不依赖 runtime 的栈上 lease。API 以非阻塞 CAS 串行化；重入/并发调用拒绝，忙时 abort 不介入。软件 gate 不等于 TCSR，也不代替真实平台排他所有权。
+A Session is zeroed once and is not copied afterwards, and its live state is not reset; only the API may modify it. config/ops are copied in claim; context, reader buffers, metadata and the exclusive cookie must have persistent lifetime and satisfy the non-overlap constraints. The production wrapper uses a static session and does not depend on the runtime's stack lease. The API serialises with a non-blocking CAS; reentrant/concurrent calls are refused, and abort does not step in while busy. A software gate is not TCSR and does not replace real platform exclusive ownership.
 
-| 阶段 | 执行条件和行为 | 返回及后置条件 | 宿主测试 |
+| Stage | Preconditions and behaviour | Return and postconditions | Host test |
 |---|---|---|---|
-| 1 k60_owner_claim | Empty；核对本板配置和完整 ops/version/sizeof，available 必须为 1；reader pin 固件并完成真实 MDT 解析，再取得非零当前启动 epoch/cookie、资源和 stopped/live 证明，之后才 map SMEM、短暂探测 TCSR。 | 成功 0，Claimed；不分配 FIFO，不返回 lease。缺依赖/错误几何/忙 mutex 为 -1000。失败取得的锁不会多解锁；映射基址须 8 字节对齐、大小精确。 | [claim](../../../scripts/tests/test-k60-owner-claim.c)：17 场景 |
-| 2 k60_owner_prepare_pas1 | Claimed 且 live/stopped；在短 TCSR 内发现 host0/ADSP2 partition，拒绝既有 478/479/480，分配精确 32/4096/4096 字节 fresh host items；不创建远端 443。 | 成功 0，Prepared；只增加真实 FreshHostFifos 依据。失败 -1000。部分 allocator 改动不回滚、不当作可重试 fresh 状态。 | [prepare](../../../scripts/tests/test-k60-owner-prepare.c)：11 场景 |
-| 3 k60_owner_auth_and_start | Prepared、排他且 PAS stopped；一次 INIT_IMAGE(header+hash metadata) → 可重定位时 MEM_SETUP(物理 region/span) → 每段 COPY/BSS/CACHE → AUTH_AND_RESET。reader bytes 必须一直被 pin。 | 成功 0，Started，才设置 public Authenticated bit0；仍无 lease。失败 -1000，无有效 lease；AUTH 已尝试则 shutdown 后独立确认 stopped，不能确认时 Poisoned 并保留资源。 | [auth](../../../scripts/tests/test-k60-owner-auth.c)：12 场景 |
-| 4 k60_owner_build_handoff | Started 且 public facts 精确 15；plan.required 精确 15、epoch 匹配。ready callback 后短锁发现 partition/真实 443/全零 descriptor/精确 items，解锁重验 live；最终短锁只 build_existing+self-parse，再解锁核对 offsets/epoch/restart。 | 成功 0，Built，才产生 native lease 并设置内部 build/self-parse bit1。required=14 返回 -47；缺 partition -45，不写 /chosen；其余见下表。 | [build](../../../scripts/tests/test-k60-owner-build.c)：15 场景 |
-| 5 k60_owner_publish | Built；/chosen registry root 就绪、无已有属性、owner live；再次 ready/restart、自解析同一 blob/epoch，再调用原子 no-clobber commit。root 不是已挂载 rootfs。 | 成功 0，Published，当前启动 epoch 的 104 字节记录已提交；没有成功后的 release 路径。已有属性 -41，root 不就绪 -43；commit 失败 -48。 | [publish](../../../scripts/tests/test-k60-owner-publish.c)：22 场景 |
+| 1 k60_owner_claim | Empty; checks this board's configuration and the complete ops/version/sizeof, with available required to be 1; the reader pins the firmware and completes the real MDT parse, then a nonzero current-boot epoch/cookie, the resources and the stopped/live proofs are obtained, and only then is SMEM mapped and TCSR probed briefly. | Success 0, Claimed; no FIFO is allocated and no lease is returned. Missing dependency / wrong geometry / busy mutex give -1000. A failed call does not unlock more than it took; the mapping base must be 8-byte aligned with an exact size. | [claim](../../../scripts/tests/test-k60-owner-claim.c): 17 scenarios |
+| 2 k60_owner_prepare_pas1 | Claimed and live/stopped; under a short TCSR section it discovers the host0/ADSP2 partition, rejects the existing 478/479/480 and allocates exactly 32/4096/4096 bytes of fresh host items; it never creates remote 443. | Success 0, Prepared; it only adds real FreshHostFifos grounds. Failure -1000. Partial allocator changes are not rolled back and are not treated as retryable fresh state. | [prepare](../../../scripts/tests/test-k60-owner-prepare.c): 11 scenarios |
+| 3 k60_owner_auth_and_start | Prepared, exclusive and PAS stopped; one INIT_IMAGE(header+hash metadata) → MEM_SETUP(physical region/span) when relocatable → COPY/BSS/CACHE per segment → AUTH_AND_RESET. reader bytes must stay pinned throughout. | Success 0, Started, and only then is the public Authenticated bit0 set; there is still no lease. Failure -1000, no valid lease; if AUTH was attempted, shutdown is followed by independent confirmation of stopped, and when that cannot be confirmed the state goes Poisoned and resources are retained. | [auth](../../../scripts/tests/test-k60-owner-auth.c): 12 scenarios |
+| 4 k60_owner_build_handoff | Started with public facts exactly 15; plan.required exactly 15 and epoch matching. After the ready callback a short lock discovers partition/real 443/all-zero descriptor/exact items, then unlocks to revalidate live; the final short lock only build_existing+self-parse, then unlocks again to check offsets/epoch/restart. | Success 0, Built, and only then does the native lease exist and the internal build/self-parse bit1 get set. required=14 returns -47; missing partition -45, without writing /chosen; the rest is in the table below. | [build](../../../scripts/tests/test-k60-owner-build.c): 15 scenarios |
+| 5 k60_owner_publish | Built; the /chosen registry root is ready, no property exists yet, the owner is live; ready/restart are checked again, the same blob/epoch is self-parsed, and then the atomic no-clobber commit is called. The root is not a mounted rootfs. | Success 0, Published; the 104-byte record of the current boot epoch is committed; there is no release path after success. Existing property -41, root not ready -43; commit failure -48. | [publish](../../../scripts/tests/test-k60-owner-publish.c): 22 scenarios |
 
-阶段诊断格式为 K60ADSP owner stage=%d rc=%d。日志及 report observer 在 TCSR 释放后执行；report 不得重新进入硬件事务。忙时 API gate 的拒绝不进入阶段主体。无效/陈旧阶段入口拒绝而不拆除已有 Built/Published 状态。
+The stage diagnostic format is K60ADSP owner stage=%d rc=%d. Logging and the report observer run after TCSR release; a report must not re-enter a hardware transaction. A refusal by the API gate while busy does not enter the stage body. Invalid or stale stage entries are refused without dismantling an existing Built/Published state.
 
-## 注入后端与 Lead-owned carrier
+## Injected backends and the Lead-owned carrier
 
-K60OwnerOps version=1，bytes=sizeof(K60OwnerOps)。除 available/stopped/live 必须精确返回 1 表示已证明的事实外，返回 int 的回调以 0 成功、非零失败；锁忙不可冒充成功。失败的 acquisition callback 必须自行事务性清理，不得把部分资源隐藏在失败返回中。
+K60OwnerOps is version=1 with bytes=sizeof(K60OwnerOps). Except for available/stopped/live, which must return exactly 1 to denote a proven fact, int-returning callbacks succeed with 0 and fail with anything nonzero; a busy lock cannot masquerade as success. A failed acquisition callback must clean up transactionally by itself and must not hide partial resources inside a failure return.
 
-| 注入组 | 接口与义务 |
+| Injection group | Interface and obligation |
 |---|---|
-| 准备状态 | available(context, config) 无副作用，覆盖 SCM、投票、reset/exclusion 及 carrier 可用性；不是“DSP 正在运行”的别名。未就绪必须先于任何 SMEM/TCSR map/访问返回。 |
-| 固件 | image_reader(context, image) 由 Lead 提供；成功须给非空 handle、MDT、可写且不别名的 metadata/capacity，以及所需 piece callback/context。MDT 和全部 .bNN 稳定、不可变并 pin 至 image_close；必须覆盖实际 load，而非只覆盖 parser 调用。失败 transactional。 |
-| 持续排他 | exclusive(context, config, &epoch, &cookie) 返回真实非零 cookie/当前启动 epoch；resources(context,cookie) 保留 power/XO/interconnect。live(context,cookie,epoch) 只读、非阻塞，绑定同一配置/几何/启动。禁止 reset/restart、并行 GLINK worker、掉票或 token 过期跨越解锁窗口。 |
-| stopped 与映射 | stopped(context,cookie) 独立证明 PAS stopped；未知/正在运行拒绝 takeover。map_smem(context,config,&smem) 只在上述依赖和 stopped 证明后执行；返回精确 0x200000 大小、8 字节对齐映射。lock/unlock 是真实 TCSR 短锁，不是长期软件 lease。 |
-| PAS/装载 | init_image(context,metadata,bytes)、mem_setup(context,base,span)、load(context,destination,bytes,copy_bytes,zero_bytes)、auth_and_reset(context)、shutdown(context)。load 必须写入规划的 ADSP 物理区域并完成 BSS 清零及 cache 同步，AUTH 之前全部完成；不能仅处理 host 缓冲就声称装载。安全后端负责 SCM 串行化、interrupted resume/busy 处理、coherent metadata 和有界事务。 |
-| ready | ready(context,config,smem,&bytes,&restart) 有界等待真实 slave-kernel；每次 discovery 自己取得/释放短 TCSR，sleep 只在解锁后。要求 state&2 且 !(state&1)，保持 restart 一致；不能创建 443 或伪造 ready。具体时限由未来平台后端落实，本轮未安装硬件 polling 实现。 |
-| registry | K60OwnerPublishOps 的 root_ready(context)、exists(context)、commit(context,blob,bytes)；commit 原子无覆盖且失败不得先写属性。runtime 先分配 OSData，commit 内 append/self-parse 后 runPropertyAction 检查/设置。 |
+| readiness state | available(context, config) has no side effects and covers SCM, votes, reset/exclusion and carrier availability; it is not an alias for "the DSP is running". Not-ready must return before any SMEM/TCSR map or access. |
+| firmware | image_reader(context, image) is supplied by the Lead; success must give a non-null handle, the MDT, writable and non-aliasing metadata/capacity, and the required piece callback/context. The MDT and all .bNN are stable, immutable and pinned until image_close; the pin must cover the actual load, not just the parser call. Failure is transactional. |
+| continuous exclusion | exclusive(context, config, &epoch, &cookie) returns a real nonzero cookie/current-boot epoch; resources(context,cookie) retains power/XO/interconnect. live(context,cookie,epoch) is read-only and non-blocking, bound to the same configuration/geometry/boot. Reset/restart, a parallel GLINK worker, dropped votes and token expiry must not span an unlock window. |
+| stopped and mapping | stopped(context,cookie) independently proves PAS stopped; unknown/running refuses takeover. map_smem(context,config,&smem) runs only after the dependencies above and the stopped proof; it returns an exactly 0x200000-byte, 8-byte aligned mapping. lock/unlock are real short TCSR locks, not a long-lived software lease. |
+| PAS/load | init_image(context,metadata,bytes), mem_setup(context,base,span), load(context,destination,bytes,copy_bytes,zero_bytes), auth_and_reset(context), shutdown(context). load must write the planned physical ADSP region and complete the BSS zeroing and cache synchronisation before AUTH; handling only a host buffer does not count as a load. The secure backend owns SCM serialisation, interrupted resume/busy handling, coherent metadata and bounded transactions. |
+| ready | ready(context,config,smem,&bytes,&restart) waits for the real slave-kernel with a bound; each discovery takes and releases its own short TCSR, and sleep happens only after unlocking. It requires state&2 and !(state&1) and keeps restart consistent; it must not create 443 or fake ready. The concrete time limit is left to the future platform backend; no hardware polling implementation was installed this round. |
+| registry | K60OwnerPublishOps' root_ready(context), exists(context), commit(context,blob,bytes); commit is atomic and no-clobber, and a failure must not have written the property first. The runtime allocates the OSData first, and inside commit it appends/self-parses and then runPropertyAction checks/sets. |
 
-未自动安装旧 K60AdspPas/K60AdspBoot 的 raw SMC 路径：其一次调用不能提供完整 SCM 事务、coherence、资源或 stopped 证明，旧 AUTH-before-INIT 顺序也未复用。真实后端仍由 Lead/ADSP 接入，测试 fake 不安装到生产入口。
+The old raw SMC path of K60AdspPas/K60AdspBoot is not installed automatically: one call of it cannot provide a complete SCM transaction, coherence, resource or stopped proof, and its old AUTH-before-INIT order is not reused either. The real backend is still wired in by the Lead/ADSP, and test fakes are not installed at the production entry.
 
 ## Bounded image-reader implementation
 
@@ -65,42 +65,42 @@ Configure a persistent K60AdspOwnerReader with a validated source and disjoint w
 
 Stage3 calls k60_adsp_image_segment to reborrow the exact indexed piece or bounded contained source; BSS-only segment24 returns NULL/0 and still runs the zero/load callback. Stage4 build_handoff never reads firmware under final TCSR. Legacy fixed-address k60_adsp_copy is not used for relocated owner loads. FAT mode is explicit and requires bounded pre-mapped contiguous file storage, not late Data I/O. The owner-reader linked binding may use the legacy pre-mapped FAT hook only for an absent carrier; a present malformed blob fails -7/-8 without fallback. No owner_install call exists before first acquire. The hook only reuses an already-ready reader; the later old probe is excluded by the startup claim and cannot prepare FAT for the early owner. Lead's build-strict/archive/manifest/link integration and platform backend installation remain separate; see [carrier ABI](PAS1-PROVIDER-CARRIER.md#implemented-reader-boundary).
 
-## 公共 flags 与内部完成位
+## Public flags and internal completion bits
 
-K60AdspOwnerLease 保持 uint32_t version, bytes, flags, epoch 加 void *token；version=1、bytes 使用 native sizeof。104 字节 little-endian wire record 的 epoch 是 64 位，不能直接序列化 native struct。
+K60AdspOwnerLease keeps uint32_t version, bytes, flags, epoch plus void *token; version=1, and bytes uses the native sizeof. The epoch of the 104-byte little-endian wire record is 64-bit, so the native struct cannot be serialised directly.
 
-| mask | 固定语义 |
+| mask | Fixed meaning |
 |---|---|
-| 公共 flags bit0/bit1/bit2/bit3 | Authenticated / ResourcesHeld / GlinkExclusive / FreshHostFifos；精确合计 15，各项来自对应成功事件。bit1 始终是 ResourcesHeld。 |
-| session.completed | Claim=1、Build/self-parse=2、Prepare=4、Auth=8、Publish=16；仅软件内部进度，绝不转换为公共硬件事实。 |
-| epoch / token | 非零当前启动 epoch，绑定 cookie、板级配置和 items；native token 指向持久 session。revalidate 同时验证真实 backend live，不能仅凭非空地址或数字 15 授权。 |
+| public flags bit0/bit1/bit2/bit3 | Authenticated / ResourcesHeld / GlinkExclusive / FreshHostFifos; exactly 15 in total, each from its own success event. bit1 is always ResourcesHeld. |
+| session.completed | Claim=1, Build/self-parse=2, Prepare=4, Auth=8, Publish=16; software-internal progress only, never converted into a public hardware fact. |
+| epoch / token | The nonzero current-boot epoch, bound to the cookie, the board configuration and the items; the native token points at the persistent session. revalidate also verifies the real backend live; a non-null address or the number 15 alone does not authorise. |
 
-固定板级输入为 SMEM 0x80900000/0x200000、ADSP 0x9fd00000/0x3100000、mutex 0x1f4100c、IPCC 0xed18000、remote PID2、client3/signal0、478/479/480/443、protocol1；runtime 在 provider 有副作用之前拒绝 XNU RAM 重叠。没有另取旧 carveout 或合成 epoch。
+The fixed board inputs are SMEM 0x80900000/0x200000, ADSP 0x9fd00000/0x3100000, mutex 0x1f4100c, IPCC 0xed18000, remote PID2, client3/signal0, 478/479/480/443, protocol1; the runtime refuses XNU RAM overlap before the provider has any side effect. No old carveout was taken again and no epoch was synthesised.
 
-## 锁、失败和终态
+## Locks, failures and terminal states
 
-逻辑软件 lease 覆盖阶段 2–4 及阶段 5 的 commit；不能在阶段间释放 votes/exclusion。短 TCSR 分别保护 stopped allocation、SMEM discovery 及最终序列化。最终区间只执行 k60_handoff_build_existing()+k60_adsp_handoff_parse()，不执行 PAS/owner callback、OSData/registry 操作、sleep 或日志。builder 自身不锁，不能外层预持同一个不可重入锁调用阶段 API，也不包裹旧 aggregate k60_handoff_publish()；旧 helper 保留单独宿主测试，runtime 不再通过它发布。
+The logical software lease covers stages 2–4 and the stage 5 commit; votes/exclusion cannot be released between stages. Short TCSR sections separately protect stopped allocation, SMEM discovery and the final serialisation. The final window executes only k60_handoff_build_existing()+k60_adsp_handoff_parse(), with no PAS/owner callback, OSData/registry operation, sleep or logging. The builder does not lock itself, so the stage API must not be called while the same non-reentrant lock is held outside, and it must not wrap the old aggregate k60_handoff_publish() either; the old helper keeps its own host test and the runtime no longer publishes through it.
 
-提交前经 fail()/abort 处理的事务失败会清除可用 lease；无效参数/缺少 callback、忙 gate 或陈旧阶段等入口拒绝不进入清理，保留已有 Built lease/resources。AUTH 已尝试时执行 shutdown 并独立证明 stopped；只有确认安全才 unmap → image_close → resources_release → exclusive_release，各已取得资源只释放一次。shutdown/stopped 不确定时进入 Poisoned，保留排他、votes、映射和 reader 状态，拒绝重试；不能宣称硬件已停止。未尝试 AUTH 也要求 stopped 证明后才释放。
+A transactional failure handled through fail()/abort before the commit clears the usable lease; entry refusals such as invalid arguments/missing callback, busy gate or stale stage do not enter cleanup and preserve an existing Built lease/resources. If AUTH was attempted, shutdown is performed and stopped is proven independently; only once that is confirmed is it unmap → image_close → resources_release → exclusive_release, with each acquired resource released exactly once. When shutdown/stopped is uncertain the state goes Poisoned, retaining exclusion, votes, the mapping and the reader state, and retries are refused; the hardware must not be claimed stopped. Even when AUTH was never attempted, a stopped proof is required before release.
 
-commit 与 Published 状态切换受同一非阻塞 API gate 保护；重入 abort/publish 不能在属性成功后撤销资源。Published 后 abort 是 no-op，资源/token 持续保留。新启动、DSP crash/reset 后的恢复协议未实现。
+The commit and the Published state transition are protected by the same non-blocking API gate; a reentrant abort/publish must not withdraw resources after the property succeeded. After Published, abort is a no-op and the resources/token are retained. The recovery protocol for a new boot or after a DSP crash/reset is not implemented.
 
-## 返回与可观察结果
+## Returns and observable results
 
-| 层/情况 | 结果 |
+| Layer/case | Result |
 |---|---|
-| 未安装 ops/image_reader 或平台不可用 | wrapper acquire 清零 lease，返回 -1000；尚未 SMEM/TCSR mapping。runtime 在前置检查通过时映射为 -42，不新增属性。 |
-| 阶段 1–3 失败 | -1000；阶段 4 的 lock/partition/dirty/build/ready 分别为 -44/-45/-46/-47/-43，owner 失效 -42。阶段 4 无 property callback，不能写 /chosen。 |
-| acquire 内阶段 4 失败 | acquire 保留其错误码；runtime 当前统一映射 acquire/revalidate 失败为 -42。日志 rc 取 acquire 结果，若 acquire=0 而 revalidate 失败可显示 rc=0，仍不是成功。 |
-| 阶段 5 | 无效参数 -40；已有属性/原子重复 race -41；初始 lease/live 检查失效 -42；root/ready/restart 不就绪 -43；最终 blob 自解析/epoch/live 复核失败 -47（该最终 live 失效也返回 -47）；其他 commit 失败 -48；成功 0。runtime 保留这些 publish 返回码。 |
-| 缺属性的一次性 consumer | consumer 在映射前返回 K60ConfigNoOwnership(-4)，不自动等待晚到属性；当前默认门控保持关闭。已有属性提前重复退出保持原值，不能证明其有效。 |
+| no ops/image_reader installed, or platform unavailable | wrapper acquire clears the lease and returns -1000; no SMEM/TCSR mapping has happened yet. The runtime maps it to -42 when the preflight passes, and adds no property. |
+| stage 1–3 failure | -1000; stage 4's lock/partition/dirty/build/ready are -44/-45/-46/-47/-43 respectively, owner invalid -42. Stage 4 has no property callback and cannot write /chosen. |
+| stage 4 failure inside acquire | acquire keeps its own error code; the runtime currently maps acquire/revalidate failures uniformly to -42. The logged rc is the acquire result, so acquire=0 with a failed revalidate can print rc=0 and is still not success. |
+| stage 5 | invalid arguments -40; existing property/atomic duplicate race -41; initial lease/live check failed -42; root/ready/restart not ready -43; final blob self-parse/epoch/live recheck failed -47 (a failed final live also returns -47); other commit failure -48; success 0. The runtime preserves these publish return codes. |
+| one-shot consumer with the property missing | the consumer returns K60ConfigNoOwnership(-4) before mapping and does not wait for a late property; the default gate currently stays closed. An existing property that is duplicated early exits keeping its original value, which does not prove it valid. |
 
-默认关闭门控仍是 PE_parse_boot_argn 成功且 unsigned 结果为 1；不是严格原始字符串匹配。裸参数/四字节截断 caveat 及 14 个 parser-stub dispatch 测试见集成顺序。未改 board 参数/白名单。
+The default-off gate is still PE_parse_boot_argn succeeding with an unsigned result of 1; it is not a strict raw-string match. The bare-argument / four-byte truncation caveat and the 14 parser-stub dispatch tests are in the integration order. No board argument or whitelist was changed.
 
-## 历史 owner 阶段检查与剩余阻塞
+## Historical owner-stage checks and remaining blockers
 
-五个宿主测试共 77 场景（17/11/12/15/22），使用 [共享 fixture](../../../scripts/tests/test-k60-owner-fixture.h) 注入 fake carrier/PAS/资源/registry，运行真实 MDT、SMEM allocator、build-existing、consumer parser 和持久 wrapper。覆盖 required14、缺 partition、AUTH 失败/Poisoned、错 epoch/token、重入/陈旧阶段、配置栈寿命、8 字节对齐、重复属性、root 未就绪及成功后不释放。它们验证编排和失败边界，不验证硬件。
+The five host tests total 77 scenarios (17/11/12/15/22) and use the [shared fixture](../../../scripts/tests/test-k60-owner-fixture.h) to inject a fake carrier/PAS/resources/registry while running the real MDT, SMEM allocator, build-existing, consumer parser and persistent wrapper. They cover required14, missing partition, AUTH failure/Poisoned, wrong epoch/token, reentrant/stale stages, configuration stack lifetime, 8-byte alignment, duplicate property, root not ready and no release after success. They verify orchestration and failure boundaries, not hardware.
 
-冻结生产载体 ABI 之前的历史 [run-k60-handoff-host.sh](../../../scripts/tests/run-k60-handoff-host.sh) 证据在 E:/k60-work/artifacts/adsp-owner-stages-20261115/final-host/host-tests.log。另有 49 publisher、10 builder、16 MDT、21 通知资格、27 单位转换、14 dispatch、5 个局部 patch sections fuzz0/3 canonical mirrors，以及 SDK 语法检查。该历史结果不替代冻结生产 ABI 的全套 host 证据；root 已核验当前生产 host suite exit0：owner77（17/11/12/15/22）、reader 五变体各31场景、blob 五ASSERT及各自负例，以及49publisher/10builder/16MDT/21notify/27battery/14dispatch/5sections/3mirrors全部通过。当前日志 [host-tests.log](E:/k60-work/artifacts/adsp-carrier-20261115/final/host-tests.log)，SHA256 `51bf1696ec950e112b29f92972e7e9f596c2a91180080e1c9ba79417921e22c1`；reader/stages/Boot arm64 SDK语法SHA256 `6d3b5f1cc1bfbfdca7ba3cb9172317bed19469f26b12defbfeba2afb4817055e`，runtime C++语法也通过。10项scoped检查通过（docs193/table/owner/secrets/battery/patch parse/diff/staged-diff/build片段/checker负例）；candidate与未修改HEAD的porting均为相同54项既有错误，新增0，非零门禁未豁免。不是完整 series 重放、整核链接、PAS1 认证或 GLINK 报文证明。
+The historical [run-k60-handoff-host.sh](../../../scripts/tests/run-k60-handoff-host.sh) evidence from before the production carrier ABI was frozen is in E:/k60-work/artifacts/adsp-owner-stages-20261115/final-host/host-tests.log. It also carries 49 publisher, 10 builder, 16 MDT, 21 notification-qualification, 27 unit-conversion, 14 dispatch and 5 local patch sections fuzz0/3 canonical mirrors, plus the SDK syntax checks. That historical result does not replace the full host evidence for the frozen production ABI; root verified the current production host suite at exit0: owner77 (17/11/12/15/22), five reader variants at 31 scenarios each, blob five ASSERTs with their own negative cases, and 49publisher/10builder/16MDT/21notify/27battery/14dispatch/5sections/3mirrors all passing. The current log is [host-tests.log](E:/k60-work/artifacts/adsp-carrier-20261115/final/host-tests.log), SHA256 `51bf1696ec950e112b29f92972e7e9f596c2a91180080e1c9ba79417921e22c1`; reader/stages/Boot arm64 SDK syntax SHA256 `6d3b5f1cc1bfbfdca7ba3cb9172317bed19469f26b12defbfeba2afb4817055e`, and the runtime C++ syntax passes as well. Ten scoped checks pass (docs193/table/owner/secrets/battery/patch parse/diff/staged-diff/build fragment/checker negative cases); candidate and unmodified-HEAD porting both report the same 54 existing errors, 0 introduced, and the nonzero gate is not waived. This is not a full series replay, a whole-kernel link, PAS1 authentication or a GLINK message proof.
 
-五阶段实现替代了“只有缺省 stub”的软件缺口；生产后端和 Lead-owned carrier 仍未安装，battery/audio/charger 的真实 PAS1/GLINK 共享阻塞未解除。verify/local_verified/device 维持 false；未执行内核/镜像构建、设备、boot 或串口操作。编号仍为 thermal0617、springboard0618、本线 handoff0619；本轮 builder 精确 required=15 的变更另有新 patch hash，不能沿用重编号时旧 hash。
+The five-stage implementation replaces the software gap that was "nothing but a default stub"; the production backend and the Lead-owned carrier are still uninstalled, so the real PAS1/GLINK blocker shared by battery/audio/charger is not lifted. verify/local_verified/device stay false; no kernel/image build, device, boot or serial-port operation was performed. The numbering is still thermal0617, springboard0618, this line's handoff0619; this round's builder change to exactly required=15 carries a new patch hash, so the old hash from the renumbering cannot be reused.

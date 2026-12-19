@@ -1,18 +1,18 @@
-# 移植现状与变更记录
+# Porting status and change log
 
-> 本文件收纳 README 里的详细状态表与阶段性变更摘要。
-> README 只保留设备身份、八步进度、仓库结构与构建入口。
+> This file holds the detailed status tables and the per-stage change summaries that used to sit in the README.
+> The README keeps only device identity, eight-step progress, repository layout and build entry points.
 
-本轮更新时间：2026-11-16
+Updated this round: 2026-11-16
 
 ---
 
-> 本文件里的 SHA 是**已完成工作的取用记录**，每条都带取用日期。
-> 待办与计划里不写死上游 SHA（★37 / HR-72）——上游每小时都在推进，
-> 写死的 SHA 第二天就过时。查最新状态用 `scripts/track-upstream-branches.py`。
+> The SHAs in this file are **the record of work already taken**, each with the date it was taken.
+> To-dos and plans never hard-code an upstream SHA (★37 / HR-72) — upstream moves every hour,
+> and a hard-coded SHA is stale by the next day. For the current state use `scripts/track-upstream-branches.py`.
 
 
-### 可刷镜像（2026-11-14 15:09，真机验证）
+### Flashable image (2026-11-14 15:09, verified on device)
 
 ```
 /mnt/e/k60-work/artifacts/touch-20261114a/boot.img
@@ -21,334 +21,365 @@ sha256 0b2003f45603449b28194e29def3302d84f1de508895581c0cd0417dcf9d88e9
 kernel c78a5cc93c3ec6e24de34a4a31e1b7639607fb45c2b024cb78b32753b8451b09
 ```
 
-这一版同时带 GPU addon（Metal 插件 51,278,451 B）、iOS `buttons` 节点与
-触摸坐标使能。上机日志 `E:\k60-work\evidence\usblog-20261114-150931\console.log`：
-3,870 行、SpringBoard 254、八条真实触点、四条 HID 派发、无 panic 标记。
-`MAIN-BASELINE.toml` 记在 `0143b46` 条目下；此后到 `143f3ff` 只改文档、
-门禁与测试脚本，内核输入逐字节不变。
+This build carries the GPU addon (Metal plugin 51,278,451 B), the iOS `buttons` node and
+the touch coordinate enable. On-device log `E:\k60-work\evidence\usblog-20261114-150931\console.log`:
+3,870 lines, SpringBoard 254, eight real touch points, four HID dispatches, no panic marker.
+`MAIN-BASELINE.toml` records it under the `0143b46` entry; from there up to `143f3ff` only docs,
+gates and test scripts changed, the kernel input is byte-identical.
 
-包含当天全部改动：
+Contains every change from that day:
 
-| 改动 | 日志判据 |
+| Change | Log criterion |
 |---|---|
-| 触摸 boot-option 握手 | `device confirm OK` / `FAILED` |
-| 触摸 SPI 模式选择 | `SPI mode select failed` |
-| 触摸 config 请求检测 | `chip requested a config` |
-| 触摸 config 下载 | `CFG-DL wrote=N/1488 bad=0` |
-| 触摸坐标使能 | `RAW-OFF ack=80` 后必须出现 `COORD-ON ack=80` |
-| 实体键逐条件诊断 | `Pong keys: missing <prop>` |
-| GPU 八条发布诊断 | `accelerator not published` / `publish skipped` |
-| UFS 三模式等待 | `native-ufs-wait` |
-| GPU 启动开关 | `pong_adreno_start=1` |
-| GPU Metal 开关 | `pong_metal=1` |
-| 音频 DT 节点 | `pong-audio`（九个待实测项写 0）|
+| touch boot-option handshake | `device confirm OK` / `FAILED` |
+| touch SPI mode select | `SPI mode select failed` |
+| touch config request detection | `chip requested a config` |
+| touch config download | `CFG-DL wrote=N/1488 bad=0` |
+| touch coordinate enable | `COORD-ON ack=80` must appear after `RAW-OFF ack=80` |
+| buttons per-condition diagnostics | `Pong keys: missing <prop>` |
+| GPU eight publish diagnostics | `accelerator not published` / `publish skipped` |
+| UFS three-mode wait | `native-ufs-wait` |
+| GPU startup switch | `pong_adreno_start=1` |
+| GPU Metal switch | `pong_metal=1` |
+| audio DT nodes | `pong-audio` (the nine items still to be measured are written 0) |
 
-> 上面这张表是 2026-11-12 那一版的判据。当前（2026-11-14）镜像为
-> `touch-20261114a`，内核 `c78a5cc9…`，223 个补丁，判据以
-> [`docs/research/touch/08-on-device.md`](../research/touch/08-on-device.md) 第 7 轮为准。
+> The table above is the criteria of the 2026-11-12 build. The current (2026-11-14) image is
+> `touch-20261114a`, kernel `c78a5cc9…`, 223 patches; the criteria are those of round 7 in
+> [`docs/research/touch/08-on-device.md`](../research/touch/08-on-device.md).
 
-**此前的最新镜像是 `boot-v15-20261108.img`（2026-11-11），不含以上任何一项。**
+**The previous newest image is `boot-v15-20261108.img` (2026-11-11) and carries none of the above.**
 
-## 一、硬件状态明细
+## 1. Hardware status detail
 
-| 项 | 状态 | 证据 |
+| Item | Status | Evidence |
 |---|---|---|
-| Boot chain（UEFI → UniXNU loader → XNU → launchd） | ✅ | `Pong init: exec original /sbin/launchd`，最大 pid 196 |
-| UFS / APFS 三窗（OS / SystemOS / Data） | ✅ | `PONG APFS: OS root binding PASS`、`K60DATA mounted ro=0 fstype=apfs` |
-| 显示首帧（1440×3200） | ✅ | `K60 DISPLAY: first frame presented (swap 1)` |
-| 背光（DCS 0x11/0x29/0x51） | ✅ | `K60 PANEL: bring-up complete` |
-| 锁屏 / SpringBoard | ✅ | `Pong UI: 20G81 compatibility library entered SpringBoard` |
-| launchd 稳定 | ✅ | `0394` 精选缓存（22 个核心 job）已并入 `0391`，写 `/private/var/pong/xpc/launchd.plist` |
-| 实体键（电源/音量） | 🔄 | 驱动已编译/链接/调用（`bsd_init.o` 有 `_pong_buttons_init`），`configuration()` 结果不可观测 |
-| 触摸 | ✅ | 单指已真机验证，见下方「触摸」专节 |
-| GPU（Adreno 730v3） | 🔄 | 见下方「GPU」专节 |
-| 蓝牙（QCA6490 / SE20） | 🔄 | 内核侧已通：`[bluetooth] QCA controller version 0x12110201` + `addon: serving` 分片（`usblog-20261116-064150`，P-219）；用户态缺 ADT `bluetooth` 节点 |
-| WiFi / 音频 / 相机 / 传感器 | 📋 | planned，见 `porting.toml` |
+| Boot chain (UEFI → UniXNU loader → XNU → launchd) | ✅ | `Pong init: exec original /sbin/launchd`, max pid 196 |
+| UFS / APFS three windows (OS / SystemOS / Data) | ✅ | `PONG APFS: OS root binding PASS`, `K60DATA mounted ro=0 fstype=apfs` |
+| Display first frame (1440x3200) | ✅ | `K60 DISPLAY: first frame presented (swap 1)` |
+| Backlight (DCS 0x11/0x29/0x51) | ✅ | `K60 PANEL: bring-up complete` |
+| Lock screen / SpringBoard | ✅ | `Pong UI: 20G81 compatibility library entered SpringBoard` |
+| launchd stable | ✅ | the `0394` curated cache (22 core jobs) folded into `0391`, writes `/private/var/pong/xpc/launchd.plist` |
+| Buttons (power/volume) | 🔄 | driver compiled/linked/called (`bsd_init.o` carries `_pong_buttons_init`), the result of `configuration()` is not observable |
+| Touch | ✅ | single finger verified on device, see the Touch section below |
+| GPU (Adreno 730v3) | 🔄 | see the GPU section below |
+| Bluetooth (QCA6490 / SE20) | 🔄 | kernel side works: `[bluetooth] QCA controller version 0x12110201` + the `addon: serving` shards (`usblog-20261116-064150`, P-219); userland lacks the ADT `bluetooth` node |
+| WiFi / Audio / Camera / Sensors | 📋 | planned, see `porting.toml` |
 
-### 触摸
+### Touch
 
-- **协议**：BRL。`0x10000` 稳定读出 `BERLIN 9916R 05.80.02.63`；GTP 寄存器
-  `0x8140` / `0x8047` / `0x804E` / `0x814E` 全部返回 0（2026-11-11 实测，
-  见 P-129）。
-- **2026-11-14 结论：单指触摸已通过真机验证。** 镜像 `touch-20261114a`
-  （`boot.img` `0b2003f4…`、内核 `c78a5cc9…`）启动后 `goodix: COORD-ON ack=80`，
-  随后八条 `goodix: type=1 finger=0 raw=… normalized=…` 与四条
-  `Pong touch HID: type=1|3` 派发；日志 268,137 B / SpringBoard 254 行 /
-  无 panic 标记，用户在场确认屏幕响应。证据
-  `E:\k60-work\evidence\usblog-20261114-150931\console.log`，记录见
-  [`docs/research/touch/08-on-device.md`](../research/touch/08-on-device.md) 第 7 轮。
-- **真因**：旧代码只发 `0x90/0x00`（关 raw 帧），从未发本机 Android
-  `goodix_htc_enable(false)` 的第二条 `0x91/0x01`（坐标上报使能）；且配置完成
-  只看 `ack[1]`、不等 `reply[0] == 0x80`，没写完的配置看起来已完成。
-- **尚未验收**：两点同时按下的触点 ID 稳定性与独立 release、屏幕边缘手势、
-  手指移动时的持续帧率、息屏 `tap-to-wake`；`0x10308` 头长度取自 `misc+48`
-  仍是推断（保留模块只证明 `misc+44` 与 `misc+50`）。
-- **2026-11-12 变更**：触摸驱动整体换成 yibiya `fix/touch-gpu-bringup`
-  分支的干净实现（47,040 B / 1,039 行，替换原有的 239,781 B / 5,452 行
-  诊断版）。新实现使用真实触摸坐标范围 `14400×32000`、显式
-  `bitbang-pins` 角色元组、`k60_touch_se=5 k60_touch_rcg=1`。
+- **Protocol**: BRL. `0x10000` reads `BERLIN 9916R 05.80.02.63` back reliably; the GTP registers
+  `0x8140` / `0x8047` / `0x804E` / `0x814E` all return 0 (measured 2026-11-11,
+  see P-129).
+- **2026-11-14 conclusion: single-finger touch has passed on device.** After the image
+  `touch-20261114a` (`boot.img` `0b2003f4…`, kernel `c78a5cc9…`) boots, `goodix: COORD-ON ack=80`,
+  then eight `goodix: type=1 finger=0 raw=… normalized=…` lines and four
+  `Pong touch HID: type=1|3` dispatches; log 268,137 B / SpringBoard 254 lines /
+  no panic marker, and the user present confirmed the screen responds. Evidence
+  `E:\k60-work\evidence\usblog-20261114-150931\console.log`, record in
+  [`docs/research/touch/08-on-device.md`](../research/touch/08-on-device.md) round 7.
+- **Real cause**: the old code only sent `0x90/0x00` (raw frames off) and never sent the
+  second `0x91/0x01` (coordinate reporting enable) that this machine's Android
+  `goodix_htc_enable(false)` sends; and config completion was judged on `ack[1]` alone,
+  without waiting for `reply[0] == 0x80`, so a half-written config looked finished.
+- **Not yet accepted**: touch-point ID stability and independent release for two fingers
+  pressed at once, edge gestures, sustained frame rate while a finger moves, `tap-to-wake`
+  from screen off; taking the `0x10308` header length from `misc+48` is still an inference
+  (the retained module only proves `misc+44` and `misc+50`).
+- **2026-11-12 change**: the touch driver was swapped wholesale for the clean implementation on
+  yibiya's `fix/touch-gpu-bringup` branch (47,040 B / 1,039 lines, replacing the previous
+  239,781 B / 5,452-line diagnostic version). The new implementation uses the real touch
+  coordinate range `14400×32000`, explicit `bitbang-pins` role tuples,
+  `k60_touch_se=5 k60_touch_rcg=1`.
 
 ### GPU
 
-- **内核侧**：Adreno 全链 42 行 `result=0`（parent ARC、CX clocks、
-  GMU firmware/HFI、GMU power handshake、GMU native4K context、
-  CP ready、CP/user-client startup）。
-- **Metal 插件**：94,928 B，已写入
-  `/private/var/pong/PongAdrenoMetal.bundle/`，属主 uid=0。
-- **当前卡点**：`pong_metal=1` 时 backboardd 崩溃
-  （`-[NSURL fileURLWithPath:]` nil）；`pong_metal=2` 时系统稳定
-  但 `IOAcceleratorES` 发布 0 次、`native Metal entry` 0 次、帧率 0。
-- **未验证**：⑧ 上机。
+- **Kernel side**: the whole Adreno chain, 42 lines of `result=0` (parent ARC, CX clocks,
+  GMU firmware/HFI, GMU power handshake, GMU native4K context,
+  CP ready, CP/user-client startup).
+- **Metal plugin**: 94,928 B, written to
+  `/private/var/pong/PongAdrenoMetal.bundle/`, owner uid=0.
+- **Current blocker**: with `pong_metal=1` backboardd crashes
+  (`-[NSURL fileURLWithPath:]` nil); with `pong_metal=2` the system is stable
+  but `IOAcceleratorES` publishes 0 times, `native Metal entry` 0 times, frame rate 0.
+- **Unverified**: ⑧ on device.
 
 ---
 
-## 二、2026-11-11 变更摘要
+## 2. 2026-11-11 change summary
 
-### 从 `yibiya/fix/ui-startup-blob` 移植
+### Ported from `yibiya/fix/ui-startup-blob`
 
-此前上游镜像的 refspec 只跟踪 `upstream-fix` 单分支，其它分支从未下载。
-修复 refspec 后发现该分支含 319 个 `main` 没有的提交。
+The upstream mirror's refspec tracked only the single branch `upstream-fix`; the other branches
+had never been fetched. After the refspec was fixed, that branch turned out to hold 319 commits
+`main` does not have.
 
-| 修复 | 提交 | 取用日期 | 解决的问题 |
+| Fix | Commit | Date taken | Problem solved |
 |---|---|---|---|
-| `userland/ui_compat.c` | `f291b52` | 2026-11-11 | `CFPreferencesSetAppValue` 在 `__attribute__((constructor))` 里调用会阻塞主线程 → backboardd 崩溃。移到 `present_home()`（主队列运行时）。 |
-| `patches/xnu/0394` | `5198a67` | 2026-11-11 | 原 launchd 服务缓存引用本移植不带的 App-cryptex 程序（`webbookmarksd`），launchd SIGSEGV → 内核 panic `initproc exited`。改为 22 个核心 job 的精选缓存。 |
-| `patches/xnu/0340` | `c6e555c` | 2026-11-11 | UI 库换成上游的 95,856 B 版本（含上述修复）。 |
+| `userland/ui_compat.c` | `f291b52` | 2026-11-11 | `CFPreferencesSetAppValue` called inside `__attribute__((constructor))` blocks the main thread → backboardd crash. Moved to `present_home()` (runs on the main queue). |
+| `patches/xnu/0394` | `5198a67` | 2026-11-11 | the original launchd service cache referenced an App-cryptex program this port does not carry (`webbookmarksd`), launchd SIGSEGV → kernel panic `initproc exited`. Replaced with a curated cache of 22 core jobs. |
+| `patches/xnu/0340` | `c6e555c` | 2026-11-11 | UI library swapped for the upstream 95,856 B version (carrying the fix above). |
 
-`0394` 的调用点已并入 `0391`——两者抢同一处 `kern_exec.c` 锚点，
-独立应用会冲突。
+The `0394` call site is folded into `0391` — the two contend for the same `kern_exec.c`
+anchor, and applying them separately conflicts.
 
-### 触摸协议：一次被实测推翻的纠错
+### Touch protocol: a correction overturned by measurement
 
-`docs/engineering/ANDROID-HW-TRUTH.md` 曾据模块名 `goodix_ts` 推断
-K60 走 GTP 协议。2026-11-11 的实测推翻了它：
+`docs/engineering/ANDROID-HW-TRUTH.md` once inferred from the module name `goodix_ts` that the
+K60 speaks the GTP protocol. The 2026-11-11 measurement overturned that:
 
 ```
-同一启动 usblog-20261111-233246
-第 710 行: goodix: chip "BERLIN", firmware "9916R" 05.80.02.63   ← BRL 0x10000 OK
-第 805 行: GTP 0x8140 id=.... fw=0000                            ← GTP 全 0
-第 807 行: GTP 0x804E status=0
-第 808 行: GTP 0x814E buffer_status=0 points=0
+same boot usblog-20261111-233246
+line 710: goodix: chip "BERLIN", firmware "9916R" 05.80.02.63   ← BRL 0x10000 OK
+line 805: GTP 0x8140 id=.... fw=0000                            ← GTP all 0
+line 807: GTP 0x804E status=0
+line 808: GTP 0x814E buffer_status=0 points=0
 ```
 
-探针在 `resume sequence done` 之后执行，芯片当时处于工作状态，
-GTP 仍全 0 → **BRL 才是正确协议**。`goodix_ts` 只是模块名，
-Goodix 的 Berlin 系列在 vendor 内核里也用它加载（内部走 `goodix_brl_hw.c`）。
+The probe runs after `resume sequence done`, with the chip in its working state, and GTP is
+still all zero → **BRL is the correct protocol**. `goodix_ts` is only a module name; in vendor
+kernels the Goodix Berlin family loads under it too (internally it goes through
+`goodix_brl_hw.c`).
 
-真正的线索来自同 SoC 兄弟移植（`Seanding1998/hakios-xnu-kernel`，
-一加 Ace 2 / PHK110 / SM8475）：`docs/phk110/waves/wave12c-electrical.md`
-记录该 SoC 上的触摸控制器**每 CS 帧只吐一个响应块，块按 ~20 ms 节拍
-重新武装**，微秒级续读会踩进未武装窗口读回错位填充。
+The real clue came from the same-SoC sibling port (`Seanding1998/hakios-xnu-kernel`,
+OnePlus Ace 2 / PHK110 / SM8475): `docs/phk110/waves/wave12c-electrical.md`
+records that the touch controller on this SoC **emits only one response block per CS frame,
+and the block re-arms on a ~20 ms beat**; reading on in the microsecond range lands in an
+unarmed window and reads back misaligned padding.
 
-### 其他
+### Other
 
-- **goodix resume**：来自从未入 series 的 `pong-goodix-resume.patch`，
-  reset + probe + 清除 report 字节，唤醒 Android 遗留的 sleep/gesture 状态。
-- **Metal 插件部署**：94,928 B，用 2026-11-11 源码在 Mac 上重编并签名，
-  通过 `0340` 的同一机制写入 `/private/var/pong/PongAdrenoMetal.bundle/`。
-- **工具链**：`scripts/track-upstream-branches.py`（上游全分支追踪）、
-  `scripts/research-gate.py`（研究完整性）、`scripts/eight-step-gate.py`
-  （八步流程）、`scripts/porting-gate.py`（porting.toml schema）。
+- **goodix resume**: came from `pong-goodix-resume.patch`, which never entered the series;
+  reset + probe + clear the report bytes, to wake the sleep/gesture state Android left behind.
+- **Metal plugin deployment**: 94,928 B, rebuilt and signed on the Mac from the 2026-11-11
+  sources, written to `/private/var/pong/PongAdrenoMetal.bundle/` through the same mechanism
+  as `0340`.
+- **Tooling**: `scripts/track-upstream-branches.py` (tracks every upstream branch),
+  `scripts/research-gate.py` (research completeness), `scripts/eight-step-gate.py`
+  (the eight-step process), `scripts/porting-gate.py` (porting.toml schema).
 
 ---
 
-## 三、2026-11-12 变更摘要
+## 3. 2026-11-12 change summary
 
-### 触摸/GPU 驱动取自 `yibiya/fix/touch-gpu-bringup`
+### Touch/GPU drivers taken from `yibiya/fix/touch-gpu-bringup`
 
-| 提交 | 取用日期 | 内容 |
+| Commit | Date taken | Content |
 |---|---|---|
 | `2994f1f` | 2026-11-12 | `fix(input): supply actual K60 touch metadata` |
 | `6565837` | 2026-11-12 | `fix(gpu): use monitor access for K60 RSC` |
 | `4eb8395` | 2026-11-12 | `fix(gpu): map only consumed GCC pages` |
-| `c80e0e1` | 2026-11-12 | `fix(input): adapt real Goodix and HID to K60`（触摸驱动重写）|
+| `c80e0e1` | 2026-11-12 | `fix(input): adapt real Goodix and HID to K60` (touch driver rewritten) |
 
-### 流程与门禁
+### Process and gates
 
-- `docs/engineering/EIGHT-STEP-SPEC.md`：八步流程完整定义
-  （目的 / 必做 / 证据格式 / 通过条件 / 反模式）。
-- `docs/research/EIGHT-STEPS.toml`：逐硬件的八步证据。
-- `docs/research/SOURCES.toml`：研究完整性清单。
-- `CREDITS.md`：贡献者与外部来源。
-
----
-
-## 六、2026-11-16 变更摘要
-
-### 蓝牙阶梯第一次跑通，读到 QCA6490 的版本寄存器（P-219）
-
-`ml_io_map` 的 `io_submap` 只有 8 MiB（`osfmk/arm/io_map.c:65`），而全内核 37 个
-`ml_io_map` 调用点已占 7.23 MiB（`scripts/check-io-map-budget.py` 在已应用树上实测）。
-蓝牙完整阶梯再要 1 MiB 的 TLMM 窗口（`K60_TLMM_SIZE = 0x00100000`）必然撞穿，
-而 `:128` 的 `kmem_alloc` 在 `KMA_NOFAIL` 下不看返回值 —— 于是 `kmem_alloc(... 0x100021):
-failed with 3` 变成控制台起来**之前**的 panic，现象是 0 字节日志，和「驱动从未运行」
-完全无法区分。
-
-`patches/xnu/0621-k60-io-submap-budget.patch` 把 `IO_MAP_SIZE` 提到 32 MiB（子图只预留
-虚拟地址，未 map 的部分不花物理页）。单变量验证 `bt-d5-iomap`（series 233，同一配方只多
-这一条）上机 `usblog-20261116-064150`：3,241 行 / 224,863 B / SpringBoard 132 / panic 0，
-阶梯完整跑到固件下载 —— `:486 smmu plan sid 0x483 slot 110 bank 72 action install
-dma 0x90bc20000`、`:488 dma buffer and smmu bypass ready`、`:493 clocks vote cbcr
-core=0x4220`、`:494 full: qbt_boot enter`、**`:707 [bluetooth] QCA controller version
-0x12110201`**、`:708 addon: serving 146068 0`、`:724 addon: serving 6442 0`。
-
-下一层缺口在用户态：`:1345 marconi-bt: Unable to match bluetooth service in device tree.`
-与 `:1346 Not a valid MAC address (all 00s)` —— 但同一份日志 `:186 K60 BT: published local
-address ee:98:c5:8a:6b:4e` 与 `:1347 bluetooth: Got local-mac-address` 证明 0509 的身份
-发布是生效的，缺的是 ADT 里的 `bluetooth` 服务节点。
-
-### 固件卷重建：能用，但不可复现（P-216，P-154 关闭）
-
-同一检出、同一 pin、无未提交改动，三次重建固件卷得到三个哈希
-（`ce12d145a71e` / `77ad2474a468` / `9f20de15388a`）。根因是 LLD 派生的 CodeView
-build-id 不受 `SOURCE_DATE_EPOCH` 影响，而固件卷是压缩的，一个 GUID 变了就重写整个
-压缩段——3,145,728 B 里 453,604 B 不同、1,739 个不连续区间。
-
-**同一 payload 只换卷上机**（`fdtest-20261116a`，`boot.img 51d20538…`，证据
-`usblog-20261116-025525`）：3384 行 / 230,107 B / SpringBoard 129 / `Early boot complete`
-1 次 / `K60DATA mounted` 1 次 / panic 0 / `menu:` 与 `config: no boot entry` 0 次。
-⇒ **P-154 关闭**：从当前 pin 重建的卷能找到 payload。FD 的 sha256 从此只当「这一次构建的
-标识」，不当身份。新门禁 `scripts/check-firmware-volume.py`（9 例测试）。
-
-### 固件卷的构建依赖一个只存在于本机的 commit（P-217）
-
-`board.toml` 的 `[firmware].patches` 原本是空列表，注释称记录的 pin `6f805f2` 已含全部六个
-K60 修复、本机的 `3d2a9fa` 是它的祖先。**两句都不成立**：`git merge-base 3d2a9fa 6f805f2`
-返回空；`3d2a9fa` 的父提交 `3c9c7b2` 不在任何远程分支；11 个文件逐文件对比，pin 上只有
-`AsmMacroLib.h` 是修好的（且上游用的是另一种修法），其余 10 个是原始状态。`Mu_Basecore`
-是嵌套仓，构建读工作树内容而非 gitlink —— 所以本机一直能构建，**干净 clone 会构建出坏的卷**。
-
-修法：工作树切到 `6f805f2`，五个修复改由 `[firmware].patches` 施加
-（`Resources/MuPatches/{Auth-Service,Boot-Manager,K60-Exception-Image,Timer,Usb-Bus}.patch`，
-均已被 `origin/main` 跟踪、对 pin `git apply --check` 全通过；应用后与 `3d2a9fa` 的 11 个文件
-有 10 个逐字节相同）。新门禁 `scripts/check-basecore-pin.py`（10 例测试）钉住三件事：
-工作树 HEAD 等于记录的 pin、每个补丁存在且能 apply、故意偏离必须在手册里写明。
-
-### wifi 家族七张 0 字节镜像的真因（P-215）
-
-`wifi-20261116c3`（`patches/wifi/0012` 让 `pong_smmu_lease_lock()` 惰性自建锁）上机
-`usblog-20261116-015128`：221,429 B / 3,202 行 / **SpringBoard 132** / panic 0 /
-`:482 K60DATA mounted` / `:972 Early boot complete`。
-
-真因：UFS 的 `hostBringUp()` 取同一把 Apps SMMU 锁，而锁只在 `pong_rpmh_init()` 里分配、
-后者由 `pong_wifi_start_optional()` 调用——UFS 更早。锁为 NULL 时 `pong_smmu_lease_lock()`
-返回 false，UFS 直接 `transportFailure("Apps SMMU lease unavailable")` 放弃 transport，
-没有根设备，内核在 console worker 起来前死掉，日志一个字节都没有。
-
-### series 指纹双命名空间（P-214）
-
-`build-strict.sh` 量的是 series **文件字节**（64 hex），`porting-gate.py` /
-`record-boot.py` 量的是 `names+sizes`（16 hex），两者永远不相等，iron-4/hard-33 在 main
-上恒红。修法：唯一实现 `scripts/series-fingerprint.py` + manifest 带
-`"namespace": "names+sizes"` + 读者拒绝跨命名空间比较。
-
-### 其它
-
-- P-212（把配置打印成证据的日志）、P-213（门禁只读字面量不读变量传播）落账。
-- bt 二分八张矩阵全部实飞：`h34`（h3+h4，不带 h1/h2）能起（SB 128），推翻「致命集是
-  h3×h4」与「h2 是前置」两条推断；唯一站得住的表述是**全量 0005 四者齐备才 silent**。
-- `probe: armed` 与 `[bluetooth] power=` 的缺失是 **h3 单独**造成的可观测性副作用。
-
-## 五、2026-11-15 变更摘要
-
-### 电池入口与 ADSP 发布器曾是死代码（P-208）
-
-`adsp-20261115d`（`pong_handoff_publish=1`）真机 SpringBoard 132、panic 0，却
-`K60Handoff:` 命中 0 次。`nm -u IOKitBSDInit.cpo` 显示该 TU 从未引用
-`k60_adsp_handoff_publish` / `k60_physical_battery_start`：`-DXNU_K60_PHYSICAL_BATTERY=1`
-只挂在 `KernelConfigTables.cpo` 上，`iokit/bsddev/IOKitBSDInit.cpp` 的守卫块整块编译成空，
-而 `-force_load` 让符号永远在 kernel 里，所以 P-190 一直假绿。define 已进全局
-`EXTRA_CFLAGS`，并新增 P-208 门禁（要求 `IOKitBSDInit.cpo` 引用该符号，仅在
-`--kernel` 显式给出时判决）。`baseline-20261115a` 的桩路径（无载体）也已验证通过。
-
-### ADSP 固件载体合入 main（PAS1 解锁的第一步）
-
-- `feat/adsp-carrier`（27 提交）no-ff 合入（`996aac6`）：26 记录 / 23,506,184 B 的
-  ADSP 镜像容器经 `0620-k60-adsp-blob.patch` + `osfmk/arm64/k60_adsp_blob.s` 内嵌进
-  内核（P-197 的载体 workaround），`build-strict.sh --adsp-blob` 负责生成、校验、
-  输入 pin 与 manifest 键。
-- 上机验证 `adsp-20261115c`（kernel `402f8cb1…` 128,991,232 B）：真机
-  `usblog-20261115-213413` 干净进桌面（SpringBoard 128 行、panic 0）；发布器按设计
-  休眠（该图没有 `pong_handoff_publish=1`）。功能图 `adsp-20261115d` 已出
-  （30 args / 598 B），等上机窗口。
-- 补 `f760086`：无 `--adsp-blob` 的构建写一字节桩 + `len=0`，否则 0620 无条件登记
-  的 `.s` 会让内核 make 缺源失败。
-
-### refmine 判决工具合入 main
-
-- `feat/judge-tools` 原基于 `9176f5c`（旧 main），直接合并会删掉 charger 六篇、
-  P-205/P-206 与 identity seed 文件；Lead 先 rebase 到 main 再 no-ff 合并
-  （`4f56970`）。新增 `scripts/judge-z0.sh`、`scripts/judge-wifi-boot.py`
-  与两套测试（11 + 14 例），以及 `docs/wifi` 判决账本修正（P-201 口径）。
-
-### 平台身份种子（identity seed）落地并真机验证
-
-- `board.toml` 的 `[payload."adt"]` 增加 `"unique_chip_id" = "required"`；
-  `build-strict.sh` 默认 `UNIXNU_UNIQUE_CHIP_ID=4B36305400000001` 并转发
-  `--unique-chip-id`（`3ea8d71` / `dafa502` / `2f9f991`）。
-- 离线 payload 验证：`unique-chip-id` 5 处、`chip-id` 9 处（此前 0）。
-- `seed-20261115a`（kernel `a07e9565…`、boot.img `1fc1169e…`）真机：
-  `usblog-20261115-155741`，247,731 B / SpringBoard 183 / 无 panic /
-  `no platform identity` 0 命中 → `3ea8d71` 记 `state="booted"`（`3e59ba5`）。
-
-### 上机窗口（2026-11-15）
-
-- `wifi-20261116t2`（固件挪 `__DATA,__const`）：port-not-observed → 固件驻留
-  假设否证，wifi 只剩 DarwinBoot pool/窗口通道方向。
-- `bt-s4c-20261115c`（负向，空 blob）：进桌面，`addon: no GpuAddon property`
-  判据命中、`K60 BT: published local address ee:98:c5:8a:6b:4e`（identity 生效）；
-  新崩溃族 C：backboardd `getBytes:range:`（根因 = `0509` 三属性发成 OSString，
-  已立项 `docs/research/display/BACKBOARD-CRASH-FAMILIES.md`）。
-- `bt-s4b-20261115c`（正向，带 blob）：port-not-observed → 唯一变量 =
-  `patches/bt/0005` 与 blob 的组合，bt 线四 hunk 二分图（h1–h4）已备齐待飞。
-- `usb-20261115c`（mode-2）：boot-and-echo 全流程 PASS（COM5 9.5 s、
-  sent=64 received=64）；`usb-20261115d`（mode-1）：265,561 B / SB 133 /
-  五条 `K60BEACON` 自发信标，主机侧 MI_00=COM6、MI_02=vendor 无驱动（预期）。
-  P1+P2 合体经真机验证，usb 线收工。
-- `thermal-20261115b`（bias=85000）：22 passed / 0 failed、tsens zone 发布
-  `Thermal_Level_Warning=3`；cooling 终局排序 ddr 停核 > cpufreq-cdev（EPSS 只读）。
-
-### 流程与门禁
-
-- P-203：`git worktree prune` 在 linked worktree 里跑会清掉主仓 `.git/worktrees/`
-  下全部管理目录（19 棵全挂、不可逆）——guard 拒 shared-metadata 动词 +
-  `scripts/repair-worktrees.py` 通用修复器（29 例宿主测试）。
-- P-204：判据不能建立在「某个串出现 N 次」上（一天三次同形错误），判据必须
-  自证、指向具体对象、格式串从源码抄。
-- P-205 加强（`2152c6e`）：`check-readme.py` 新增第五条对账——两份 README 的
-  八步表块必须等于 `render-eight-step-table.py` 从 EIGHT-STEPS.toml 现场渲染的
-  结果。从此「合并一个新增 `[hardware.*]` 行的分支而没重生成八步图」会在
-  check-rules 直接红（自测 10 例）。
-- `feat/charger` 11 提交 no-ff 合入 main（`fd6adeb`）：订阅 ACK 按 ADSP 固件
-  opcode-4 handler 钉死 (type=1, 16 B)，`build-k60-physical-battery.py` 产出
-  `MEASURED_NOTIFY_REPLY=(1,16)` 且抓包只能确认不能覆盖；GLINK 契约与
-  `K60Battmgr` 白名单对齐；104 字节 handoff 发布规范落库。八步表新增充电行
-- P-206（`c97a4cf`）：`check-build-env.py` 不再写死 `mondrian` board 目录——从
-  out 树按 mtime 推导（wifi 线的 `mondrian_wifi` 首次构建死在
-  `Availability.h` file not found 而门禁一直验旧树假绿）；`FAKEROOT_FILES`
-  2→5（三个 Availability 头 + 两个 firehose 文件）。
-  （①–⑦ ✅、⑧ 待上机），真机验证排在 ADSP PAS1 之后。
-- P-205 + ★36 第 7 条：README 的日期、编号、门禁点名必须与 STATUS /
-  HARD-RULES / PITFALLS / build-strict.sh 可对账，新门禁 `scripts/check-readme.py`。
+- `docs/engineering/EIGHT-STEP-SPEC.md`: the full definition of the eight-step process
+  (purpose / what must be done / evidence format / pass condition / anti-patterns).
+- `docs/research/EIGHT-STEPS.toml`: eight-step evidence per piece of hardware.
+- `docs/research/SOURCES.toml`: research completeness checklist.
+- `CREDITS.md`: contributors and external sources.
 
 ---
 
-## 四、相关文档
+## 6. 2026-11-16 change summary
 
-| 文档 | 内容 |
+### The Bluetooth ladder runs end to end for the first time and reads the QCA6490 version register (P-219)
+
+`ml_io_map`'s `io_submap` is only 8 MiB (`osfmk/arm/io_map.c:65`), while the kernel's 37
+`ml_io_map` call sites already occupy 7.23 MiB (measured by `scripts/check-io-map-budget.py` on
+the applied tree). The full Bluetooth ladder wants another 1 MiB TLMM window
+(`K60_TLMM_SIZE = 0x00100000`), which is bound to break through, and the `kmem_alloc` at `:128`
+ignores the return value under `KMA_NOFAIL` — so `kmem_alloc(... 0x100021):
+failed with 3` becomes a panic **before** the console comes up, and the symptom is a 0-byte log,
+completely indistinguishable from "the driver never ran".
+
+`patches/xnu/0621-k60-io-submap-budget.patch` raises `IO_MAP_SIZE` to 32 MiB (the submap only
+reserves virtual addresses, the unmapped part costs no physical pages). Single-variable
+verification `bt-d5-iomap` (series 233, the same recipe with only this one extra) on device
+`usblog-20261116-064150`: 3,241 lines / 224,863 B / SpringBoard 132 / panic 0, the
+ladder runs all the way through the firmware download — `:486 smmu plan sid 0x483 slot 110 bank 72 action install
+dma 0x90bc20000`, `:488 dma buffer and smmu bypass ready`,
+`:493 clocks vote cbcr core=0x4220`, `:494 full: qbt_boot enter`, **`:707 [bluetooth] QCA controller version
+0x12110201`**, `:708 addon: serving 146068 0`, `:724 addon: serving 6442 0`.
+
+The next gap down is in userland: `:1345 marconi-bt: Unable to match bluetooth service in device tree.`
+and `:1346 Not a valid MAC address (all 00s)` — but in the same log `:186 K60 BT: published local
+address ee:98:c5:8a:6b:4e` and `:1347 bluetooth: Got local-mac-address` prove that 0509's identity
+publication does take effect; what is missing is the `bluetooth` service node in the ADT.
+
+### Firmware volume rebuild: it works, but it is not reproducible (P-216, P-154 closed)
+
+Same checkout, same pin, no uncommitted changes: three rebuilds of the firmware volume gave three
+hashes (`ce12d145a71e` / `77ad2474a468` / `9f20de15388a`). Root cause: the CodeView build-id
+derived by LLD is not affected by `SOURCE_DATE_EPOCH`, and the firmware volume is compressed, so
+one changed GUID rewrites the whole compressed section — 453,604 B of 3,145,728 B differ, in
+1,739 non-contiguous ranges.
+
+**Same payload, only the volume swapped, on device** (`fdtest-20261116a`, `boot.img 51d20538…`,
+evidence `usblog-20261116-025525`): 3384 lines / 230,107 B / SpringBoard 129 / `Early boot complete`
+once / `K60DATA mounted` once / panic 0 / `menu:` and `config: no boot entry` 0 times.
+⇒ **P-154 closed**: a volume rebuilt from the current pin finds the payload. The FD sha256 is from
+now on only "the identity of this one build", not an identity. New gate
+`scripts/check-firmware-volume.py` (9 test cases).
+
+### The firmware volume build depends on a commit that exists only on this machine (P-217)
+
+`[firmware].patches` in `board.toml` was an empty list, and the comment claimed the recorded pin
+`6f805f2` already carried all six K60 fixes and that the local `3d2a9fa` was its ancestor.
+**Neither claim holds**: `git merge-base 3d2a9fa 6f805f2` returns nothing; `3d2a9fa`'s parent
+commit `3c9c7b2` is on no remote branch; comparing the 11 files one by one, only
+`AsmMacroLib.h` is fixed at the pin (and upstream fixed it a different way), the other 10 are in
+their original state. `Mu_Basecore` is a nested repository and the build reads the worktree
+contents rather than the gitlink — which is why this machine could always build, **a clean clone
+builds a broken volume**.
+
+Fix: the worktree moves to `6f805f2`, and the five fixes are applied through `[firmware].patches`
+instead (`Resources/MuPatches/{Auth-Service,Boot-Manager,K60-Exception-Image,Timer,Usb-Bus}.patch`,
+all tracked by `origin/main`, all passing `git apply --check` against the pin; after applying,
+10 of the 11 files are byte-identical to `3d2a9fa`). New gate
+`scripts/check-basecore-pin.py` (10 test cases) pins three things: the worktree HEAD equals the
+recorded pin, every patch exists and applies, and a deliberate deviation must be written down in
+the manual.
+
+### The real cause of the wifi family's seven 0-byte images (P-215)
+
+`wifi-20261116c3` (`patches/wifi/0012` makes `pong_smmu_lease_lock()` build its own lock lazily)
+on device `usblog-20261116-015128`: 221,429 B / 3,202 lines / **SpringBoard 132** / panic 0 /
+`:482 K60DATA mounted` / `:972 Early boot complete`.
+
+Real cause: UFS's `hostBringUp()` takes the same Apps SMMU lock, but the lock is allocated only in
+`pong_rpmh_init()`, which is called by `pong_wifi_start_optional()` — and UFS comes first. With the
+lock NULL, `pong_smmu_lease_lock()` returns false, UFS gives up the transport with
+`transportFailure("Apps SMMU lease unavailable")`, and with no root device the kernel dies before
+the console worker comes up, leaving not one byte of log.
+
+### The series fingerprint's two namespaces (P-214)
+
+`build-strict.sh` measures the series **file bytes** (64 hex), `porting-gate.py` /
+`record-boot.py` measure `names+sizes` (16 hex); the two can never be equal, so iron-4/hard-33 is
+permanently red on main. Fix: a single implementation `scripts/series-fingerprint.py` + a manifest
+carrying `"namespace": "names+sizes"` + readers that refuse to compare across namespaces.
+
+### Other
+
+- P-212 (a log that prints the configuration as evidence) and P-213 (a gate that reads only
+  literals and not variable propagation) are on the books.
+- all eight images of the bt bisect matrix actually flown: `h34` (h3+h4, without h1/h2) comes up
+  (SB 128), overturning both the inference "the fatal set is h3×h4" and "h2 is a prerequisite";
+  the only statement that holds is **only the full 0005, with all four present, is silent**.
+- the absence of `probe: armed` and `[bluetooth] power=` is an observability side effect caused by
+  **h3 alone**.
+
+## 5. 2026-11-15 change summary
+
+### The battery entry point and the ADSP publisher were dead code (P-208)
+
+`adsp-20261115d` (`pong_handoff_publish=1`) reached SpringBoard 132 on device with panic 0, yet
+`K60Handoff:` matched 0 times. `nm -u IOKitBSDInit.cpo` shows that TU never referenced
+`k60_adsp_handoff_publish` / `k60_physical_battery_start`: `-DXNU_K60_PHYSICAL_BATTERY=1`
+was attached only to `KernelConfigTables.cpo`, the guard block in
+`iokit/bsddev/IOKitBSDInit.cpp` compiled to nothing, and `-force_load` keeps the symbol in the
+kernel anyway, so P-190 was falsely green all along. The define is now in the global
+`EXTRA_CFLAGS`, and a new P-208 gate was added (it requires `IOKitBSDInit.cpo` to reference that
+symbol, and only judges when `--kernel` is given explicitly). The stub path of
+`baseline-20261115a` (no carrier) has been verified as well.
+
+### The ADSP firmware carrier merged into main (the first step in unlocking PAS1)
+
+- `feat/adsp-carrier` (27 commits) merged no-ff (`996aac6`): the 26-record / 23,506,184 B
+  ADSP image container is embedded into the kernel via `0620-k60-adsp-blob.patch` +
+  `osfmk/arm64/k60_adsp_blob.s` (P-197's carrier workaround); `build-strict.sh --adsp-blob`
+  generates it, validates it, and supplies the input pin and manifest keys.
+- verified on device `adsp-20261115c` (kernel `402f8cb1…` 128,991,232 B): on real hardware
+  `usblog-20261115-213413` reaches the desktop cleanly (SpringBoard 128 lines, panic 0); the
+  publisher sleeps by design (that image carries no `pong_handoff_publish=1`). The functional
+  image `adsp-20261115d` is built (30 args / 598 B) and waiting for an on-device window.
+- follow-up `f760086`: a build without `--adsp-blob` writes a one-byte stub + `len=0`, otherwise
+  the `.s` that 0620 registers unconditionally makes the kernel make fail on a missing source.
+
+### The refmine judging tools merged into main
+
+- `feat/judge-tools` was based on `9176f5c` (old main), and merging it directly would have deleted
+  six charger documents, P-205/P-206 and the identity seed files; the Lead rebased onto main first
+  and then merged no-ff (`4f56970`). Adds `scripts/judge-z0.sh`, `scripts/judge-wifi-boot.py`
+  and two test suites (11 + 14 cases), plus a correction to the `docs/wifi` verdict ledger (P-201
+  wording).
+
+### The platform identity seed lands and is verified on device
+
+- `[payload."adt"]` in `board.toml` gains `"unique_chip_id" = "required"`;
+  `build-strict.sh` defaults `UNIXNU_UNIQUE_CHIP_ID=4B36305400000001` and forwards
+  `--unique-chip-id` (`3ea8d71` / `dafa502` / `2f9f991`).
+- offline payload check: `unique-chip-id` 5 occurrences, `chip-id` 9 (previously 0).
+- `seed-20261115a` (kernel `a07e9565…`, boot.img `1fc1169e…`) on device:
+  `usblog-20261115-155741`, 247,731 B / SpringBoard 183 / no panic /
+  `no platform identity` 0 matches → `3ea8d71` recorded `state="booted"` (`3e59ba5`).
+
+### On-device windows (2026-11-15)
+
+- `wifi-20261116t2` (firmware moved to `__DATA,__const`): port-not-observed → the
+  firmware-resident hypothesis is disproved, and the only direction left for wifi is the
+  DarwinBoot pool/window channel.
+- `bt-s4c-20261115c` (negative, empty blob): reaches the desktop, the
+  `addon: no GpuAddon property` criterion hits, `K60 BT: published local address ee:98:c5:8a:6b:4e`
+  (identity in effect); new crash family C: backboardd `getBytes:range:` (root cause = `0509`
+  sends three properties as OSString, filed in
+  `docs/research/display/BACKBOARD-CRASH-FAMILIES.md`).
+- `bt-s4b-20261115c` (positive, with blob): port-not-observed → the only variable is
+  the combination of `patches/bt/0005` and the blob; the bt line's four-hunk bisect matrix
+  (h1–h4) is ready and waiting to fly.
+- `usb-20261115c` (mode-2): the whole boot-and-echo flow PASS (COM5 9.5 s,
+  sent=64 received=64); `usb-20261115d` (mode-1): 265,561 B / SB 133 /
+  five self-issued `K60BEACON` beacons, host side MI_00=COM6, MI_02=vendor with no driver (expected).
+  P1+P2 together verified on device, the usb line is done.
+- `thermal-20261115b` (bias=85000): 22 passed / 0 failed, tsens zone publishes
+  `Thermal_Level_Warning=3`; the final cooling ranking is ddr core-parking > cpufreq-cdev
+  (EPSS is read-only).
+
+### Process and gates
+
+- P-203: `git worktree prune` run inside a linked worktree wipes every admin directory under the
+  main repository's `.git/worktrees/` (19 trees dead, irreversible) — the guard refuses
+  shared-metadata verbs, plus `scripts/repair-worktrees.py`, a general repair tool (29 host test
+  cases).
+- P-204: a criterion cannot rest on "some string appears N times" (three same-shaped errors in one
+  day); a criterion must prove itself, point at a specific object, and copy its format string from
+  the source.
+- P-205 strengthened (`2152c6e`): `check-readme.py` gains a fifth reconciliation — the eight-step
+  table block in both READMEs must equal what `render-eight-step-table.py` renders live from
+  EIGHT-STEPS.toml. From now on "merging a branch that adds a `[hardware.*]` row without
+  regenerating the eight-step diagram" goes red straight in check-rules (10 self-test cases).
+- `feat/charger` 11 commits merged no-ff into main (`fd6adeb`): the subscription ACK is pinned to
+  the ADSP firmware opcode-4 handler (type=1, 16 B), `build-k60-physical-battery.py` emits
+  `MEASURED_NOTIFY_REPLY=(1,16)` and a capture can only confirm it, never override it; the GLINK
+  contract is aligned with the `K60Battmgr` whitelist; the 104-byte handoff publication spec is on
+  record. The eight-step table gains a charging row
+- P-206 (`c97a4cf`): `check-build-env.py` no longer hard-codes the `mondrian` board directory — it
+  derives it from the out tree by mtime (the wifi line's `mondrian_wifi` first build died on
+  `Availability.h` file not found while the gate kept validating the old tree and stayed falsely
+  green); `FAKEROOT_FILES` 2→5 (three Availability headers + two firehose files).
+  (①–⑦ ✅, ⑧ awaiting device), on-device verification is queued after ADSP PAS1.
+- P-205 + ★36 item 7: the README's dates, numbering and gate names must reconcile against STATUS /
+  HARD-RULES / PITFALLS / build-strict.sh; new gate `scripts/check-readme.py`.
+
+---
+
+## 4. Related documents
+
+| Document | Content |
 |---|---|
-| `docs/engineering/EIGHT-STEP-SPEC.md` | 八步流程规范 |
-| `docs/engineering/HARD-RULES.md` | 铁则 ★1–★35 |
-| `docs/engineering/PITFALLS.md` | 坑记录 P-01–P-130 |
-| `docs/engineering/ANDROID-HW-TRUTH.md` | Android 实机硬件真值 |
-| `docs/engineering/TOUCH-STATEMACHINE.md` | 官方 Goodix 驱动状态机 |
-| `docs/engineering/K60-TOUCH-CHECKLIST.md` | 触摸八步核对清单 |
-| `porting.toml` | 14 个子系统的记录（官网设备页数据源）|
-| `CREDITS.md` | 贡献者与来源 |
+| `docs/engineering/EIGHT-STEP-SPEC.md` | eight-step process spec |
+| `docs/engineering/HARD-RULES.md` | iron rules ★1–★35 |
+| `docs/engineering/PITFALLS.md` | pitfall log P-01–P-130 |
+| `docs/engineering/ANDROID-HW-TRUTH.md` | Android on-device hardware truth |
+| `docs/engineering/TOUCH-STATEMACHINE.md` | official Goodix driver state machine |
+| `docs/engineering/K60-TOUCH-CHECKLIST.md` | touch eight-step checklist |
+| `porting.toml` | records for the 14 subsystems (data source for the site's device page) |
+| `CREDITS.md` | contributors and sources |
 
-## GPU / Metal：种子已就位，插件无人加载（2026-11-13 06:16 实测）
+## GPU / Metal: the seed is in place, no one loads the plugin (measured 2026-11-13 06:16)
 
-`K60SEED` 三行证明内核侧投递成功，且权限与判据完全吻合：
+Three `K60SEED` lines prove the kernel-side delivery succeeded, and the permissions match the
+criteria exactly:
 
 ```
 K60SEED /private/var/pong/PongAdrenoMetal.publish          bytes=2   resid=0 error=0 uid=0 mode=0x81a4
@@ -356,31 +387,32 @@ K60SEED /private/var/pong/PongAdrenoMetal.clients          bytes=122 resid=0 err
 K60SEED /private/var/pong/PongAdrenoMetal.bundle/Info.plist bytes=555 resid=0 error=0 uid=0 mode=0x81ed
 ```
 
-`0x81a4` = 0644、`0x81ed` = 0755、`uid=0`，满足 `PongMetalPlugin.mm:191-200` 的
-`S_ISREG` / `st_uid == 0` / `(st_mode & 022) == 0` 三个条件。
+`0x81a4` = 0644, `0x81ed` = 0755, `uid=0`, satisfying the three conditions in
+`PongMetalPlugin.mm:191-200`: `S_ISREG` / `st_uid == 0` / `(st_mode & 022) == 0`.
 
-同一次启动里 `PONG METAL: … publication status=0x0`，说明 `IOAcceleratorES` 也发布了。
+In the same boot `PONG METAL: … publication status=0x0`, so `IOAcceleratorES` was published too.
 
-**但 UI 依旧判定软件路径**，而且原因是可定位的：`userland/ui_compat.c:510` 只有在
-`MTLCreateSystemDefaultDevice()` 返回 nil 时才打印
-`optional camera-filter GPU prewarm skipped (software-only platform)`——
-所以那不是“策略选择”，是**这个进程里确实没有 Metal 设备**。
+**But the UI still decides on the software path**, and the cause can be located: `userland/ui_compat.c:510`
+prints `optional camera-filter GPU prewarm skipped (software-only platform)` only when
+`MTLCreateSystemDefaultDevice()` returns nil —
+so that is not a "policy choice", it is **that this process really has no Metal device**.
 
-同一份日志里 `DYLD_INSERT`、`PongMetal`、`libpong` 三个词零命中，
-`NativeAdrenoPublish.cpp` 的 MetalPluginName 读取者计数也没有输出，
-说明 `PongAdrenoMetal.bundle` 虽然被 0340 部署到 `/private/var/pong/`，
-**却从来没有任何进程 dlopen 过它**。Apple 的 Metal 装载器只认
-`/System/Library/Extensions/<MetalPluginName>.bundle`，而我们根卷是密封的（P-27），
-所以“把 bundle 放对位置”这条路本身不成立。
+In the same log the three words `DYLD_INSERT`, `PongMetal` and `libpong` have zero matches, and the
+MetalPluginName reader counter in `NativeAdrenoPublish.cpp` prints nothing either, which means
+`PongAdrenoMetal.bundle` was deployed to `/private/var/pong/` by 0340,
+**yet no process has ever dlopen'd it**. Apple's Metal loader only looks at
+`/System/Library/Extensions/<MetalPluginName>.bundle`, and our root volume is sealed (P-27),
+so "put the bundle in the right place" is not a path that can work at all.
 
-结论：剩下的不是权限问题，也不是 GPU 硬件问题，而是**装载路径**问题——
-必须由用户态自己在调用 `MTLCreateSystemDefaultDevice()` 之前
-`dlopen("/private/var/pong/PongAdrenoMetal.bundle/PongAdrenoMetal", RTLD_NOW|RTLD_GLOBAL)`，
-让 ObjC 类先注册进进程，再让 Metal 去匹配 IOAcceleratorES。
+Conclusion: what is left is not a permissions problem and not a GPU hardware problem, it is a
+**load path** problem —
+userland itself must `dlopen("/private/var/pong/PongAdrenoMetal.bundle/PongAdrenoMetal", RTLD_NOW|RTLD_GLOBAL)`
+before it calls `MTLCreateSystemDefaultDevice()`, so the ObjC classes register in the process first
+and Metal can then go and match IOAcceleratorES.
 
-## GPU / Metal 现状（2026-11-13 实测，修正旧结论）
+## GPU / Metal state (measured 2026-11-13, correcting the earlier conclusion)
 
-三条来自 `E:\k60-work\evidence\usblog-20261113-055021\console.log`：
+Three lines from `E:\k60-work\evidence\usblog-20261113-055021\console.log`:
 
 ```
 616: PONG METAL: real IOAcceleratorES provider published for20G81 discovery
@@ -390,22 +422,22 @@ K60SEED /private/var/pong/PongAdrenoMetal.bundle/Info.plist bytes=555 resid=0 er
 1557: Pong UI: optional camera-filter GPU prewarm skipped (software-only platform)
 ```
 
-1. **`pong_metal=1` 不再导致 backboardd 崩溃。** 本文件早前记的
-   "`pong_metal=1` → backboardd crash `-[NSURL fileURLWithPath:]` nil，只有
-   `pong_metal=2` 稳定" 已失效：那次崩溃发生在 Data 卷与 `libSystem` 还加载失败的
-   时期，与取值只是时间上的巧合。取 `=1` 现在能发布 provider、能进
-   `Early boot complete`。
-2. **`pong_metal=2` 时那段发布代码根本不会执行**，所以"看不到 Metal"曾长期被误读
-   为失败；实际是 `PongAdrenoNativeGlue.cpp:43-49` 只在 `metal==1` 时调用
-   `PongAdrenoPublishMetalAccelerator()`。
-3. **用户态仍判定为 software-only**（第 1557 行）。原因在文件部署，不在内核：
-   日志里 `K60METALPLUGIN deploy bytes=94928` 只有 bundle 的**可执行文件**，
-   缺 `Info.plist`、`PongAdrenoMetal.publish`、`PongAdrenoMetal.clients`，
-   以及 `PongMetalBridge.dylib`、`libvulkan_freedreno.dylib`。`PongMetalPlugin.mm:191-200`
-   要求 `.publish` 内容为 `1`、属主 uid 0、组与其他位不可写，否则
-   `selectedClient()` 直接返回 false——这正是 software-only 的来源。
+1. **`pong_metal=1` no longer crashes backboardd.** The note recorded earlier in this file —
+   "`pong_metal=1` → backboardd crash `-[NSURL fileURLWithPath:]` nil, only
+   `pong_metal=2` is stable" — no longer holds: that crash happened while the Data volume and
+   `libSystem` still failed to load, and its coincidence with the value was only in time. `=1` now
+   publishes the provider and reaches `Early boot complete`.
+2. **With `pong_metal=2` that publication code never executes at all**, so "no Metal visible" was
+   long misread as a failure; in fact `PongAdrenoNativeGlue.cpp:43-49` calls
+   `PongAdrenoPublishMetalAccelerator()` only when `metal==1`.
+3. **Userland still decides software-only** (line 1557). The cause is file deployment, not the
+   kernel: the log's `K60METALPLUGIN deploy bytes=94928` is only the bundle's **executable**,
+   missing `Info.plist`, `PongAdrenoMetal.publish`, `PongAdrenoMetal.clients`,
+   plus `PongMetalBridge.dylib` and `libvulkan_freedreno.dylib`. `PongMetalPlugin.mm:191-200`
+   requires `.publish` to contain `1`, to be owned by uid 0, and group and other bits unwritable,
+   otherwise `selectedClient()` returns false — which is exactly where software-only comes from.
 
-缺失清单与体积：`Info.plist` 695 B、`PongAdrenoMetal.publish` 2 B、
-`PongAdrenoMetal.clients` 数十字节（这三项极小，可用内核 blob 方式部署）；
-`PongMetalBridge.dylib` ≈33 MB、`libvulkan_freedreno.dylib` ≈18 MB（必须走
-文件系统，不可能做成 C 数组）。
+Missing files and sizes: `Info.plist` 695 B, `PongAdrenoMetal.publish` 2 B,
+`PongAdrenoMetal.clients` a few tens of bytes (these three are tiny and can be deployed as a kernel
+blob); `PongMetalBridge.dylib` ≈33 MB, `libvulkan_freedreno.dylib` ≈18 MB (these must go through the
+filesystem, they cannot possibly be made into C arrays).

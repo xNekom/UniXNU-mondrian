@@ -64,7 +64,7 @@ The completion lines below are emitted by actual callback code through [event:18
 | ready | [C:210](../../../drivers/PongPower/K60AdspPlatform.c#L210), [remote parser](../../../drivers/PongPower/K60HandoffPublish.c#L12) | ready rc=0 after actual SMEM discovery; 1000 bounded polls, delays only unlocked, all config fields pinned. |
 | report | [C:227](../../../drivers/PongPower/K60AdspPlatform.c#L227) | K60ADSP platform stage=N rc=M ops_complete=1 carrier=1 follows the core stage log and runs only unlocked. |
 
-[Native context:380](../../../drivers/PongPower/K60AdspPlatformNative.cpp#L380) prints K60ADSP native board_ownership=0 in the current configuration. [Install:265](../../../drivers/PongPower/K60AdspPlatform.c#L265) prints K60ADSP platform install rc=0 carrier_rc=0 ops_complete=1 when the real carrier is linked. These distinguish installation from the following unavailable acquire; they do not establish PAS or battery success. The public success criterion remains the existing [104-byte flags15 publication](HANDOFF-PUBLISH.md#真机判据lead-2026-11-15-2150).
+[Native context:380](../../../drivers/PongPower/K60AdspPlatformNative.cpp#L380) prints K60ADSP native board_ownership=0 in the current configuration. [Install:265](../../../drivers/PongPower/K60AdspPlatform.c#L265) prints K60ADSP platform install rc=0 carrier_rc=0 ops_complete=1 when the real carrier is linked. These distinguish installation from the following unavailable acquire; they do not establish PAS or battery success. The public success criterion remains the existing [104-byte flags15 publication](HANDOFF-PUBLISH.md#on-device-criteria-lead-2026-11-15-2150).
 
 ## Offline verification
 

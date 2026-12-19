@@ -1,21 +1,21 @@
-# 触摸 ① 同型项目收集
+# Touch ① Same-hardware project collection
 
-> 状态：✅ 已完成（2026-11-08）。证据等级：文档/实测。
+> Status: ✅ complete (2026-11-08). Evidence level: documentation / measured.
 
-## 同 SoC / 同外设的可用实现
+## Usable implementations on the same SoC / same peripheral
 
-| # | 项目 | 位置 / commit | 与本机关系 | 可复用内容 | 证据 |
+| # | Project | Location / commit | Relation to this machine | Reusable content | Evidence |
 |---|---|---|---|---|---|
-| 1 | **UniXNU-pong**（ios16 分支） | `https://github.com/Chengdong-Yu/UniXNU-pong`，本地 `/mnt/e/hackios/UniXNU-pong`，`FETCH_HEAD` | 同 SoC 家族（SM8475/SM8550），Goodix Berlin-D 协议核 | `bsd/dev/pong_goodix.c`（36 KB：SPI/GENI、DCS、固件探测、报告解析）、`pong_input.c`（ring 队列） | `patches/xnu/zzzz…-pong-touch-console.patch` |
-| 2 | **renoir_xnu_bluethooth** | `https://github.com/daimile2/renoir_xnu_bluethooth` commit `2b9d59c9` | 另一台 XNU 移植机的 Goodix 实现 | `userland/renoir_bt_type0.c`、用户态注入方式 | `QcaBluetooth/tools/source-lock.json` 引用 |
-| 3 | **HackiOS redwood** | 上游 `redwood_goodix.c`（APSL 2.0） | Goodix Berlin-D 原始移植来源 | 协议核最早版本 | `pong_goodix.c` 头注释：「Adapted from HackiOS redwood_goodix.c」 |
-| 4 | **官方页 marble / fuxi** | 见 `GOODIX-TOUCH-PORT.md §1.1` | 小米官方开源 Goodix 驱动页 | 板级常量参考（GPI/clock ID） | `docs/plans/GOODIX-TOUCH-PORT.md` |
+| 1 | **UniXNU-pong** (ios16 branch) | `https://github.com/Chengdong-Yu/UniXNU-pong`, local `/mnt/e/hackios/UniXNU-pong`, `FETCH_HEAD` | same SoC family (SM8475/SM8550), Goodix Berlin-D protocol core | `bsd/dev/pong_goodix.c` (36 KB: SPI/GENI, DCS, firmware probe, report parsing), `pong_input.c` (ring queue) | `patches/xnu/zzzz…-pong-touch-console.patch` |
+| 2 | **renoir_xnu_bluethooth** | `https://github.com/daimile2/renoir_xnu_bluethooth` commit `2b9d59c9` | Goodix implementation from another XNU port machine | `userland/renoir_bt_type0.c`, the userland injection method | referenced by `QcaBluetooth/tools/source-lock.json` |
+| 3 | **HackiOS redwood** | upstream `redwood_goodix.c` (APSL 2.0) | the original source of the Goodix Berlin-D port | earliest version of the protocol core | header comment of `pong_goodix.c`: "Adapted from HackiOS redwood_goodix.c" |
+| 4 | **official page marble / fuxi** | see `GOODIX-TOUCH-PORT.md §1.1` | Xiaomi's official open-source Goodix driver page | board-level constant reference (GPI/clock ID) | `docs/plans/GOODIX-TOUCH-PORT.md` |
 
-## 结论
+## Conclusion
 
-- **有同型实现，且不止一个**：pong 的协议核 + renoir 的用户态 + 官方 marble/fuxi 板级参考。
-- **不能原样照抄的原因**（见 ⑥ 深挖）：K60 不用 RPMh（RSC/cmd-db），且 AVDD 是 GPIO71。
+- **A same-hardware implementation exists, and more than one**: pong's protocol core + renoir's userland + the official marble/fuxi board-level reference.
+- **Why it cannot be copied as-is** (see ⑥ deep dive): the K60 does not use RPMh (RSC/cmd-db), and AVDD is GPIO71.
 
-## 未取得
+## Not obtained
 
-- K60 原厂 `dtbo_a_fdt15.dtb`（`K60-TOUCH-PARAMS.md §1.1` 记录：全盘扫描未找到，目录已不存在）→ 改用 live merged FDT（见 ③）。
+- K60 factory `dtbo_a_fdt15.dtb` (`K60-TOUCH-PARAMS.md §1.1` records: a full-disk scan found nothing, the directory no longer exists) → switched to the live merged FDT (see ③).

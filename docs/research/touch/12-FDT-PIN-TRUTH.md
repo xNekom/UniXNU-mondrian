@@ -1,10 +1,10 @@
-# K60 触摸 FDT 真值（2026-11-09 19:50）
+# K60 touch FDT ground truth (2026-11-09 19:50)
 
-> 来源：`/mnt/e/k60-work/reports/live-6033dbec-fdt.dtb`（919,210 B，
-> sha256 `95c02052b773a1b8df8ec20f6368ba80c87717206ed40682046e2ad6f29fdac8`），
-> 用 `dtc -I dtb -O dts` 反编译到 `/tmp/live.dts`（34,801 行）。
+> Source: `/mnt/e/k60-work/reports/live-6033dbec-fdt.dtb` (919,210 B,
+> sha256 `95c02052b773a1b8df8ec20f6368ba80c87717206ed40682046e2ad6f29fdac8`),
+> decompiled with `dtc -I dtb -O dts` to `/tmp/live.dts` (34,801 lines).
 
-## 1. SPI 引脚（`/soc/pinctrl@f000000/qupv3_se4_spi_pins/qupv3_se4_spi_active`）
+## 1. SPI pins (`/soc/pinctrl@f000000/qupv3_se4_spi_pins/qupv3_se4_spi_active`)
 
 ```
 qupv3_se4_spi_pins {
@@ -28,11 +28,11 @@ qupv3_se4_spi_pins {
 };
 ```
 
-**结论：SPI 引脚集合是 GPIO 16,17,18,19，功能 `qup4`（= QUP0 SE4）。**
-我们的 `pins[0..3] = 16,17,18,19` **正确**。
-**未确认**：这 4 个引脚中哪个是 MISO / MOSI / CLK / CS。
+**Conclusion: the SPI pin set is GPIO 16,17,18,19, function `qup4` (= QUP0 SE4).**
+Our `pins[0..3] = 16,17,18,19` is **correct**.
+**Unconfirmed**: which of these 4 pins is MISO / MOSI / CLK / CS.
 
-## 2. `spi@990000` 节点
+## 2. The `spi@990000` node
 
 ```
 spi@990000 {
@@ -53,10 +53,10 @@ spi@990000 {
 };
 ```
 
-**注意**：`dmas` / `dma-names = "tx","rx"` 存在 —— 官方设计走 **SE DMA**，
-这与 `QcomGeniSpi` 的 `use_dma` 路径一致。
+**Note**: `dmas` / `dma-names = "tx","rx"` are present — the official design uses **SE DMA**,
+which matches the `use_dma` path of `QcomGeniSpi`.
 
-## 3. 触摸子节点 `xiaomi_touch@0`（全部真值）
+## 3. Touch child node `xiaomi_touch@0` (all ground truth)
 
 ```
 xiaomi_touch@0 {
@@ -86,21 +86,21 @@ xiaomi_touch@0 {
 };
 ```
 
-## 4. 与我们实现的差异表
+## 4. Difference table against our implementation
 
-| 项 | FDT 真值 | 我们的实现 | 状态 |
+| Item | FDT ground truth | Our implementation | Status |
 |---|---|---|---|
-| SPI 引脚集合 | gpio16-19, func qup4 | pins[0..3]=16,17,18,19 | ✅ 正确 |
-| INT | GPIO 21, falling | pins[4]=21 | ✅ 正确 |
-| RESET | GPIO 20 | pins[5]=20 | ✅ 正确 |
-| **AVDD** | **GPIO 71** | 无 | ❌ 缺失 |
-| **VDD** | **pm8350c_l2 (LDO2)** | `ldoc3` + `ldoc12` | ❌ 错误 |
-| panel-max-x/y | 14400 / 32000 | 1080 / 2412 | ⚠️ 不一致 |
-| spi-max-frequency | 15 MHz | 4 MHz (上电) | ⚠️ 可接受 |
-| DMA | dmas present | 无 | ❌ 缺失（GENI 需要）|
+| SPI pin set | gpio16-19, func qup4 | pins[0..3]=16,17,18,19 | ✅ correct |
+| INT | GPIO 21, falling | pins[4]=21 | ✅ correct |
+| RESET | GPIO 20 | pins[5]=20 | ✅ correct |
+| **AVDD** | **GPIO 71** | none | ❌ missing |
+| **VDD** | **pm8350c_l2 (LDO2)** | `ldoc3` + `ldoc12` | ❌ wrong |
+| panel-max-x/y | 14400 / 32000 | 1080 / 2412 | ⚠️ mismatch |
+| spi-max-frequency | 15 MHz | 4 MHz (power-up) | ⚠️ acceptable |
+| DMA | dmas present | none | ❌ missing (GENI needs it) |
 
-## 5. 下一步
+## 5. Next steps
 
-1. **确定 4 个引脚的角色**：24 种排列一次上机扫描（已实现 `K60_PIN_PERMUTE_BLOCK`）
-2. 若排列都读 0 → 加 **RESET 脉冲**（拉低 10 ms → 拉高 100 ms）
-3. 若仍不通 → 需要 **GPIO 71 (AVDD)** 上电 + **pm8350c_l2**
+1. **Determine the roles of the 4 pins**: one on-device scan of the 24 permutations (already implemented as `K60_PIN_PERMUTE_BLOCK`)
+2. If every permutation reads 0 → add a **RESET pulse** (pull low 10 ms → pull high 100 ms)
+3. If it still does not work → need **GPIO 71 (AVDD)** powered + **pm8350c_l2**

@@ -1,66 +1,66 @@
-# 坑 → 铁则 索引（99 条 PITFALLS 已全部归类）
+# Pitfall → iron rule index (all 99 PITFALLS classified)
 
-> **用途**：遇到某个现象时，先在这里找到它属于哪一类，再看对应铁则的完整规则。
-> **维护**：新增 P-NN 时必须归入下面某一类（或新建 ★N）。
-> 生成时间：2026-11-11，由 `distill_pitfalls.py` 归纳
+> **Purpose**: when a symptom turns up, find which class it belongs to here first, then read the full rule of the corresponding iron rule.
+> **Maintenance**: a new P-NN must be filed under one of the classes below (or a new ★N created).
+> Generated: 2026-11-11, distilled by `distill_pitfalls.py`
 
 ---
 
-## 十二条铁则覆盖的坑（★14 – ★25）
+## Pitfalls covered by the twelve iron rules (★14 – ★25)
 
-| 铁则 | 覆盖的坑 | 坑数量 |
+| iron rule | pitfalls covered | pitfall count |
 |---|---|---|
-| **★14（HR-51）构建链四个真相源** | P-13, P-14, P-15, P-16, P-40, P-42, P-44, P-45, P-73, P-90, P-92, P-96 | 12 |
-| **★15（HR-52）补丁格式三要求** | P-13, P-46, P-92, P-96 | 4 |
-| **★16（HR-53）门控开关** | P-36, P-43, P-47, P-53, P-55, P-58, P-69, P-97, P-98 | 9 |
-| **★17（HR-54）MMIO 三件事** | P-01, P-02, P-63, P-64, P-78, P-82, P-83 | 7 |
-| **★18（HR-55）硬件协议层** | P-31, P-33, P-38, P-48, P-49, P-59, P-65, P-66, P-67, P-70, P-79, P-80, P-83, P-84, P-85, P-86, P-87, P-88 | 18 |
-| **★19（HR-56）证据判定** | P-04, P-05, P-06, P-07, P-08, P-10, P-21, P-22, P-23, P-41, P-45, P-56, P-60, P-71, P-72, P-81 | 16 |
-| **★20（HR-57）init/用户态** | P-18, P-19, P-20, P-21, P-26, P-27, P-28, P-30, P-32, P-34, P-35, P-94, P-95, P-99, P-100, P-101 | 16 |
-| **★21（HR-58）subagent 边界** | P-12, P-61, P-72, P-91 | 4 |
-| **★22（HR-59）仓库与同步** | P-77, P-89, P-90 | 3 |
-| **★23（HR-60）不重复造轮子** | P-75, P-76, P-80, P-81 | 4 |
-| **★26（HR-63）放文件先查构建脚本** | P-115, P-116 | 2 |
-| **★24（HR-61）改构建脚本先 diff** | P-14, P-15, P-16, P-17 | 4 |
-| **★25（HR-62）能编过 ≠ 能运行** | P-19, P-49, P-94, P-99 | 4 |
+| **★14 (HR-51) the four sources of truth in the build chain** | P-13, P-14, P-15, P-16, P-40, P-42, P-44, P-45, P-73, P-90, P-92, P-96 | 12 |
+| **★15 (HR-52) three requirements for the patch format** | P-13, P-46, P-92, P-96 | 4 |
+| **★16 (HR-53) gating switches** | P-36, P-43, P-47, P-53, P-55, P-58, P-69, P-97, P-98 | 9 |
+| **★17 (HR-54) the three MMIO things** | P-01, P-02, P-63, P-64, P-78, P-82, P-83 | 7 |
+| **★18 (HR-55) hardware protocol layer** | P-31, P-33, P-38, P-48, P-49, P-59, P-65, P-66, P-67, P-70, P-79, P-80, P-83, P-84, P-85, P-86, P-87, P-88 | 18 |
+| **★19 (HR-56) evidence judgement** | P-04, P-05, P-06, P-07, P-08, P-10, P-21, P-22, P-23, P-41, P-45, P-56, P-60, P-71, P-72, P-81 | 16 |
+| **★20 (HR-57) init/userland** | P-18, P-19, P-20, P-21, P-26, P-27, P-28, P-30, P-32, P-34, P-35, P-94, P-95, P-99, P-100, P-101 | 16 |
+| **★21 (HR-58) subagent boundaries** | P-12, P-61, P-72, P-91 | 4 |
+| **★22 (HR-59) repository and sync** | P-77, P-89, P-90 | 3 |
+| **★23 (HR-60) do not reinvent the wheel** | P-75, P-76, P-80, P-81 | 4 |
+| **★26 (HR-63) check the build script before placing a file** | P-115, P-116 | 2 |
+| **★24 (HR-61) diff before editing a build script** | P-14, P-15, P-16, P-17 | 4 |
+| **★25 (HR-62) compiles ≠ runs** | P-19, P-49, P-94, P-99 | 4 |
 
 ---
 
-## 反查表：按现象找铁则
+## Reverse lookup: find the iron rule by symptom
 
-| 你遇到的现象 | 看这条铁则 |
+| symptom you hit | read this iron rule |
 |---|---|
-| 改了补丁但构建没变化 | **★14**（真相源是 SERIES-FINAL.txt，三处都要改）|
-| `git apply` 报 corrupt patch / new blank line / does not apply | **★15**（三个硬性格式要求）|
-| 功能实现了但不执行 | **★16**（查默认值 / arg 拼写 / #if 包裹 / 双门控）|
-| 写入 MMIO 无效 / data abort / 整机挂死 | **★17**（窗口够大 / 虚拟地址 / 判空）|
-| 硬件协议读不出数据 | **★18**（反编译控制器层 / 同型号核对引脚时钟）|
-| 日志里没有某驱动输出 | **★19**（≠没运行，要拿可复现命令+原始输出）|
-| 改了 init.c 没效果 / 重编 init 后 panic | **★20**（先问是否非它不可；ldid-lite；-sectcreate）|
-| subagent 跑完零产出 | **★21**（单窗口可完成 + 必须产出文件）|
-| push 卡住 / 读到旧代码 | **★22**（Windows 侧 push；fetch 后要 pull）|
-| 又在从零实现某功能 | **★23**（先查 zizhan / LOCAL-ASSETS / TOOLBOX）|
-| 想让文件出现在设备上 | **★26**（先查 build.py 的 data_seed / var.skel / 离线 dd）|
-| 改 build 脚本后整层不链接 | **★24**（先 diff -u 黄金脚本）|
-| 编译通过但运行炸 | **★25**（要运行时可观测判据）|
+| the patch was changed but the build did not change | **★14** (the source of truth is SERIES-FINAL.txt; all three places must be edited)|
+| `git apply` reports corrupt patch / new blank line / does not apply | **★15** (three hard format requirements)|
+| the feature is implemented but never runs | **★16** (check the default value / arg spelling / #if wrapping / double gating)|
+| MMIO writes have no effect / data abort / the whole machine hangs | **★17** (window big enough / virtual address / null check)|
+| a hardware protocol reads no data | **★18** (decompile the controller layer / check pins and clocks against the same model)|
+| a driver has no output in the log | **★19** (≠ it did not run; bring a reproducible command plus the raw output)|
+| a change to init.c has no effect / a panic after rebuilding init | **★20** (first ask whether it is unavoidable; ldid-lite; -sectcreate)|
+| a subagent finishes with zero output | **★21** (doable in a single window + must produce a file)|
+| push hangs / old code is read | **★22** (push from the Windows side; pull after fetch)|
+| implementing some feature from scratch again | **★23** (check zizhan / LOCAL-ASSETS / TOOLBOX first)|
+| you want a file to appear on the device | **★26** (check build.py's data_seed / var.skel / offline dd first)|
+| after editing the build script the whole layer does not link | **★24** (diff -u against the golden script first)|
+| it compiles but blows up at run time | **★25** (you need an observable criterion at run time)|
 
 ---
 
-## 未归类的高危坑（单独记忆）
+## Unclassified high-risk pitfalls (memorise separately)
 
-这些影响面窄但代价高，留在 PITFALLS 里按编号查：
+These are narrow in scope but expensive; they stay in PITFALLS and are looked up by number:
 
-| 坑 | 一句话 |
+| pitfall | one line |
 |---|---|
-| P-09 | 十六进制块号当十进制用 → 一次写偏 1.19 MiB 进 OS 窗口 |
-| P-11 | 整目录 gitignore 误伤构建依赖 |
-| P-17 | `unixnu bootimg` 布局错误，payload 落 UEFI 找不到的偏移 |
-| P-24 | 换核必须重跑 `patch-armcpu-validate.py --apply` |
-| P-29 | 设备 OS 窗内容 ≠ 本地 dmg，不能按 dmg 块号推算 |
-| P-37 | `devfs_make_node(...,"%s",name)` 把设备建成字面 `/dev/%s` |
-| P-51 | `make -j8` 缓冲输出，日志不更新 ≠ 构建卡住 |
-| P-57 | `NativeMetal` 悬空 submodule 声明 |
-| P-62 | 亮度功能完全没暴露给 iOS |
-| P-74 | `xcodebuild: command not found`（firehose 库未 seed）|
-| P-89 | push 卡住是 WSL 无凭据（已在 ★22）|
-| P-93 | union 父目录破坏 dyld cache（已在 ★20）|
+| P-09 | a hex block number used as decimal → one write lands 1.19 MiB off inside the OS window |
+| P-11 | a whole-directory gitignore hits build dependencies by mistake |
+| P-17 | `unixnu bootimg` layout error; the payload lands at an offset UEFI does not look at |
+| P-24 | a kernel swap must rerun `patch-armcpu-validate.py --apply` |
+| P-29 | the device's OS window content ≠ the local dmg; do not extrapolate from dmg block numbers |
+| P-37 | `devfs_make_node(...,"%s",name)` creates the device as the literal `/dev/%s` |
+| P-51 | `make -j8` buffers output; a log that does not update ≠ a stuck build |
+| P-57 | `NativeMetal` has a dangling submodule declaration |
+| P-62 | the brightness feature is not exposed to iOS at all |
+| P-74 | `xcodebuild: command not found` (the firehose libraries were not seeded)|
+| P-89 | a hanging push is WSL having no credentials (already in ★22)|
+| P-93 | a union parent directory destroys the dyld cache (already in ★20)|

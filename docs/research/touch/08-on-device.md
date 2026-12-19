@@ -1,29 +1,29 @@
-# 触摸 ⑧ 真机验证记录
+# Touch ⑧ On-device verification record
 
-| 轮次 | 镜像 sha256 | 内核 sha256 | 结果 | 证据 |
+| Round | Image sha256 | Kernel sha256 | Result | Evidence |
 |---|---|---|---|---|
-| 1 | — | — | ADT 无节点 → `missing/incompatible Pong DT` | `usblog-20261108-180257` |
-| 2 | — | — | ADT 有节点 → `Pong touch: ...` 消失（gate 拦截） | `usblog-20261108-182056` |
-| 3 | — | — | 触摸启用 + ADT → `kmem_alloc(458752) failed`（GCC 448 KB） | `usblog-20261108-192302` |
-| 4 | — | `a2ea0f2e` | 触摸关闭 → 无 kmem 失败、进 SpringBoard | `usblog-20261108-193525` |
-| 5 | — | `49245760` | **新 libpong-ui 生效**：`Pong UI: ... entered SpringBoard`；用户态 `real touch device unavailable (Operation timed out)` | `usblog-20261108-210018` |
-| 6 | 待填 | 待填 | gate 修复后：期望 `Pong touch: ...` + `/dev/pong-touch` 出现 + `Pong touch HID: display-integrated digitizer opened` | 未单独记录 |
-| 7 | `0b2003f4…` | `c78a5cc9…` | **单指触摸通过**：COORD-ON ack=80、八条真实触点、四条 HID 派发 | `usblog-20261114-150931` |
+| 1 | — | — | no ADT node → `missing/incompatible Pong DT` | `usblog-20261108-180257` |
+| 2 | — | — | ADT has the node → `Pong touch: ...` gone (blocked by the gate) | `usblog-20261108-182056` |
+| 3 | — | — | touch enabled + ADT → `kmem_alloc(458752) failed` (GCC 448 KB) | `usblog-20261108-192302` |
+| 4 | — | `a2ea0f2e` | touch disabled → no kmem failure, reaches SpringBoard | `usblog-20261108-193525` |
+| 5 | — | `49245760` | **new libpong-ui took effect**: `Pong UI: ... entered SpringBoard`; userland `real touch device unavailable (Operation timed out)` | `usblog-20261108-210018` |
+| 6 | to fill | to fill | after the gate fix: expect `Pong touch: ...` + `/dev/pong-touch` appearing + `Pong touch HID: display-integrated digitizer opened` | not recorded separately |
+| 7 | `0b2003f4…` | `c78a5cc9…` | **single-finger touch passes**: COORD-ON ack=80, eight real touch points, four HID dispatches | `usblog-20261114-150931` |
 
-## 第 7 轮（2026-11-14 15:09）— 单指触摸通过
+## Round 7 (2026-11-14 15:09) — single-finger touch passes
 
-- **镜像**：`touch-20261114a`，`boot.img` sha256
-  `0b2003f45603449b28194e29def3302d84f1de508895581c0cd0417dcf9d88e9`（201,887,744 B）；
+- **Image**: `touch-20261114a`, `boot.img` sha256
+  `0b2003f45603449b28194e29def3302d84f1de508895581c0cd0417dcf9d88e9` (201,887,744 B);
   `kernel.macho` sha256
-  `c78a5cc93c3ec6e24de34a4a31e1b7639607fb45c2b024cb78b32753b8451b09`（105,476,096 B）。
-- **日志**：`E:\k60-work\evidence\usblog-20261114-150931\console.log`，268,137 B / 3,870 行；
-  `capture.json` `complete=true`、`panicMarker=null`、`resetMarker=null`、`portSeen=true`。
-- **命令**：`bash scripts/flash.sh /mnt/e/k60-work/artifacts/touch-20261114a/boot.img 240`
-  （经 `boot-and-capture.ps1` 监督，单串口写者）。
-- **判据**：SpringBoard 254 行；`K60PANIC: ring kept` / `initproc exited` / `panic(` /
-  `Debugger called` 各 0 次。用户在场，屏幕出现真实触点响应。
+  `c78a5cc93c3ec6e24de34a4a31e1b7639607fb45c2b024cb78b32753b8451b09` (105,476,096 B).
+- **Log**: `E:\k60-work\evidence\usblog-20261114-150931\console.log`, 268,137 B / 3,870 lines;
+  `capture.json` `complete=true`, `panicMarker=null`, `resetMarker=null`, `portSeen=true`.
+- **Command**: `bash scripts/flash.sh /mnt/e/k60-work/artifacts/touch-20261114a/boot.img 240`
+  (supervised by `boot-and-capture.ps1`, single serial writer).
+- **Criteria**: SpringBoard 254 lines; `K60PANIC: ring kept` / `initproc exited` / `panic(` /
+  `Debugger called` 0 occurrences each. The user was present, and the screen showed a real touch response.
 
-### 决定性日志行
+### The decisive log lines
 
 ```
 681  goodix: CFG-EXIT completed state=80 ack=80
@@ -39,25 +39,24 @@
 2492 Pong touch HID: type=3 finger=0 xy=28148,35470
 ```
 
-八条触点（行号 → raw → normalized）：
-2490 `6185,17320 → 28148,35470`；2493 `5105,18406 → 23233,37694`；
-2503 `5881,18943 → 26764,38794`；2506 `5837,18798 → 26564,38497`；
-2507 `6129,18425 → 27893,37733`；2518 `10740,12021 → 48878,24618`；
-2574 `11085,17879 → 50448,36615`；2601 `12541,4303 → 57074,8812`。
+The eight touch points (line number → raw → normalized):
+2490 `6185,17320 → 28148,35470`; 2493 `5105,18406 → 23233,37694`;
+2503 `5881,18943 → 26764,38794`; 2506 `5837,18798 → 26564,38497`;
+2507 `6129,18425 → 27893,37733`; 2518 `10740,12021 → 48878,24618`;
+2574 `11085,17879 → 50448,36615`; 2601 `12541,4303 → 57074,8812`.
 
-### 真因（这一轮才被找到）
+### The real cause (only found this round)
 
-旧代码只发 `0x90/0x00`（关 raw 帧），**从未发本机 Android `goodix_htc_enable(false)` 的
-第二条命令 `0x91/0x01`（坐标上报使能）**；且配置完成只检查 `ack[1]`，不等
-`reply[0] == 0x80`（`cmd_ack.state`），所以没写完的配置看起来已经完成。两处都已在
-`patches/xnu/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-pong-touch-console.patch` 修正。
+The old code only sent `0x90/0x00` (raw frames off), and **never sent the second command `0x91/0x01` (coordinate reporting enable) that this device's Android sends in `goodix_htc_enable(false)`**; and config completion only checked `ack[1]`, without waiting for
+`reply[0] == 0x80` (`cmd_ack.state`), so a config that was not fully written looked complete. Both are fixed in
+`patches/xnu/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-pong-touch-console.patch`.
 
-### 本轮尚未验收
+### Not yet accepted this round
 
-- 两点同时按下的触点 ID 稳定性与各自独立的 release。
-- 屏幕边缘手势（系统级返回/多任务）。
-- 手指移动时的持续帧率。
-- `tap-to-wake`：日志有 `Pong touch HID: touch detection mode 0xff/0xfe/0x1/0`，
-  但未在息屏状态验证唤醒。
-- `0x10308` 头部长度取自 `misc+48`，保留模块只证明了 `misc+44`（触点数据地址）与
-  `misc+50`（点结构长度），`misc+48` 仍是推断。
+- touch-point ID stability and independent release with two fingers held at once.
+- screen-edge gestures (system-level back / multitasking).
+- sustained frame rate while the finger moves.
+- `tap-to-wake`: the log has `Pong touch HID: touch detection mode 0xff/0xfe/0x1/0`,
+  but wake was not verified from a blanked screen.
+- the `0x10308` header length is taken from `misc+48`; the retained module only proved `misc+44` (touch data address) and
+  `misc+50` (point struct length), so `misc+48` is still an inference.

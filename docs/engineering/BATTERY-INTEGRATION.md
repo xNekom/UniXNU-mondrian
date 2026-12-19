@@ -1,130 +1,130 @@
-# 电池栈编译集成（SA-01）
+# Battery stack build integration (SA-01)
 
-> 来源：subagent SA-01，2026-11-12
-> 状态：只读调研完成，结论已落库，改动已按此执行
-> 关联：`docs/research/battery/RESEARCH.md`、`drivers/PongPower/`、`patches/xnu/0602-k60-physical-battery.patch`
+> Source: subagent SA-01, 2026-11-12
+> Status: read-only research complete, conclusions recorded, the changes were made accordingly
+> Related: `docs/research/battery/RESEARCH.md`, `drivers/PongPower/`, `patches/xnu/0602-k60-physical-battery.patch`
 
 ---
 
-## 1. `scripts/build-xnu-4k-baseline.sh` 需要的 4 处改动
+## 1. The 4 changes `scripts/build-xnu-4k-baseline.sh` needs
 
-上游 1,293 行 vs 我们 1,244 行，8 个 hunk，**电池相关 4 个**：
+Upstream 1,293 lines vs our 1,244, 8 hunks, **4 of them battery-related**:
 
-| # | 上游行 | 我们的位置 | 内容 |
+| # | Upstream line | Our location | Content |
 |---|---|---|---|
-| 1 | 576 | 558 | `bsd_init.o_CFLAGS_ADD` 加 `-DXNU_K60_PHYSICAL_BATTERY=${XNU_K60_PHYSICAL_BATTERY:-0} ` |
-| 2 | 625 | 607 | `IOKitBSDInit.cpo_CFLAGS_ADD` 加同一宏（**最关键**，0602 的调用点在这个文件）|
-| 3 | 1112-1127 | 1094-1098 | bootstrap 链接块：`BOOT_ARCHIVES` + `if [ "${XNU_K60_PHYSICAL_BATTERY:-0}" = 1 ]` → `K60_BATTERY_ARCHIVE=${XNU_K60_PHYSICAL_BATTERY_ARCHIVE:-$ROOT/build/k60-physical-battery/libK60PhysicalBattery.a}` → force_load → `EXTRA_MAKE_ARGS+=("LD_KERNEL_ARCHIVES=$BOOT_ARCHIVES")` |
-| 4 | 1170-1184 | 1140 的 `fi` 与 1141 之间 | 正式链接块：`echo K60DIAG` + 同一检查 + `PLATFORM_ARCHIVES`/`PLATFORM_DEPENDENCIES` 加归档 |
+| 1 | 576 | 558 | `bsd_init.o_CFLAGS_ADD` adds `-DXNU_K60_PHYSICAL_BATTERY=${XNU_K60_PHYSICAL_BATTERY:-0} ` |
+| 2 | 625 | 607 | `IOKitBSDInit.cpo_CFLAGS_ADD` adds the same macro (**most critical**, 0602's call site is in this file) |
+| 3 | 1112-1127 | 1094-1098 | bootstrap link block: `BOOT_ARCHIVES` + `if [ "${XNU_K60_PHYSICAL_BATTERY:-0}" = 1 ]` → `K60_BATTERY_ARCHIVE=${XNU_K60_PHYSICAL_BATTERY_ARCHIVE:-$ROOT/build/k60-physical-battery/libK60PhysicalBattery.a}` → force_load → `EXTRA_MAKE_ARGS+=("LD_KERNEL_ARCHIVES=$BOOT_ARCHIVES")` |
+| 4 | 1170-1184 | between the `fi` at 1140 and 1141 | final link block: `echo K60DIAG` + the same check + the archive added to `PLATFORM_ARCHIVES`/`PLATFORM_DEPENDENCIES` |
 
-**dtor lowering 不用改脚本** —— 两个版本都没有该 flag，它在 `build-k60-physical-battery.py:313-317` 和 `unixnu/kernel.py:79` 的 `CROSS_EXTRA_FLAGS` 里。
+**dtor lowering needs no script change** — neither version carries that flag; it lives in `CROSS_EXTRA_FLAGS` at `build-k60-physical-battery.py:313-317` and `unixnu/kernel.py:79`.
 
-**不要照抄的 hunk**：`ditto`→`cp`(206)、`installhdrs` host vars(238)、空行(438)、末尾 make host vars(1280)。这些是上游自己的环境适配。
+**Hunks not to copy**: `ditto`→`cp`(206), `installhdrs` host vars(238), blank line(438), trailing make host vars(1280). Those are upstream adapting to its own environment.
 
 ## 2. `configs/mondrian_defconfig`
 
-本地 68 行，在 `CONFIG_XNU_BUILD_ARCHIVES=y` 后追加两行（对应上游 69-70）：
+Local 68 lines; append two lines after `CONFIG_XNU_BUILD_ARCHIVES=y` (matching upstream 69-70):
 
 ```
 # K60 PMIC-GLINK battery: registers only after an authenticated PAS1 lease
 CONFIG_XNU_K60_PHYSICAL_BATTERY=y
 ```
 
-⚠️ **不要抄**上游的 `OWNER_DATA_VOLUME_UUID` —— 那是它自己的 seed。
+⚠️ **Do not copy** upstream's `OWNER_DATA_VOLUME_UUID` — that is its own seed.
 
-## 3. `0602` 补丁与宏的完整链路
+## 3. The full chain from the `0602` patch to the macro
 
-补丁只改 `iokit/bsddev/IOKitBSDInit.cpp`，hunk `@@ -109,8 +109,16 @@`，宏出现在两处：
-- `IOKitBSDInit()` 前加 `extern "C" void k60_physical_battery_start(void);`
-- `publishResource("IOBSD")` 之后加调用
+The patch touches only `iokit/bsddev/IOKitBSDInit.cpp`, hunk `@@ -109,8 +109,16 @@`, and the macro appears twice:
+- `extern "C" void k60_physical_battery_start(void);` before `IOKitBSDInit()`
+- the call after `publishResource("IOBSD")`
 
-**链路**：
+**Chain**:
 
 ```
 configs/mondrian_defconfig
   CONFIG_XNU_K60_PHYSICAL_BATTERY=y
-    ↓ unixnu/config.py:82-107  parse_config（去 CONFIG_ 前缀，y→True）
+    ↓ unixnu/config.py:82-107  parse_config (strip the CONFIG_ prefix, y→True)
   XNU_K60_PHYSICAL_BATTERY = True
-    ↓ unixnu/kernel.py:11-18   xnu_env（True→'1'）
-  环境变量 XNU_K60_PHYSICAL_BATTERY=1
+    ↓ unixnu/kernel.py:11-18   xnu_env (True→'1')
+  environment variable XNU_K60_PHYSICAL_BATTERY=1
     ↓ build-xnu-4k-baseline.sh:576/625  ${...:-0}
-  make 为 bsd_init.o / IOKitBSDInit.cpo 加 -D
+  make adds -D to bsd_init.o / IOKitBSDInit.cpo
 ```
 
-`patch -p1 --dry-run` 在 xnu 8796 树上**干净通过**。
+`patch -p1 --dry-run` passes **cleanly** on the xnu 8796 tree.
 
 ## 4. `scripts/build-k60-physical-battery.py`
 
-345 行，与上游逐字节相同。
+345 lines, byte-identical to upstream.
 
-**参数**：`--tree` / `--output-dir`(必填) / `--framework` / `--hardware-dtb`(必填) / `--battery-module`(必填) / `--charging-wire` / `--discharging-wire` / `--notification-wire` / `--sdk-root` / `--emit-config-only`
+**Arguments**: `--tree` / `--output-dir`(required) / `--framework` / `--hardware-dtb`(required) / `--battery-module`(required) / `--charging-wire` / `--discharging-wire` / `--notification-wire` / `--sdk-root` / `--emit-config-only`
 
-**输出**：`K60BatteryConfig.generated.c`、`K60BatteryProtocol.generated.h`、`captured-board-config.bin`、`build-report.json`、`libK60PhysicalBattery.a`
+**Outputs**: `K60BatteryConfig.generated.c`, `K60BatteryProtocol.generated.h`, `captured-board-config.bin`, `build-report.json`, `libK60PhysicalBattery.a`
 
-**时机**（关键）：必须在 `build-xnu-4k-baseline.sh:233` `installhdrs` 生成 `.cache/fakeroot/.../IOPMPowerSource.h` **之后**（否则 `ValueError 'Build the real Darwin22 Kernel SDK'`），且在 1231 的 `make build` **之前**。
+**Timing** (critical): it must run **after** `installhdrs` at `build-xnu-4k-baseline.sh:233` has produced `.cache/fakeroot/.../IOPMPowerSource.h` (otherwise `ValueError 'Build the real Darwin22 Kernel SDK'`), and **before** the `make build` at 1231.
 
-实际做法：
-1. 先跑一次主脚本（会在 1119/1179 报 missing 并 exit 1，此时 fakeroot 已好）
-2. 跑本脚本
-3. 再跑主脚本
+How it is actually done:
+1. Run the main script once (it reports missing at 1119/1179 and exits 1; by then fakeroot is ready)
+2. Run this script
+3. Run the main script again
 
-**参数取值**：
-- `--framework` 必须指向含 `scripts/unixnu/devicetree.py` 的 core —— 我们仓库没有 `scripts/unixnu`，用 `/opt/k60/trees/k60build`
-- `--hardware-dtb` 可用 `/mnt/e/k60-work/reports/live-6033dbec-fdt.dtb`（六个必需 compatible 全有）
-- `--battery-module`（`qti_battery_charger_main_m81` 的 AArch64 ELF）**本机没找到 —— 硬缺口**
+**Argument values**:
+- `--framework` must point at a core containing `scripts/unixnu/devicetree.py` — our repository has no `scripts/unixnu`, so use `/opt/k60/trees/k60build`
+- `--hardware-dtb` can use `/mnt/e/k60-work/reports/live-6033dbec-fdt.dtb` (all six required compatibles present)
+- `--battery-module` (the AArch64 ELF of `qti_battery_charger_main_m81`) **was not found on this machine — hard gap**
 
-## 5. 缺失的注册点
+## 5. Missing registration points
 
-| 缺什么 | 证据 | 修法 |
+| What is missing | Evidence | Fix |
 |---|---|---|
-| 构建输入树没有 `drivers/PongPower` | `sync-device-input.py --check` 报 17 个待同步 | 跑不带 `--check` 的同步 |
-| `series` 三处不一致 | `porting-gate --quick` 阻断 | 三处：`SERIES-FINAL.txt`（尾行 0600，缺 0602）、`/tmp/usb-cdc-mainline/device/patches/xnu/series`、仓库 `series`（第 216 行已有）。两棵 device 树还缺 0602 补丁文件本身 |
-| `porting.toml` power 区 paths 缺 `drivers/PongPower/**` | 上游 `porting.toml:153` 有；本地 `check-porting-paths.py` 报 13 条 error | 补上 |
-| 没有任何地方调用归档构建脚本 | 全仓/上游 grep 只有脚本自身 | 必须显式加一步 |
-| **不用加**：`board.toml` components/archives | 上游也没加 | — |
-| **不用加**：`k60_battery=1` | 默认就是 1 | — |
-| 过期文档 | `EIGHT-STEPS.toml:402` 说「我们仓库没有 PongPower 目录」 | 更新 |
+| The build input tree has no `drivers/PongPower` | `sync-device-input.py --check` reports 17 pending syncs | run the sync without `--check` |
+| `series` inconsistent in three places | `porting-gate --quick` blocks | the three: `SERIES-FINAL.txt` (last entry 0600, missing 0602), `/tmp/usb-cdc-mainline/device/patches/xnu/series`, the repository `series` (already has it at line 216). Both device trees also lack the 0602 patch file itself |
+| `porting.toml` power section paths lack `drivers/PongPower/**` | upstream has it at `porting.toml:153`; locally `check-porting-paths.py` reports 13 errors | add it |
+| Nothing anywhere invokes the archive build script | a grep over our tree and upstream only hits the script itself | an explicit step must be added |
+| **No need to add**: `board.toml` components/archives | upstream did not add it either | — |
+| **No need to add**: `k60_battery=1` | the default is already 1 | — |
+| Stale documentation | `EIGHT-STEPS.toml:402` says "our repository has no PongPower directory" | update it |
 
-## 6. 无 PAS1 租约时的运行时行为（读代码结论）
+## 6. Runtime behaviour without a PAS1 lease (conclusion from reading the code)
 
-`K60Battery.cpp:416-434`：
+`K60Battery.cpp:416-434`:
 
 ```
-/chosen 缺 k60-adsp-glink-handoff（拼写以 K60BatteryConfig.h:17 为准）
+/chosen lacks k60-adsp-glink-handoff (spelling per K60BatteryConfig.h:17)
   → lease = K60ConfigNoOwnership (-4)
-  → 打印 "K60Battery: blocked rc=-4: no authenticated exclusive PAS1/SMEM/GLINK
+  → print "K60Battery: blocked rc=-4: no authenticated exclusive PAS1/SMEM/GLINK
      platform handoff; no MMIO, FIFO writes or power-source publication"
   → return
 ```
 
-**后果**：
-- `new K60Battery` / `attach` / `begin` / `IOPMPowerSource::start` **全不执行**
-- **一个电池对象都不创建**
-- 系统无电池电源（用户态显示无电池/未知）
-- **不 panic、不伪造电量**
+**Consequences**:
+- `new K60Battery` / `attach` / `begin` / `IOPMPowerSource::start` **none of them run**
+- **not a single battery object is created**
+- the system has no battery power source (userland shows no battery / unknown)
+- **no panic, no faked charge level**
 
-`flags != 0xF` 或 `epoch == 0` 同样走 blocked。
-即使租约有效，`K60PmicGlink::open():112` 与 `115-120` 的 RAM 重叠检查、
-`discover()` 的 SMEM item 校验还会分别拒绝并只打日志。
+`flags != 0xF` or `epoch == 0` also goes blocked.
+Even with a valid lease, the RAM overlap check at `K60PmicGlink::open():112` and `115-120`,
+and the SMEM item validation in `discover()`, will each reject and only print a log line.
 
-**仓库里没有任何生产者写这个属性**（grep 只命中 `K60BatteryConfig.h:17`），
-dts 也没有 ADSP 节点 —— **当前运行时必然是 blocked**。
+**Nothing in the repository produces this property** (a grep hits only `K60BatteryConfig.h:17`),
+and the dts has no ADSP node either — **the current runtime is necessarily blocked**.
 
-## 7. 执行顺序（按重要性）
+## 7. Order of execution (by importance)
 
-1. `configs/mondrian_defconfig` 加两行
-2. 构建脚本 4 处（**IOKitBSDInit 的宏最关键**）
-3. 构建输入同步（`sync-device-input.py`）
-4. `series` 三处一致 + 0602 补丁文件拷贝到两棵 device 树
-5. `porting.toml` power 区补 `drivers/PongPower/**`
-6. 归档构建步骤（`build-k60-physical-battery.py`）
-7. **首次开启时删 `IOKitBSDInit.cpo` / `bsd_init.o`** —— make 的 stamp 不追踪电池宏
+1. Add the two lines to `configs/mondrian_defconfig`
+2. The 4 build script changes (**the IOKitBSDInit macro is the most critical**)
+3. Sync the build input (`sync-device-input.py`)
+4. `series` consistent in all three places + copy the 0602 patch file into both device trees
+5. Add `drivers/PongPower/**` to the power section of `porting.toml`
+6. The archive build step (`build-k60-physical-battery.py`)
+7. **On the first enable, delete `IOKitBSDInit.cpo` / `bsd_init.o`** — make's stamp does not track the battery macro
 
-## 8. 硬缺口
+## 8. Hard gap
 
-`--battery-module` 需要 `qti_battery_charger_main_m81` 的 AArch64 ELF，**本机没有**。
-这个 ELF 是 `build-k60-physical-battery.py` 的必填输入，用来提取 PMIC GLINK 协议常量。
-没有它，归档构建不出来，电池栈编不进去。
+`--battery-module` needs the AArch64 ELF of `qti_battery_charger_main_m81`, **which this machine does not have**.
+That ELF is a required input of `build-k60-physical-battery.py`, used to extract the PMIC GLINK protocol constants.
+Without it the archive cannot be built and the battery stack cannot be compiled in.
 
-**获取方式**：从 K60 的 `/vendor/lib64/hw/` 或 Android 的 `qti_battery_charger` 模块里取，
-或用 `--emit-config-only` 先生成配置看缺哪些字段。
+**How to obtain it**: from the K60's `/vendor/lib64/hw/` or the Android `qti_battery_charger` module,
+or use `--emit-config-only` to generate the config first and see which fields are missing.

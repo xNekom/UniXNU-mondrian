@@ -1,28 +1,28 @@
-# 电池 / 充电 八步调研（① 同型 / ② 官方 / ④ 广域）
+# Battery / charging eight-step research (① same model / ② official / ④ wide search)
 
-> 目标子系统：电池与充电（IOPMPowerSource）
-> 日期：2026-11-12
-> 状态：①②④ 完成，③ 待实测，⑤⑥⑦⑧ 待办
+> Target subsystem: battery and charging (IOPMPowerSource)
+> Date: 2026-11-12
+> Status: ①②④ done, ③ awaiting measurement, ⑤⑥⑦⑧ pending
 
 ---
 
-## ① 同型：yibiya 的 K60Battery
+## ① Same model: yibiya's K60Battery
 
-来源：yibiya `fix/touch-gpu-bringup` 的 `fix(touch,power): land the handshake,
-config download and battery link`
+Source: `fix(touch,power): land the handshake, config download and battery link`
+on yibiya `fix/touch-gpu-bringup`
 
-| 文件 | 大小 | 作用 |
+| File | Size | Role |
 |---|---|---|
-| `drivers/PongPower/K60Battery.cpp` | 446 行 | IOPMPowerSource 子类：initProperties / publish / updateAdapter / 三个定时器 |
-| `drivers/PongPower/K60BatteryConfig.h` | 3,137 B | `K60BatteryConfig`（112 B）与 `K60AdspGlinkHandoff`（104 B）结构 |
-| `drivers/PongPower/K60BatteryConfig.c` | 5,032 B | 配置与交接租约的解析 |
-| `drivers/PongPower/K60BatterySmoke.c` | 6,677 B | 冒烟测试 |
-| `scripts/build-k60-physical-battery.py` | 17,875 B | 生成配置与嵌入 |
-| `patches/xnu/0602-k60-physical-battery.patch` | 1,274 B | 接入内核 |
+| `drivers/PongPower/K60Battery.cpp` | 446 lines | IOPMPowerSource subclass: initProperties / publish / updateAdapter / three timers |
+| `drivers/PongPower/K60BatteryConfig.h` | 3,137 B | `K60BatteryConfig` (112 B) and `K60AdspGlinkHandoff` (104 B) structures |
+| `drivers/PongPower/K60BatteryConfig.c` | 5,032 B | parsing of the config and of the handoff lease |
+| `drivers/PongPower/K60BatterySmoke.c` | 6,677 B | smoke test |
+| `scripts/build-k60-physical-battery.py` | 17,875 B | generates the config and its embedding |
+| `patches/xnu/0602-k60-physical-battery.patch` | 1,274 B | kernel integration |
 
-### 硬前置：ADSP GLINK 交接
+### Hard prerequisite: ADSP GLINK handoff
 
-`K60Battery::begin()` 的签名就写明了依赖：
+The signature of `K60Battery::begin()` states the dependency outright:
 
 ```cpp
 bool K60Battery::begin(IOService *provider, const K60BatteryConfig &config,
@@ -37,100 +37,109 @@ bool K60Battery::begin(IOService *provider, const K60BatteryConfig &config,
 }
 ```
 
-`K60AdspGlinkHandoff` 的头文件注释写明：
+The header comment for `K60AdspGlinkHandoff` says:
 
 > A real platform/loader PAS1 owner, not a boot argument, supplies this lease.
 > It must initialize the APSS FIFOs while ADSP is stopped, authenticate PAS1,
 > retain its power/XO/interconnect requirements and relinquish GLINK completely.
 
-**四个必须由 PAS1 owner 提供的标志**：
+**The four flags the PAS1 owner must supply**:
 ```c
 K60AdspAuthenticated  = 1u << 0
 K60AdspResourcesHeld  = 1u << 1
 K60AdspGlinkExclusive = 1u << 2
 K60AdspFreshHostFifos = 1u << 3
-K60AdspHandoffRequired = 15u   // 四个全要
+K60AdspHandoffRequired = 15u   // all four
 ```
 
-**结论：电池依赖 ADSP，ADSP 依赖 PAS1。我们没有 ADSP。**
-这解释了为什么电池无法独立推进。
+**Conclusion: battery depends on ADSP, ADSP depends on PAS1. We have no ADSP.**
+That explains why battery cannot advance on its own.
 
 ---
 
-## ② 官方：组件目录
+## ② Official: the component catalog
 
-`components.toml` 25 个组件里没有电池组件。官方实现全在 UniXNU-sheng 的
-板级 `package/` 下（`ShengBattmgr.c/h`、`ShengBattery.cpp`、`BatteryProbe.cpp`）。
+`components.toml` carries 25 components and no battery component. The official
+implementation lives entirely under the board-level `package/` in UniXNU-sheng
+(`ShengBattmgr.c/h`, `ShengBattery.cpp`, `BatteryProbe.cpp`).
 
 ---
 
-## ④ 广域：官方 power 页的电池章节
+## ④ Wide search: the battery chapter of the official power page
 
-来源：https://unixnu.com/zh/porting/power （2026-11-12 读取）
+Source: https://unixnu.com/zh/porting/power (read 2026-11-12)
 
-### 六步流程（文档第 4 节）
+### Six-step flow (section 4 of the document)
 
-1. 实现目标电量计读取或固件请求。用参考 PMIC GLINK 协议时，接收值前核对
-   **owner、消息类型、opcode、属性 ID 和响应长度**。
-   **每次保留一个未完成请求，处理其超时后再推进刷新周期。**
-2. 分别保存有效读数与缺失/失败状态。快照包含：电池存在、外接电源、充电状态、
-   容量、电压、电流、温度、剩余时间。**记录每项原始值到 OS 值的转换。**
-3. 用选定 XNU 头文件继承 `IOPMPowerSource`，创建工作循环、响应队列和
-   请求/刷新计时器。
-4. **初始有效属性准备好后调用 `registerService()`，后续变化调用 `updateStatus()`。**
-5. 订阅变化通知并安排周期刷新。传输断开时取消请求并把读数标为过期。
-6. 将原始读数与发布属性对比目标电量计或原厂系统读数。
+1. Implement the target fuel-gauge read or the firmware request. When using the
+   reference PMIC GLINK protocol, check **owner, message type, opcode, property ID
+   and response length** before accepting a value.
+   **Keep one outstanding request at a time; handle its timeout before advancing the refresh cycle.**
+2. Store the valid reading and the missing/failure state separately. The snapshot
+   covers: battery present, external power, charging state, capacity, voltage,
+   current, temperature, time remaining. **Record the conversion from each raw
+   value to the OS value.**
+3. Subclass `IOPMPowerSource` with the selected XNU header and create the work
+   loop, the response queue and the request/refresh timers.
+4. **Call `registerService()` once the initial valid properties are ready, and
+   `updateStatus()` for later changes.**
+5. Subscribe to change notifications and schedule the periodic refresh. When the
+   transport drops, cancel the requests and mark the readings stale.
+6. Compare the raw readings and the published properties against the target fuel
+   gauge or the stock system readings.
 
-### 参考实现的单位转换（可直接复用）
+### Unit conversions of the reference implementation (reusable as-is)
 
-| 量 | 转换 |
+| Quantity | Conversion |
 |---|---|
-| 电压 / 电流 | 微单位 → 毫单位 |
-| 容量 | 0.01% → 百分比 |
-| 时间 | 秒 → 分钟 |
+| Voltage / current | micro-units → milli-units |
+| Capacity | 0.01% → percent |
+| Time | seconds → minutes |
 
-**使用前必须确认目标协议的充电电流符号。**
+**Confirm the charge-current sign of the target protocol before use.**
 
-### 参考源文件
+### Reference source files
 
-| 源码 | 用途 |
+| Source | Use |
 |---|---|
-| `ShengBattmgr.h/.c` | 请求/响应格式、刷新状态机、单位转换 |
-| `ShengBattery.cpp` | IOPMPowerSource 属性、工作循环、计时器、通知 |
-| `BatteryProbe.cpp` | 类注册与服务启动 |
-| XNU `IOPMPowerSource.h` | power-source 属性设置与状态发布 API |
-| Linux `qcom_battmgr.c` | Qualcomm 电池管理器协议变体 |
+| `ShengBattmgr.h/.c` | request/response format, refresh state machine, unit conversion |
+| `ShengBattery.cpp` | IOPMPowerSource properties, work loop, timers, notifications |
+| `BatteryProbe.cpp` | class registration and service startup |
+| XNU `IOPMPowerSource.h` | power-source property setting and state publication API |
+| Linux `qcom_battmgr.c` | Qualcomm battery-manager protocol variant |
 
-### 结果判据
+### Result criteria
 
-> OS 收到单位明确、及时更新的测量值。固件负责充电控制时保留其所有权，
-> 驱动实现测量值发布。主机控制的充电器需要独立的控制协议、限值和温控策略。
+> The OS receives measurements with unambiguous units that are updated promptly.
+> Where the firmware owns charge control, it keeps that ownership and the driver
+> only publishes measurements. A host-controlled charger needs its own control
+> protocol, limits and thermal policy.
 
 ---
 
-## 结论与解锁条件
+## Conclusion and unlock conditions
 
-**电池被 ADSP 挡住。** 推进顺序必须是：
+**Battery is blocked behind ADSP.** The order of work has to be:
 
 ```
-PAS1（ADSP 认证与启动）
-  -> GLINK 通道
+PAS1 (ADSP authentication and boot)
+  -> GLINK channel
     -> PMIC GLINK
-      -> 电池协议
+      -> battery protocol
         -> IOPMPowerSource
 ```
 
-任何跳过前两层的做法都只会得到 `physical transport initialization rejected`。
+Any approach that skips the first two layers only yields `physical transport initialization rejected`.
 
-**解锁条件**：先完成音频的 DSP 传输（`ShengAdsp` 形状），因为两者共用同一套
-PAS1 + SMEM + SMP2P + GLINK 基础设施。
+**Unlock condition**: finish the audio DSP transport first (the `ShengAdsp`
+shape), because both share the same PAS1 + SMEM + SMP2P + GLINK infrastructure.
 
 ---
 
-## ⑤⑥⑦⑧ 待办
+## ⑤⑥⑦⑧ pending
 
-- [ ] ③ 反编译：K60 的 PMIC GLINK owner / 消息类型 / 属性 ID（实测）
-- [ ] ⑤ 方案：在 DSP 传输通之后按官方六步实现
-- [ ] ⑥ 深挖：电流符号的判定方法
-- [ ] ⑦ 核验：单位转换的离线单测（可先做，不依赖设备）
-- [ ] ⑧ 上机：与 Android 侧读数对比
+- [ ] ③ Reverse engineering: K60's PMIC GLINK owner / message type / property ID (measured)
+- [ ] ⑤ Plan: implement the official six steps once the DSP transport works
+- [ ] ⑥ Deep dive: how to determine the current sign
+- [ ] ⑦ Verification: offline unit test of the unit conversions (can be done first, no device needed)
+- [ ] ⑧ On device: compare against the Android-side readings

@@ -23,7 +23,7 @@
 
 ---
 
-## ① Same model (同型)
+## ① Same model
 
 **Purpose**: look at the same model first so work somebody already finished is
 not repeated.
@@ -50,7 +50,7 @@ model + repository URL/commit + what they implemented + where they are stuck + w
 
 ---
 
-## ② Official (官方)
+## ② Official
 
 **Purpose**: obtain the authoritative requirement instead of guessing.
 
@@ -75,7 +75,7 @@ URL + section number/title; source file:line + function name
 
 ---
 
-## ③ Reverse engineering (反编译)
+## ③ Reverse engineering
 
 **Purpose**: obtain the real parameters of **this device**. This is the only
 step that rules out "another model's parameters do not apply".
@@ -105,7 +105,7 @@ Android command + full output
 
 ---
 
-## ④ Wide search (广域 / **Reuse first**)
+## ④ Wide search (**Reuse first**)
 
 **Purpose**: **stop rebuilding wheels.** This is the step most often skipped
 and the most expensive to skip.
@@ -157,7 +157,7 @@ and the most expensive to skip.
 
 ---
 
-## ⑤ Plan (方案)
+## ⑤ Plan
 
 **Purpose**: turn the conclusions of the first four steps into concrete changes.
 
@@ -182,7 +182,7 @@ and the most expensive to skip.
 
 ---
 
-## ⑥ Deep dive (深挖)
+## ⑥ Deep dive
 
 **Purpose**: drive every "uncertain" item in the plan to a definite answer.
 
@@ -207,7 +207,7 @@ and the most expensive to skip.
 
 ---
 
-## ⑦ Local verification (核验)
+## ⑦ Local verification
 
 **Purpose**: prove the implementation is correct **without flashing**. This is
 the last gate before the phone is touched.
@@ -243,7 +243,7 @@ command + full output + conclusion (one entry per kind)
 
 ---
 
-## ⑧ On device (上机)
+## ⑧ On device
 
 **Purpose**: confirm on the real phone, and make success or failure readable at
 a glance.

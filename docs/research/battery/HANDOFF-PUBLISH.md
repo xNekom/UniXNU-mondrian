@@ -23,7 +23,7 @@ The board record remains generated from captured FDT evidence: SMEM 0x80900000/0
 
 The archive generator includes OwnerStages and MDT sources, and records owner_orchestration_implemented=true, platform_backend_installed=false and firmware_start_implemented=false. This is recipe/source integration, not an archive build or kernel-link result. No raw legacy PAS backend is silently installed.
 
-## 调用点契约
+## Call-site contract
 
 Lead owns the final main call point and real PAS/backend integration. Keep 0619 on the experimental branch until that joint integration is accepted.
 
@@ -58,7 +58,7 @@ The same run passes publisher49, builder10, absent-owner, early/late startup in 
 
 Runtime C++ and owner C sources pass arm64 Apple kernel SDK syntax checks; the two existing framework private-header warnings in the runtime check remain. E:/k60-work/artifacts/adsp-owner-stages-20261115/owner-sdk-syntax.log records owner C syntax. No object archive, kernel or image was built or linked. Read-only core review resolved persistent-config, commit/abort serialization and SMEM alignment findings; no concrete blocker remained in that reviewed core.
 
-## 真机判据（Lead 2026-11-15 21:50）
+## On-device criteria (Lead 2026-11-15 21:50)
 
 The four lines below are the declared criteria for the functional image with `pong_handoff_publish=1`. Source locations were checked against fetched Lead commit `c8d598115fc03d4ffb8088a26ffc8e4f86a42f5b`; the cited emitters and 0619 gate match this branch.
 

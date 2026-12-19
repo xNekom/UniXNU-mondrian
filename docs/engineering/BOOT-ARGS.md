@@ -1,41 +1,42 @@
-# Boot 参数参考
+# Boot argument reference
 
-> 2026-11-12 生成。目的：把「每个 boot-arg 接受什么值、默认是什么、错了会怎样」
-> 集中到一处。P-144（`pong_metal=2` 不发布）与 P-145（`pong_adreno_start`
-> 从未配过）都是参数语义不清造成的。
+> Generated 2026-11-12. Purpose: put "what every boot-arg accepts, what the default is,
+> and what happens when it is wrong" in one place. P-144 (`pong_metal=2` does not publish)
+> and P-145 (`pong_adreno_start` was never set) were both caused by unclear argument
+> semantics.
 
-**硬限制：arm64 boot-args 上限 608 字节**（含空格分隔）。当前 30 项 591 字节，余 17。
+**Hard limit: arm64 boot-args cap at 608 bytes** (space separators included). Currently 30 entries at 591 bytes, 17 left.
 
-## 一览
+## At a glance
 
-| 参数 | 所属 | 接受值 | 未设时 | 陷阱 |
+| Argument | Area | Accepted values | When unset | Pitfall |
 |---|---|---|---|---|
-| `k60bt_delay` | 蓝牙 | 秒，上限 `K60_PROBE_MAX_DELAY_SECS` | `K60_PROBE_DELAY_SECS` | `0507-k60-bt-readonly-probe.patch:251`；只在 `k60.stage == 1` 时生效，让探针等 CDC 控制台开始收流后再碰 SE/GCC 寄存器，否则第一次访问就崩、日志留不下来 |
-| `k60bt_step` | 蓝牙 | 1..`K60_PROBE_MAX_STEP` | `K60_PROBE_MAX_STEP` | `0507:252`；小于 1 或大于上限都被夹回范围，用来把探针停在指定步而不是跑完 |
-| `k60bt_warm` | 蓝牙 | 真值 | 关闭 | `0510-k60-bt-firmware-addon.patch:221`；声明 PM8350 S10/S11/S12、PM8350C S1、PMR735A L7 已经上电，驱动不再自己投票 |
-| `pong_adreno_start` | GPU 平台 | 必须 == 1 | 未设 = 不启动 | 缺它则整个 GPU 栈不运行，但日志里没有报错（P-145） |
-| `pong_metal` | GPU / Metal | 必须 == 1 | 未设 = 不发布 | 设成 2 稳定但不发布，用 2 的日志判断 Metal 等于没测（P-144） |
-| `pong_gpu_scanout` | GPU / 显示 | 必须 == 1 | 未设 = 软件路径 | 官方 next_action 要求先确认 accelerator 已发布再开它 |
-| `pong_gpu_pool_mib` | GPU | 任意 uint | 代码默认 | — |
-| `pong_metal_opens` | GPU / Metal | 任意 uint | 代码默认 | — |
-| `pong_ufs_readwrite` | 存储 | 真值 | 只读 | 写盘会改动 Data 卷 |
-| `native-ufs` | 存储 | 任意 | 代码默认 | board.toml 已设 native-ufs=1 |
-| `native-ufs-probe` | 存储 | 任意 | 代码默认 | — |
-| `native-ufs-wait` | 存储 | 0=Paced 1=Spin 2=Sleep | 1（Spin） | >2 会被忽略回落默认 |
-| `sheng-data-reset` | 存储 | 1 或 2 | 不重置 | 会清 Data |
-| `k60_touch_se` | 触摸 | 0..7 | 6 | 2026-11-12 显式设为 6；<6 不发布设备 |
-| `k60_touch_rcg` | 触摸 | 0 或 1 | 0 | — |
-| `k60touchhz` | 触摸 | ≤ 15000000 | 4000000 | 超范围整体拒绝 |
-| `k60touchdelay` | 触摸 | ≤ 60（秒） | 8 | 超范围整体拒绝 |
-| `touch_flip` | 触摸 | 0..3 | 0 | 超 3 整体拒绝 |
-| `pong_touch` | 触摸 | 真值 | 1 | 0 则整条触摸线不跑 |
-| `pong_init_path` | 启动链 | 路径 | 代码默认 | — |
-| `k60_autoreset` | 自检 | 秒 | 不重启 | 无看门狗时用于自动回环，2026-11-11 的可启动镜像带 300；排障期建议给足，否则崩在用户态也会立刻复位，抓不到日志 |
-| `applog` | 调试 | 真值 | 关闭 | 让用户态日志走内核 console；不开时 SpringBoard 的崩溃原因只留在内核侧，`cs_invalid_page` 能看见但进程日志没有 |
-| `k60_selftest_reboot` | 自检 | 秒 | 不重启 | 手动测试时是浪费的 23 字节，可让位给 GPU 开关 |
-| `k60_console_export` | 调试 | 真值 | 关闭 | `0243-k60-console-export.patch` 把内核 console 导出到 USB EP0 | 与 `k60_usblog` 配合 |
-| `k60_usblog` | 调试 | 0/1/2 | 代码默认 | `0300-k60-usblog-ep0.patch` USB 日志级别 | 刷机时的主要日志通道 |
-| `k60_usbvend` | 调试 / USB | 0/1/2 | 0（= 0409 原样） | `0410-k60-usb-vendor-loopback.patch`：0 = 67 字节两接口 CDC-ACM、无回环；1 = 98 字节复合描述符（IAD + IF2 vendor 0xff/0xfe，EP 0x03 OUT / 0x83 IN）+ EP6→EP7 回环；2 = 控制台描述符不变、回环跑 CDC 数据对 EP2→EP3（普通 COM 口可验） | mode 1 的 IF2 主机侧没有驱动，要用 libusb 直接开；mode 2 必须同时开 `k60_usblog`（控制台让位给回环） |
+| `k60bt_delay` | Bluetooth | seconds, cap `K60_PROBE_MAX_DELAY_SECS` | `K60_PROBE_DELAY_SECS` | `0507-k60-bt-readonly-probe.patch:251`; only takes effect while `k60.stage == 1`, so the probe waits for the CDC console to start draining before it touches SE/GCC registers, otherwise the first access dies and no log survives |
+| `k60bt_step` | Bluetooth | 1..`K60_PROBE_MAX_STEP` | `K60_PROBE_MAX_STEP` | `0507:252`; below 1 or above the cap is clamped back into range, used to park the probe at a given step instead of running it to the end |
+| `k60bt_warm` | Bluetooth | boolean | off | `0510-k60-bt-firmware-addon.patch:221`; declares PM8350 S10/S11/S12, PM8350C S1, PMR735A L7 as already powered, and the driver stops voting for them itself |
+| `pong_adreno_start` | GPU platform | must == 1 | unset = does not start | without it the whole GPU stack never runs, yet the log carries no error (P-145) |
+| `pong_metal` | GPU / Metal | must == 1 | unset = does not publish | set to 2 it is stable but does not publish; judging Metal from a 2 log means Metal was never tested (P-144) |
+| `pong_gpu_scanout` | GPU / display | must == 1 | unset = software path | the official next_action requires confirming the accelerator has published before turning it on |
+| `pong_gpu_pool_mib` | GPU | any uint | code default | — |
+| `pong_metal_opens` | GPU / Metal | any uint | code default | — |
+| `pong_ufs_readwrite` | storage | boolean | read-only | writing to disk modifies the Data volume |
+| `native-ufs` | storage | any | code default | board.toml already sets native-ufs=1 |
+| `native-ufs-probe` | storage | any | code default | — |
+| `native-ufs-wait` | storage | 0=Paced 1=Spin 2=Sleep | 1 (Spin) | >2 is ignored and falls back to the default |
+| `sheng-data-reset` | storage | 1 or 2 | no reset | wipes Data |
+| `k60_touch_se` | touch | 0..7 | 6 | set explicitly to 6 on 2026-11-12; <6 does not publish the device |
+| `k60_touch_rcg` | touch | 0 or 1 | 0 | — |
+| `k60touchhz` | touch | ≤ 15000000 | 4000000 | out of range is rejected as a whole |
+| `k60touchdelay` | touch | ≤ 60 (seconds) | 8 | out of range is rejected as a whole |
+| `touch_flip` | touch | 0..3 | 0 | above 3 is rejected as a whole |
+| `pong_touch` | touch | boolean | 1 | 0 and the whole touch line never runs |
+| `pong_init_path` | boot chain | path | code default | — |
+| `k60_autoreset` | self-test | seconds | no reboot | used for unattended loops when there is no watchdog; the bootable image of 2026-11-11 carried 300; give it plenty while debugging, otherwise a userland crash resets immediately and no log is captured |
+| `applog` | debug | boolean | off | routes userland logs to the kernel console; without it the reason SpringBoard crashed stays kernel-side only, `cs_invalid_page` is visible but the process log is not |
+| `k60_selftest_reboot` | self-test | seconds | no reboot | 23 wasted bytes for a manual test, can give way to a GPU switch |
+| `k60_console_export` | debug | boolean | off | `0243-k60-console-export.patch` exports the kernel console to USB EP0 | works together with `k60_usblog` |
+| `k60_usblog` | debug | 0/1/2 | code default | `0300-k60-usblog-ep0.patch` USB log level | the main log channel when flashing |
+| `k60_usbvend` | debug / USB | 0/1/2 | 0 (= 0409 as-is) | `0410-k60-usb-vendor-loopback.patch`: 0 = 67-byte two-interface CDC-ACM, no loopback; 1 = 98-byte composite descriptor (IAD + IF2 vendor 0xff/0xfe, EP 0x03 OUT / 0x83 IN) + EP6→EP7 loopback; 2 = console descriptor unchanged, loopback runs on the CDC data pair EP2→EP3 (verifiable with an ordinary COM port) | mode 1's IF2 has no host-side driver, open it with libusb directly; mode 2 requires `k60_usblog` to be on at the same time (the console gives way to the loopback) |
 | `pong_modem` | uint32 | 0 | `patches/xnu/0621-k60-modem-pas.patch:325` | `bsd/dev/pong_modem_pas.c` | 0 = quiet; 1 = modem image stage; 2 = image + QRTR verdict `K60MODEM qrtr: verdict ok` (cellular L3). |
 | `k60_wallpaper_reset` | uint32 | 0 | `userland/ui_compat.c:677` | `select_initial_wallpaper()` | 1 = SpringBoard restores the stock 7410 wallpaper through the native setter on the next boot (springboard F1). |
 | `k60_backlight` | uint32 | 1 | `drivers/PongAdreno/K60Backlight.cpp:399` | `k60_backlight_start()` | 0 = never start the backlight service (panel keeps the DBV bring-up left, 0xff). |
@@ -43,319 +44,331 @@
 | `k60_backlight_invert` | uint32 | 0 | `drivers/PongAdreno/K60Backlight.cpp:346` | `K60Backlight::start()` | 1 = invert the level-to-DBV mapping when the panel is wired the other way round. |
 | `pong_thermal_bias` | int32 (mC) | 0 | `drivers/PongThermal/pong_thermal.c:277` | `pong_thermal_start()` | Synthetic offset added to every sensor reading so a cold device can be pushed up the zone ladder: 50000 = level 1, 75000 = level 2, 85000 = level 3. |
 | `gprobe` | uint32 | 0 | `drivers/PongAdreno/PongDsiPanel.cpp:330` | `pong_panel_bring_up()` / `pong_panel_sample()` | 1 = arm the bounded 120 s panel-cadence observation window (GCC_DISP_AHB gate, DISPCC, MDSS) and let `K60 CADENCE:` lines print; 0 = the sample hook stays silent unless the one-shot post-bring-up check is still pending. |
-| `k60_fontscale` | 显示 | 整数 | 代码默认 | `0214-k60-console-font-scale.patch` 控制台字号倍率 | — |
-| `k60_textonly` | 显示 | 真值 | 代码默认 | 只跑文本控制台，不初始化图形帧 | 用于隔离显示问题 |
-| `fb_threads` | 显示 | 整数 | 代码默认 | `zzzz…-pong-hackios-ui-foundation.patch` framebuffer 线程数 | — |
-| `k60_init_blob` | 启动链 | 真值 | 关闭 | `0391-k60-embedded-init.patch` 启用内嵌 init blob | 关掉则无 `/private/var/pong/init` |
-| `k60_launchd_cache` | 启动链 | 真值 | 关闭 | `0391-k60-embedded-init.patch` 部署 launchd 缓存（22 job）| 依赖 `k60_init_blob` |
-| `launchd_unsecure_cache` | 启动链 | 真值 | 代码默认 | 允许未签名 launchd 缓存 | 与 `k60_launchd_cache` 同用 |
-| `k60_tolerate_cache_loader` | 启动链 | 真值 | 关闭 | `0314-k60-kern-exit-tolerate-and-clean.patch` 容忍缓存加载器失败 | — |
-| `k60_entitlement_allow` | 安全 | 真值 | 关闭 | `0330-k60-entitlement-allow.patch` 放宽 entitlement 检查 | — |
-| `k60_skip_iosurface` | GPU/IOKit | 真值 | 关闭 | `0332-k60-skip-prelinked-load.patch` 跳过预链接的 IOSurface 加载 | P-13x：避免第二个 IOSurfaceRoot |
-| `k60_skip_firmware_mount` | 存储 | 真值 | 关闭 | `0320-k60-skip-firmware-mount.patch` 跳过 firmware 分区挂载 | 加快启动 |
-| `k60_panic_reset` | 诊断 | 真值 | 关闭 | `0334-k60-panic-reset-fastboot.patch` panic 后自动重启 | 调试循环用 |
-| `pong_allow_unauthenticated_root` | 安全 | 真值 | 关闭 | `zzzz…-pong-development-root-policy.patch` | — |
-| `pong_software_keybag` | 安全 | 真值 | 关闭 | `0211-k60-display-startup.patch` 软件 keybag | — |
-| `pong_data_mount` | 存储 | 真值 | 关闭 | `offline-owner-systemos-mount.patch` 挂 Data 卷 | 与 `pong_data_rw` 同用 |
-| `pong_data_rw` | 存储 | 真值 | 只读 | `offline-owner-systemos-mount.patch` Data 卷可写 | 写盘会改动 Data |
-| `xpcproxy_idversion` | 启动链 | 真值 | 关闭 | `zzzz…-pong-hackios-launchd-exec.patch` xpcproxy 版本兼容 | — |
+| `k60_fontscale` | display | integer | code default | `0214-k60-console-font-scale.patch` console font scale | — |
+| `k60_textonly` | display | boolean | code default | run the text console only, never initialise the graphics framebuffer | use it to isolate display problems |
+| `fb_threads` | display | integer | code default | `zzzz…-pong-hackios-ui-foundation.patch` framebuffer thread count | — |
+| `k60_init_blob` | boot chain | boolean | off | `0391-k60-embedded-init.patch` enables the embedded init blob | off means no `/private/var/pong/init` |
+| `k60_launchd_cache` | boot chain | boolean | off | `0391-k60-embedded-init.patch` deploys the launchd cache (22 jobs)| depends on `k60_init_blob` |
+| `launchd_unsecure_cache` | boot chain | boolean | code default | allow an unsigned launchd cache | used together with `k60_launchd_cache` |
+| `k60_tolerate_cache_loader` | boot chain | boolean | off | `0314-k60-kern-exit-tolerate-and-clean.patch` tolerate cache loader failures | — |
+| `k60_entitlement_allow` | security | boolean | off | `0330-k60-entitlement-allow.patch` relaxes entitlement checks | — |
+| `k60_skip_iosurface` | GPU/IOKit | boolean | off | `0332-k60-skip-prelinked-load.patch` skips the prelinked IOSurface load | P-13x: avoids a second IOSurfaceRoot |
+| `k60_skip_firmware_mount` | storage | boolean | off | `0320-k60-skip-firmware-mount.patch` skips mounting the firmware partition | speeds up boot |
+| `k60_panic_reset` | diagnostics | boolean | off | `0334-k60-panic-reset-fastboot.patch` reboots automatically after a panic | for debug loops |
+| `pong_allow_unauthenticated_root` | security | boolean | off | `zzzz…-pong-development-root-policy.patch` | — |
+| `pong_software_keybag` | security | boolean | off | `0211-k60-display-startup.patch` software keybag | — |
+| `pong_data_mount` | storage | boolean | off | `offline-owner-systemos-mount.patch` mounts the Data volume | used together with `pong_data_rw` |
+| `pong_data_rw` | storage | boolean | read-only | `offline-owner-systemos-mount.patch` Data volume writable | writing to disk modifies Data |
+| `xpcproxy_idversion` | boot chain | boolean | off | `zzzz…-pong-hackios-launchd-exec.patch` xpcproxy version compatibility | — |
 
-## 逐个说明
+## Argument by argument
 
 ### `pong_adreno_start`
 
-- **所属**：GPU 平台
-- **接受值**：必须 == 1
-- **未设时**：未设 = 不启动
-- **作用**：PongAdrenoPlatform.cpp:479 启动 Adreno 平台线程；否则直接 return
-- **陷阱**：缺它则整个 GPU 栈不运行，但日志里没有报错（P-145）
-- **源码**：`drivers/PongAdreno/PongAdrenoPlatform.cpp:479`
+- **Area**: GPU platform
+- **Accepted values**: must == 1
+- **When unset**: unset = does not start
+- **Effect**: PongAdrenoPlatform.cpp:479 starts the Adreno platform thread; otherwise it returns straight away
+- **Pitfall**: without it the whole GPU stack never runs, yet the log carries no error (P-145)
+- **Source**: `drivers/PongAdreno/PongAdrenoPlatform.cpp:479`
 
 ### `pong_metal`
 
-- **所属**：GPU / Metal
-- **接受值**：必须 == 1
-- **未设时**：未设 = 不发布
-- **作用**：PongAdrenoNativeGlue.cpp:30 设 PongMetal20G81Enabled；:44 发布 IOAcceleratorES provider
-- **陷阱**：设成 2 稳定但不发布，用 2 的日志判断 Metal 等于没测（P-144）
-- **源码**：`drivers/PongAdreno/PongAdrenoClient.cpp:202`
-- **源码**：`drivers/PongAdreno/PongAdrenoNativeGlue.cpp:30`
-- **源码**：`drivers/PongAdreno/PongAdrenoNativeGlue.cpp:62`
+- **Area**: GPU / Metal
+- **Accepted values**: must == 1
+- **When unset**: unset = does not publish
+- **Effect**: PongAdrenoNativeGlue.cpp:30 sets PongMetal20G81Enabled; :44 publishes the IOAcceleratorES provider
+- **Pitfall**: set to 2 it is stable but does not publish; judging Metal from a 2 log means Metal was never tested (P-144)
+- **Source**: `drivers/PongAdreno/PongAdrenoClient.cpp:202`
+- **Source**: `drivers/PongAdreno/PongAdrenoNativeGlue.cpp:30`
+- **Source**: `drivers/PongAdreno/PongAdrenoNativeGlue.cpp:62`
 
 ### `pong_gpu_scanout`
 
-- **所属**：GPU / 显示
-- **接受值**：必须 == 1
-- **未设时**：未设 = 软件路径
-- **作用**：PongAdrenoScanout.cpp:44 才能走 GPU scanout
-- **陷阱**：官方 next_action 要求先确认 accelerator 已发布再开它
-- **源码**：`drivers/PongAdreno/PongAdrenoScanout.cpp:44`
+- **Area**: GPU / display
+- **Accepted values**: must == 1
+- **When unset**: unset = software path
+- **Effect**: PongAdrenoScanout.cpp:44 is what lets the GPU scanout path run
+- **Pitfall**: the official next_action requires confirming the accelerator has published before turning it on
+- **Source**: `drivers/PongAdreno/PongAdrenoScanout.cpp:44`
 
 ### `pong_gpu_pool_mib`
 
-- **所属**：GPU
-- **接受值**：任意 uint
-- **未设时**：代码默认
-- **作用**：PongAdrenoCp.cpp:312 GPU 池大小（MiB）
-- **源码**：`drivers/PongAdreno/PongAdrenoCp.cpp:312`
+- **Area**: GPU
+- **Accepted values**: any uint
+- **When unset**: code default
+- **Effect**: PongAdrenoCp.cpp:312 GPU pool size (MiB)
+- **Source**: `drivers/PongAdreno/PongAdrenoCp.cpp:312`
 
 ### `pong_metal_opens`
 
-- **所属**：GPU / Metal
-- **接受值**：任意 uint
-- **未设时**：代码默认
-- **作用**：NativeAdrenoAccelerator.cpp:31 并发 open 上限
-- **源码**：`drivers/PongAdreno/submit/NativeAdrenoAccelerator.cpp:31`
+- **Area**: GPU / Metal
+- **Accepted values**: any uint
+- **When unset**: code default
+- **Effect**: NativeAdrenoAccelerator.cpp:31 concurrent open limit
+- **Source**: `drivers/PongAdreno/submit/NativeAdrenoAccelerator.cpp:31`
 
 ### `pong_ufs_readwrite`
 
-- **所属**：存储
-- **接受值**：真值
-- **未设时**：只读
-- **作用**：PongUfsTransport.cpp:389 允许 UFS 写
-- **陷阱**：写盘会改动 Data 卷
-- **源码**：`drivers/NativeUfs/PongUfsTransport.cpp:389`
+- **Area**: storage
+- **Accepted values**: boolean
+- **When unset**: read-only
+- **Effect**: PongUfsTransport.cpp:389 allows UFS writes
+- **Pitfall**: writing to disk modifies the Data volume
+- **Source**: `drivers/NativeUfs/PongUfsTransport.cpp:389`
 
 ### `native-ufs`
 
-- **所属**：存储
-- **接受值**：任意
-- **未设时**：代码默认
-- **作用**：NativeUfs.cpp:147 启用 UFS 驱动
-- **陷阱**：board.toml 已设 native-ufs=1
-- **源码**：`drivers/NativeUfs/NativeUfs.cpp:147`
+- **Area**: storage
+- **Accepted values**: any
+- **When unset**: code default
+- **Effect**: NativeUfs.cpp:147 enables the UFS driver
+- **Pitfall**: board.toml already sets native-ufs=1
+- **Source**: `drivers/NativeUfs/NativeUfs.cpp:147`
 
 ### `native-ufs-probe`
 
-- **所属**：存储
-- **接受值**：任意
-- **未设时**：代码默认
-- **作用**：NativeUfs.cpp:144 探测模式
-- **源码**：`drivers/NativeUfs/NativeUfs.cpp:144`
+- **Area**: storage
+- **Accepted values**: any
+- **When unset**: code default
+- **Effect**: NativeUfs.cpp:144 probe mode
+- **Source**: `drivers/NativeUfs/NativeUfs.cpp:144`
 
 ### `native-ufs-wait`
 
-- **所属**：存储
-- **接受值**：0=Paced 1=Spin 2=Sleep
-- **未设时**：1（Spin）
-- **作用**：PongUfsTransport.cpp:174 完成等待策略（2026-11-12 从官方 CompletionWait.h 移植）
-- **陷阱**：>2 会被忽略回落默认
-- **源码**：`drivers/NativeUfs/PongUfsTransport.cpp:174`
+- **Area**: storage
+- **Accepted values**: 0=Paced 1=Spin 2=Sleep
+- **When unset**: 1 (Spin)
+- **Effect**: PongUfsTransport.cpp:174 completion wait policy (ported from the official CompletionWait.h on 2026-11-12)
+- **Pitfall**: >2 is ignored and falls back to the default
+- **Source**: `drivers/NativeUfs/PongUfsTransport.cpp:174`
 
 ### `sheng-data-reset`
 
-- **所属**：存储
-- **接受值**：1 或 2
-- **未设时**：不重置
-- **作用**：NativeRamBlock.cpp:79 Data 卷重置
-- **陷阱**：会清 Data
-- **源码**：`drivers/NativeRamBlock/NativeRamBlock.cpp:79`
+- **Area**: storage
+- **Accepted values**: 1 or 2
+- **When unset**: no reset
+- **Effect**: NativeRamBlock.cpp:79 Data volume reset
+- **Pitfall**: wipes Data
+- **Source**: `drivers/NativeRamBlock/NativeRamBlock.cpp:79`
 
 ### `k60_touch_se`
 
-- **所属**：触摸
-- **接受值**：0..7
-- **未设时**：6
-- **作用**：触摸阶段：1 只映射 2 GPIO/AVDD 5 识别 6 发布 /dev/pong-touch 7 GPIO 识别
-- **陷阱**：2026-11-12 显式设为 6；<6 不发布设备
+- **Area**: touch
+- **Accepted values**: 0..7
+- **When unset**: 6
+- **Effect**: touch stage: 1 maps only 2 GPIO/AVDD 5 identify 6 publish /dev/pong-touch 7 GPIO identify
+- **Pitfall**: set explicitly to 6 on 2026-11-12; <6 does not publish the device
 
 ### `k60_touch_rcg`
 
-- **所属**：触摸
-- **接受值**：0 或 1
-- **未设时**：0
-- **作用**：强制 RCG 时钟路径
+- **Area**: touch
+- **Accepted values**: 0 or 1
+- **When unset**: 0
+- **Effect**: forces the RCG clock path
 
 ### `k60touchhz`
 
-- **所属**：触摸
-- **接受值**：≤ 15000000
-- **未设时**：4000000
-- **作用**：SPI 频率
-- **陷阱**：超范围整体拒绝
+- **Area**: touch
+- **Accepted values**: ≤ 15000000
+- **When unset**: 4000000
+- **Effect**: SPI frequency
+- **Pitfall**: out of range is rejected as a whole
 
 ### `k60touchdelay`
 
-- **所属**：触摸
-- **接受值**：≤ 60（秒）
-- **未设时**：8
-- **作用**：启动后延迟多久开始摸触摸
-- **陷阱**：超范围整体拒绝
+- **Area**: touch
+- **Accepted values**: ≤ 60 (seconds)
+- **When unset**: 8
+- **Effect**: how long to wait after boot before touching the touch controller
+- **Pitfall**: out of range is rejected as a whole
 
 ### `touch_flip`
 
-- **所属**：触摸
-- **接受值**：0..3
-- **未设时**：0
-- **作用**：坐标翻转：bit0 翻 X，bit1 翻 Y
-- **陷阱**：超 3 整体拒绝
+- **Area**: touch
+- **Accepted values**: 0..3
+- **When unset**: 0
+- **Effect**: coordinate flip: bit0 flips X, bit1 flips Y
+- **Pitfall**: above 3 is rejected as a whole
 
 ### `pong_touch`
 
-- **所属**：触摸
-- **接受值**：真值
-- **未设时**：1
-- **作用**：触摸总开关
-- **陷阱**：0 则整条触摸线不跑
+- **Area**: touch
+- **Accepted values**: boolean
+- **When unset**: 1
+- **Effect**: master switch for touch
+- **Pitfall**: 0 and the whole touch line never runs
 
 ### `pong_init_path`
 
-- **所属**：启动链
-- **接受值**：路径
-- **未设时**：代码默认
-- **作用**：init 所在路径
+- **Area**: boot chain
+- **Accepted values**: path
+- **When unset**: code default
+- **Effect**: path where init lives
 
 ### `k60_selftest_reboot`
 
-- **所属**：自检
-- **接受值**：秒
-- **未设时**：不重启
-- **作用**：无人值守自检后自动重启
-- **陷阱**：手动测试时是浪费的 23 字节，可让位给 GPU 开关
+- **Area**: self-test
+- **Accepted values**: seconds
+- **When unset**: no reboot
+- **Effect**: automatic reboot after an unattended self-test
+- **Pitfall**: 23 wasted bytes for a manual test, can give way to a GPU switch
 
-## 三个 GPU 开关的相互关系
+## How the three GPU switches depend on each other
 
 ```
-pong_adreno_start=1    -> 平台线程启动 -> CP backend -> native_adreno_publish
+pong_adreno_start=1    -> platform thread starts -> CP backend -> native_adreno_publish
                           -> PongAdrenoConfigureService
-pong_metal=1           -> 在上面全部成功之后，才发布 IOAcceleratorES provider
-pong_gpu_scanout=1     -> 只有在 accelerator 已发布之后才应该打开
+pong_metal=1           -> only after all of the above succeeds does it publish the IOAcceleratorES provider
+pong_gpu_scanout=1     -> should only be turned on once the accelerator has published
 ```
 
-三者的依赖是串行的：前一个没成，后一个开了也没有意义。
+The dependency between the three is serial: if the previous one did not succeed, turning the next one on means nothing.
 
-## 字节预算
-
-```
-上限 608
-当前 30 项 591，余 17
-pong_metal=1        需 13  -> 超限 7
-pong_gpu_scanout=1  需 19  -> 超限 14
-```
-
-候选让位项：`k60_selftest_reboot=300`（23 字节，手动测试不需要）。
-
-## 当前状态（2026-11-12）
-
-已启用：
+## Byte budget
 
 ```
-pong_adreno_start=1   平台线程
-pong_metal=1          accelerator 发布
-k60_touch_se=6        触摸发布
+cap 608
+current 30 entries at 591, 17 left
+pong_metal=1        needs 13  -> over by 7
+pong_gpu_scanout=1  needs 19  -> over by 14
 ```
 
-未启用（按依赖顺序应当后开）：
+Candidate to give way: `k60_selftest_reboot=300` (23 bytes, not needed for a manual test).
+
+## Current state (2026-11-12)
+
+Enabled:
 
 ```
-pong_gpu_scanout=1    需 19 字节，当前余 17 —— 官方要求先确认 accelerator 已发布
+pong_adreno_start=1   platform thread
+pong_metal=1          accelerator publish
+k60_touch_se=6        touch publish
 ```
 
-为给 `pong_metal=1` 腾空间，已移除 `k60_selftest_reboot=300`（23 字节）。
-它是无人值守自检后的自动重启看门狗：手动上机测试时不需要，
-而且在观察过程中会把设备重启掉。
+Not enabled (dependency order says these come later):
+
+```
+pong_gpu_scanout=1    needs 19 bytes, 17 left —— the official path requires confirming the accelerator has published first
+```
+
+To make room for `pong_metal=1`, `k60_selftest_reboot=300` was removed (23 bytes).
+It is the auto-reboot watchdog after an unattended self-test: not needed for a manual
+on-device test, and it reboots the device mid-observation.
 
 ---
 
 ### `k60_battery`
 
-| 项 | 值 |
+| Item | Value |
 |---|---|
-| 类型 | uint32 |
-| 默认 | 1（启用） |
-| 来源 | `drivers/PongPower/K60Battery.cpp:420`（`PE_parse_boot_argn("k60_battery", &enabled, sizeof(enabled))`）|
-| 作用 | 0 = 完全不启动电池服务；非 0 = 允许启动 |
+| Type | uint32 |
+| Default | 1 (enabled) |
+| Source | `drivers/PongPower/K60Battery.cpp:420` (`PE_parse_boot_argn("k60_battery", &enabled, sizeof(enabled))`)|
+| Effect | 0 = never start the battery service; non-zero = allow it to start |
 
-**注意**：非 0 只表示"允许尝试"。`k60_physical_battery_start()` 随后要求
-`/chosen` 里有 `k60-adsp-glink-handoff` 属性，且该记录里四个标志全真
-（Authenticated / ResourcesHeld / GlinkExclusive / FreshHostFifos）。
-没有这个 PAS1 租约时它会打印
+**Note**: non-zero only means "allowed to try". `k60_physical_battery_start()` then requires
+the `k60-adsp-glink-handoff` property in `/chosen`, with all four flags in that record true
+(Authenticated / ResourcesHeld / GlinkExclusive / FreshHostFifos).
+Without this PAS1 lease it prints
 `K60Battery: blocked rc=N: no authenticated exclusive PAS1/SMEM/GLINK platform handoff`
-然后返回，**不会发布任何假电量**。
+and returns, **it publishes no fake battery level**.
 
-所以 `k60_battery=0` 是彻底关掉，`k60_battery=1`（默认）是"有租约才启动"。
-没有第三个状态 —— 不存在"强制启动"的开关。
+So `k60_battery=0` is off outright, and `k60_battery=1` (the default) is "start only with a
+lease". There is no third state —— there is no "force start" switch.
 
 ### `pong_rail_probe`
 
-| 项 | 值 |
+| Item | Value |
 |---|---|
-| 类型 | uint32 |
-| 默认 | 0（不探测，任何启动都不映射 RSC） |
-| 取值 | 0 / 1 |
-| 来源 | `patches/xnu/0614-k60-adsp-call-site.patch`（`PE_parse_boot_argn("pong_rail_probe", &pong_rail_probe, sizeof(pong_rail_probe))`），实现在 `drivers/PongPower/K60PmicRail.c` |
-| 作用 | 1 = 在 Data 卷挂载成功后**只读**一次 RPMh `cmd-db` 与 DRV-2 的 `0x17a20000`，打印 `K60RAIL` 三行（cmd-db magic、ldoc2 地址与电平、RSC 布局） |
+| Type | uint32 |
+| Default | 0 (no probe, no boot maps RSC) |
+| Values | 0 / 1 |
+| Source | `patches/xnu/0614-k60-adsp-call-site.patch` (`PE_parse_boot_argn("pong_rail_probe", &pong_rail_probe, sizeof(pong_rail_probe))`), implemented in `drivers/PongPower/K60PmicRail.c` |
+| Effect | 1 = after the Data volume mounts, **read-only** once, the RPMh `cmd-db` and DRV-2's `0x17a20000`, printing three `K60RAIL` lines (cmd-db magic, ldoc2 address and level, RSC layout) |
 
-**为什么默认关闭**：`docs/ops/HARD-RULES.md` 的 HR-01 规定默认不得访问 RSC —— 2026-11-09 有两次
-早期启动阶段首读即整机死（零控制台）。2026-11-14 的 `rail-20261114h` 证明**Data 挂载之后只读**不会死
-（`E:\k60-work\evidence\usblog-20261114-railh\console.log:477-479`，3,366 行、129 行 SpringBoard、
-`panicMarker=null`），但一次存活不足以改成默认。所以：只读、单次、必须显式开启；**写 TCS 与
-`CONTROL_TRIGGER` 仍然全面禁止**，供电投票等 ABL 方案。
+**Why it is off by default**: HR-01 in `docs/ops/HARD-RULES.md` forbids touching RSC by
+default —— on 2026-11-09 two early-boot first reads killed the whole device immediately
+(zero console). The 2026-11-14 `rail-20261114h` run proves that **read-only after the Data
+mount** does not die
+(`E:\k60-work\evidence\usblog-20261114-railh\console.log:477-479`, 3,366 lines, 129 lines of
+SpringBoard, `panicMarker=null`), but one survival is not enough to make it the default. So:
+read-only, single-shot, and it must be enabled explicitly; **writing TCS and
+`CONTROL_TRIGGER` stays banned outright**, supply voting waits on the ABL route.
 
 ### `pong_handoff_publish`
 
-| 项 | 值 |
+| Item | Value |
 |---|---|
-| 类型 | uint32 |
-| 默认 | 0（不发布） |
-| 取值 | 0 / 1 |
-| 来源 | `patches/xnu/0619-k60-adsp-glink-handoff.patch`（`iokit/bsddev/IOKitBSDInit.cpp`，`PE_parse_boot_argn("pong_handoff_publish", …) == 1u`）|
-| 作用 | 1 = 在 IOKitBSDInit 早期跑 `k60_adsp_handoff_publish()`：claim owner=1 → 解析电池板配置 → 范围重叠检查 → `/chosen` 查找 → `k60_adsp_owner_acquire`（阶段 1–4：PAS1 bring-up / discovery / build / self-parse）→ 发布 104 字节认证 lease。成功打 `K60Handoff: published authenticated PAS1 epoch=%u bytes=104 flags=15`，失败打 `K60Handoff: PAS1 bring-up/retained ownership failed rc=%d`。 |
+| Type | uint32 |
+| Default | 0 (does not publish) |
+| Values | 0 / 1 |
+| Source | `patches/xnu/0619-k60-adsp-glink-handoff.patch` (`iokit/bsddev/IOKitBSDInit.cpp`, `PE_parse_boot_argn("pong_handoff_publish", …) == 1u`)|
+| Effect | 1 = run `k60_adsp_handoff_publish()` early in IOKitBSDInit: claim owner=1 → parse the battery board configuration → range overlap check → `/chosen` lookup → `k60_adsp_owner_acquire` (stages 1–4: PAS1 bring-up / discovery / build / self-parse) → publish the 104-byte authenticated lease. On success it prints `K60Handoff: published authenticated PAS1 epoch=%u bytes=104 flags=15`, on failure `K60Handoff: PAS1 bring-up/retained ownership failed rc=%d`. |
 
-**当前状态（2026-11-15）**：owner=1 先 claim 后，`kern_exec.c` 的 legacy `k60_adsp_startup_claim(2u)` 会失败并打
-`K60PAS legacy startup excluded by earlier ADSP owner/attempt`——该行在此参数下是**预期输出**，证明发布器先跑。
-载体是内核内嵌 `k60_adsp_blob`（26 记录容器，P-197 workaround），与 `pong_adsp` 的 md0 死路无关。
+**Current state (2026-11-15)**: after owner=1 claims first, `kern_exec.c`'s legacy
+`k60_adsp_startup_claim(2u)` fails and prints
+`K60PAS legacy startup excluded by earlier ADSP owner/attempt` —— under this argument that
+line is the **expected output**, proof that the publisher ran first.
+The payload is the kernel-embedded `k60_adsp_blob` (26-record container, the P-197
+workaround), unrelated to `pong_adsp`'s md0 dead end.
 
 ### `pong_adsp`
 
-| 项 | 值 |
+| Item | Value |
 |---|---|
-| 类型 | uint32 |
-| 默认 | 0（不探测） |
-| 取值 | 0 / 1 |
-| 来源 | `drivers/PongPower/K60AdspBoot.c`（`PE_parse_boot_argn("pong_adsp", &enabled, sizeof(enabled))`）|
-| 作用 | 1 = 启动 ADSP PAS1 探针：读取 24 段镜像、算 SMC 参数、打印每一段的 `rc` |
+| Type | uint32 |
+| Default | 0 (no probe) |
+| Values | 0 / 1 |
+| Source | `drivers/PongPower/K60AdspBoot.c` (`PE_parse_boot_argn("pong_adsp", &enabled, sizeof(enabled))`)|
+| Effect | 1 = start the ADSP PAS1 probe: read the 24-segment image, compute the SMC parameters, print the `rc` of every segment |
 
-**当前状态（2026-11-13）**：探针能从 `memdev` 拿到 md0 的几何，但 `vmd0` 记的是固件
-虚拟地址，XNU 读不到（`esr 0x96000010`，见 `docs/research/audio/ADSP-MD0.md`）。
-所以 `pong_adsp=1` 目前只用于诊断，不能作为可用的音频/电池前提。
+**Current state (2026-11-13)**: the probe gets md0's geometry from `memdev`, but `vmd0`
+records a firmware virtual address that XNU cannot read (`esr 0x96000010`, see
+`docs/research/audio/ADSP-MD0.md`). So `pong_adsp=1` is diagnostic only for now and cannot be
+treated as a working prerequisite for audio or battery.
 
 ### `sheng-gpu-addon`
 
-| 项 | 值 |
+| Item | Value |
 |---|---|
-| 类型 | uint32 |
-| 默认 | 0（不做任何 union 挂载） |
-| 取值 | 0 / 1 |
-| 来源 | `patches/xnu/zzy-native-gpu-addon-mount.patch`（`PE_parse_boot_argn("sheng-gpu-addon", &enabled, sizeof(enabled))`，`native_gpu_addon_prepare()`），实现在 `bsd/kern/kern_exec.c` |
-| 作用 | 1 = 在 Data 卷挂载成功、launchd 启动**之前**，把 `/private/var/ngpu/addons` 只读 union 到 `/System/Library/Extensions`、把 `/private/var/ngpu/daemons` union 到 `/System/Library/LaunchDaemons` |
+| Type | uint32 |
+| Default | 0 (no union mount at all) |
+| Values | 0 / 1 |
+| Source | `patches/xnu/zzy-native-gpu-addon-mount.patch` (`PE_parse_boot_argn("sheng-gpu-addon", &enabled, sizeof(enabled))`, `native_gpu_addon_prepare()`), implemented in `bsd/kern/kern_exec.c` |
+| Effect | 1 = once the Data volume has mounted and **before** launchd starts, union `/private/var/ngpu/addons` read-only onto `/System/Library/Extensions`, and union `/private/var/ngpu/daemons` onto `/System/Library/LaunchDaemons` |
 
-**为什么需要它**：`0610-k60-metal-plugin-deploy.patch` 把 51,278,451 字节的 Metal 插件
-（`PongAdrenoMetal.bundle` 含 `PongMetalBridge.dylib` 33,146,048 B 与
-`libvulkan_freedreno.dylib` 18,036,688 B）从内核写到 `/private/var/ngpu/addons`，但 Metal 的
-原始发现路径只查 `/System/Library/Extensions/<name>.bundle`。没有这个 union，插件落在 Data 卷上
-也永远不被加载，用户态继续打印 `software-only platform`（`userland/ui_compat.c:510`）。
+**Why it is needed**: `0610-k60-metal-plugin-deploy.patch` writes the 51,278,451-byte Metal
+plugin (`PongAdrenoMetal.bundle`, containing `PongMetalBridge.dylib` 33,146,048 B and
+`libvulkan_freedreno.dylib` 18,036,688 B) from the kernel into `/private/var/ngpu/addons`, but
+Metal's native discovery path only looks at `/System/Library/Extensions/<name>.bundle`. Without
+this union the plugin sits on the Data volume and is never loaded, and userland keeps printing
+`software-only platform` (`userland/ui_compat.c:510`).
 
-**默认关闭的理由**：它改写的是 sealed 系统目录的可见性，任何异常都会影响 launchd 与所有进程；
-先按 opt-in 上机验证（判据：`native_gpu_addon_prepare` 打印挂载成功 + 不再出现
-`software-only platform` + 出现 `[direct scanout]`），确认无副作用后再评估是否改成默认。
-缺目录或挂载被拒只打印失败，不会 panic。
+**Why it is off by default**: it rewrites the visibility of a sealed system directory, and any
+anomaly affects launchd and every process; verify it on device as opt-in first (criteria:
+`native_gpu_addon_prepare` prints the mount succeeded + `software-only platform` no longer
+appears + `[direct scanout]` appears), then decide whether it becomes the default once there
+are no side effects. A missing directory or a refused mount only prints a failure, it does not
+panic.
 
 ### `gprobe`
 
-| 项 | 值 |
+| Item | Value |
 |---|---|
-| 类型 | uint32 |
-| 默认 | 0 |
-| 取值 | 0 / 1 |
-| 来源 | `drivers/PongAdreno/PongDsiPanel.cpp:330`（`PE_parse_boot_argn("gprobe", &probe, sizeof(probe)) && probe == 1`），由 `pong_panel_bring_up()` 末尾设置；消费点是 `pong_panel_sample()`（`PongAdrenoScanout.cpp:171` 每帧调用） |
-| 作用 | 1 = 开启有界（120 秒）面板节拍观测：读 `GCC_DISP_AHB` 时钟门、`DISPCC` 与 `MDSS` 的计数器，按 5 秒间隔打印 `K60 CADENCE:` 行；0 = 只有 bring-up 之后那一次自动校验仍会跑，其余采样静默 |
+| Type | uint32 |
+| Default | 0 |
+| Values | 0 / 1 |
+| Source | `drivers/PongAdreno/PongDsiPanel.cpp:330` (`PE_parse_boot_argn("gprobe", &probe, sizeof(probe)) && probe == 1`), set at the end of `pong_panel_bring_up()`; consumed by `pong_panel_sample()` (called every frame from `PongAdrenoScanout.cpp:171`) |
+| Effect | 1 = start the bounded (120 s) panel-cadence observation: read the `GCC_DISP_AHB` clock gate, the `DISPCC` and `MDSS` counters, and print a `K60 CADENCE:` line every 5 seconds; 0 = only the one automatic check right after bring-up still runs, all other sampling is silent |
 
-**为什么要它**：显示线要回答「面板真的按 120 Hz 在刷新吗、有没有帧被丢掉」，
-只能读 `DISPCC`/`MDSS` 的节拍计数器；这些寄存器在 `IO_MAP_SIZE` 8 MiB 的窗口之外
-（P-63），必须用 `ml_io_map` 单独映射，所以只能按需开启，不能常驻。
+**Why it is needed**: the display line has to answer "is the panel really refreshing at 120 Hz,
+are frames being dropped", and the only source is the `DISPCC`/`MDSS` cadence counters; those
+registers sit outside the `IO_MAP_SIZE` 8 MiB window (P-63) and must be mapped separately with
+`ml_io_map`, so it can only be enabled on demand, never left on permanently.
 
-**陷阱**：窗口是**有界**的（`elapsed >= 120 * NSEC_PER_SEC` 后自动关闭），不要指望整场
-启动都有 `K60 CADENCE:` 行；`GCC_DISP_AHB off` 一行表示时钟门还没开，此时不会去读
-`DISPCC`/`MDSS`（避免对未上电模块做 MMIO，P-161/HR-01 同一个形状）。缺映射时打印
-`no GCC mapping` / `no DISPCC mapping` 后直接返回，不会 panic。
+**Pitfall**: the window is **bounded** (it closes itself once
+`elapsed >= 120 * NSEC_PER_SEC`), do not expect `K60 CADENCE:` lines for the whole boot; a
+`GCC_DISP_AHB off` line means the clock gate is still closed and `DISPCC`/`MDSS` are not read at
+all (no MMIO to an unpowered block, the same shape as P-161/HR-01). With the mapping missing it
+prints `no GCC mapping` / `no DISPCC mapping` and returns, it does not panic.

@@ -1,18 +1,18 @@
-# 厂商 FDT 里的 ADSP/PAS 节点（官方来源，可直接抄）
+# The ADSP/PAS nodes in the vendor FDT (official source, safe to copy)
 
-来源：`E:\hackios\uefi-mondrian\Platforms\Xiaomi\mondrianPkg\FdtBlob\sm8475-xiaomi-mondrian.dtb`
-（480,692 B，官方打包的完整板级 FDT），用 `dtc -I dtb -O dts` 解出。
+Source: `E:\hackios\uefi-mondrian\Platforms\Xiaomi\mondrianPkg\FdtBlob\sm8475-xiaomi-mondrian.dtb`
+(480,692 B, the complete board FDT as officially packaged), decoded with `dtc -I dtb -O dts`.
 
-这张表回答了 `docs/research/audio/GAP-ANALYSIS.md` 里长期悬着的那个问题：
-**`K60AdspGlinkHandoff` 的 producer 该由谁提供**。答案不是"我们自己编一个"，
-而是这块板上本来就有 `qcom,cape-adsp-pas` 远程处理器节点和
-`qcom,pmic-glink` 的 `PMIC_RTR_ADSP_APPS` 通道，我们的 ADT 从来没收进去。
+This table answers the question that has been hanging in `docs/research/audio/GAP-ANALYSIS.md` for a while:
+**who is supposed to be the producer of `K60AdspGlinkHandoff`**. The answer is not "we invent one ourselves",
+it is that this board already has the `qcom,cape-adsp-pas` remote-processor node and the
+`PMIC_RTR_ADSP_APPS` channel of `qcom,pmic-glink`, and our ADT never picked them up.
 
-电池归档构建器的报错正是同一件事：
+The battery archive builder's error is exactly the same thing:
 `Expected one enabled qcom,cape-adsp-pas, found 0`
-（`scripts/build-k60-physical-battery.py` 要求 ADT 里存在该节点且 status 为可用）。
+(`scripts/build-k60-physical-battery.py` requires the node to exist in the ADT with a usable status).
 
-## 关键节点原文
+## The key node verbatim
 
 ```dts
 		remoteproc-adsp@03000000 {
@@ -96,56 +96,56 @@
 
 ```
 
-## 外围相关（同一份 FDT）
+## Adjacent pieces (same FDT)
 
-- `qcom,pmic_glink`（line 8555）：`qcom,pmic-glink-channel = "PMIC_RTR_ADSP_APPS"`，
-  `qcom,protection-domain = "tms/servreg\0msm/adsp/charger_pd"` —— 这就是充电域。
-- `qcom,pmic_glink_log`（8579）：`PMIC_LOGS_ADSP_APPS`，日志通道。
-- `adsp_region@9fd00000`（177）与 `adsp_heap_region`（346）：与
-  `dts/mondrian.dts` 里已修的 `adsp-base = 0x9fd00000` / `adsp-size = 0x03100000` 一致，
-  互相印证。
+- `qcom,pmic_glink` (line 8555): `qcom,pmic-glink-channel = "PMIC_RTR_ADSP_APPS"`,
+  `qcom,protection-domain = "tms/servreg\0msm/adsp/charger_pd"` — that is the charging domain.
+- `qcom,pmic_glink_log` (8579): `PMIC_LOGS_ADSP_APPS`, the log channel.
+- `adsp_region@9fd00000` (177) and `adsp_heap_region` (346): consistent with the already-fixed
+  `adsp-base = 0x9fd00000` / `adsp-size = 0x03100000` in `dts/mondrian.dts`, each confirming the other.
 
-## 下一步（按八步流程）
+## Next step (following the eight-step process)
 
-这不是推断出来的硬件：节点来自官方 FDT，属②官方 + ③反编译两步的直接产物。
-要把 `remoteproc-adsp` + `pmic_glink` 落到我们的 ADT/DTS 里，先确认三件事：
-寄存器基址与 `adsp_region` 不冲突、`glink-edge` 的 mbox 在我们的
-`smem`/`ipcc` 映射里可解析、`status` 字段的取值。三者都有出处之后才动手。
-## 构建器实际要求的完整依赖（`build-k60-physical-battery.py:56-80`）
+This is not inferred hardware: the nodes come from the official FDT, which makes them a direct product of
+steps ② official + ③ reverse engineering. To land `remoteproc-adsp` + `pmic_glink` in our ADT/DTS, confirm three
+things first: the register base does not collide with `adsp_region`, the `glink-edge` mbox can be resolved in our
+`smem`/`ipcc` mapping, and the value of the `status` field. Touch anything only after all three have a source.
 
-`one('qcom,cape-adsp-pas')`、`one('qcom,smem')`、`one('qcom,ipcc')`、
-`one('qcom,battery-charger')` 四个节点必须各存在一个，且：
+## The full set of dependencies the builder actually requires (`build-k60-physical-battery.py:56-80`)
 
-- `glink-edge` 恰好一个，`qcom,remote-pid = 2`，`mboxes = <ipcc 3 0>`
-- edge 下必须有子节点带 `qcom,glink-channels = "PMIC_RTR_ADSP_APPS"`
-- `qcom,battery-charger` 的**父节点**必须带 `qcom,pmic-glink-channel = "PMIC_RTR_ADSP_APPS"`
-- 还要有 `qcom,smp2p` 且 `remote-pid = 2`、`local-pid = 0`
+The four nodes `one('qcom,cape-adsp-pas')`, `one('qcom,smem')`, `one('qcom,ipcc')`,
+`one('qcom,battery-charger')` must each exist exactly once, and:
 
-## 厂商 FDT 里的实际取值（照抄即可）
+- exactly one `glink-edge`, with `qcom,remote-pid = 2` and `mboxes = <ipcc 3 0>`
+- the edge must have a child node carrying `qcom,glink-channels = "PMIC_RTR_ADSP_APPS"`
+- the **parent node** of `qcom,battery-charger` must carry `qcom,pmic-glink-channel = "PMIC_RTR_ADSP_APPS"`
+- `qcom,smp2p` must also exist, with `remote-pid = 2` and `local-pid = 0`
 
-| 节点 | 关键属性 |
+## The actual values in the vendor FDT (copy them as they are)
+
+| Node | Key properties |
 |---|---|
-| `ipcc` | `reg = <0xed18000 0x1000>`，`#mbox-cells = <2>`，`interrupt-controller`，`interrupts = <0 0xe5 4>` |
-| `smem` | `memory-region = <…>`，`hwlocks = <… 3>` |
-| `smp2p`（adsp） | `qcom,smem = <0x1bb 0x1ad>`，`mboxes = <ipcc 3 2>`，`interrupts = <3 2 1>`，`local-pid = 0`，`remote-pid = 2` |
-| `battery-charger` | 父节点 `qcom,pmic_glink` 带 `PMIC_RTR_ADSP_APPS` + `protection-domain = "tms/servreg\0msm/adsp/charger_pd"` |
+| `ipcc` | `reg = <0xed18000 0x1000>`, `#mbox-cells = <2>`, `interrupt-controller`, `interrupts = <0 0xe5 4>` |
+| `smem` | `memory-region = <…>`, `hwlocks = <… 3>` |
+| `smp2p` (adsp) | `qcom,smem = <0x1bb 0x1ad>`, `mboxes = <ipcc 3 2>`, `interrupts = <3 2 1>`, `local-pid = 0`, `remote-pid = 2` |
+| `battery-charger` | parent node `qcom,pmic_glink` carries `PMIC_RTR_ADSP_APPS` + `protection-domain = "tms/servreg\0msm/adsp/charger_pd"` |
 
-剩下两个未决依赖（下一轮必须先在仓库里找到出处，不能凭猜）：`smem` 的
-`memory-region` 对应哪块保留内存、`hwlocks` 指向哪个 TCSR/hwspinlock 节点。这两项
-在厂商 FDT 里是 phandle，必须解出指向的节点定义才能搬进我们的 ADT。
+Two dependencies remain open (the next round must find their source in the repository first, not guess): which
+reserved memory `smem`'s `memory-region` corresponds to, and which TCSR/hwspinlock node `hwlocks` points at. Both
+are phandles in the vendor FDT, so the node definitions they point at must be decoded before they can move into our ADT.
 
-## ADT 已落地（2026-11-13）
+## ADT landed (2026-11-13)
 
-`dts/mondrian.dts` 现在带有整套 GLINK 基础设施，全部取自官方 FDT，没有自造值：
-`smem-region@80900000`（0x200000）、`syscon@1f40000`、`hwlock`（tcsr-mutex）、
-`smem`、`mailbox@ed18000`（ipcc）、`remoteproc-adsp@3000000`（含 `memory-region = <&adsp_region>`
-指向 `adsp-region@9fd00000`）、`smp2p-adsp`、`pmic-glink` + `battery-charger`。
+`dts/mondrian.dts` now carries the whole GLINK infrastructure, all taken from the official FDT, with no invented values:
+`smem-region@80900000` (0x200000), `syscon@1f40000`, `hwlock` (tcsr-mutex),
+`smem`, `mailbox@ed18000` (ipcc), `remoteproc-adsp@3000000` (with `memory-region = <&adsp_region>`
+pointing at `adsp-region@9fd00000`), `smp2p-adsp`, `pmic-glink` + `battery-charger`.
 
-验证方式不是"看起来对"，而是让构建器真正跑一遍：
+Verification is not "it looks right" but an actual run of the builder:
 
 ```
 $ dtc -I dts -O dtb -i <sm8475-common>/dts -o /tmp/m.dtb dts/mondrian.dts
-（仅剩一条 warning：/mailbox@ed18000 Missing interrupt-parent）
+(only one warning left: /mailbox@ed18000 Missing interrupt-parent)
 
 $ python3 scripts/build-k60-physical-battery.py --output-dir /tmp/pbat \
     --framework /mnt/e/hackios/UniXNU --hardware-dtb /tmp/m.dtb \
@@ -156,13 +156,13 @@ captured-board-config.bin
 Build the real Darwin22 Kernel SDK before this archive
 ```
 
-四道节点检查（adsp / smem / ipcc / battery-charger）、glink-edge 的
-`host0/ADSP2/IPCC3/0` 结构校验、smp2p 的 `remote-pid=2 local-pid=0` 全部通过，
-构建器已经生成配置源文件，只差 Kernel SDK 才能编译成归档（`P-157` 的下一步）。
+All four node checks (adsp / smem / ipcc / battery-charger), the `host0/ADSP2/IPCC3/0` structural check of
+glink-edge and smp2p's `remote-pid=2 local-pid=0` pass; the builder has already generated the configuration source
+files and only the Kernel SDK is needed to compile them into an archive (the next step of `P-157`).
 
-## 实测：ADSP 固件段的物理地址不在 adsp_region 里（2026-11-13）
+## Measured: the ADSP firmware segments' physical addresses are not in adsp_region (2026-11-13)
 
-设备 `/vendor/firmware_mnt/image/` 拉下 28 个文件，合计 23,505,092 B：
+28 files pulled from the device's `/vendor/firmware_mnt/image/`, 23,505,092 B in total:
 
 ```
 adsp.mdt   5,404 B (ELF32, e_phnum = 26)
@@ -174,15 +174,15 @@ adsp.b20  1,936   b21 201,084   b22 103,736   b23  942,080   b25    4,520
 adspr.jsn 513, adspua.jsn 703
 ```
 
-解析 `adsp.mdt` 的程序头（`e_phoff=52`, `e_phentsize=32`, `e_phnum=26`）：
-段的 `p_paddr` 起于 **`0x86300000`**（b01），随后 `0x86302000`、`0x86614000`、
-`0x8661b000`、`0x86624000` …… 最高到 `0x89400000` 附近。
+Decoding the program headers of `adsp.mdt` (`e_phoff=52`, `e_phentsize=32`, `e_phnum=26`):
+the segments' `p_paddr` start at **`0x86300000`** (b01), then `0x86302000`, `0x86614000`,
+`0x8661b000`, `0x86624000` …… up to somewhere near `0x89400000`.
 
-**结论：`0x9FD00000`（vendor DTB 的 `adsp_region`）不是固件装载目标。**
-26 段里落在 `0x9FD00000..0xA2E00000` 的数量是 **0**。之前 `GLINK-HANDOFF.md`
-里"firmware 到 `adsp_region@9fd00000`"这句是错的，必须改为按 `adsp.mdt` 的
-`p_paddr` 装载（基址 `0x86300000`，跨度约 `0x3100000` 以内但基址不同）。
+**Conclusion: `0x9FD00000` (the vendor DTB's `adsp_region`) is not the firmware load target.**
+The number of the 26 segments that fall inside `0x9FD00000..0xA2E00000` is **0**. The earlier sentence in
+`GLINK-HANDOFF.md` that "firmware goes to `adsp_region@9fd00000`" is wrong and must be replaced by loading according
+to the `p_paddr` values in `adsp.mdt` (base `0x86300000`; the span fits within roughly `0x3100000` but the base differs).
 
-这也解释了为什么不能照抄 GPU 的 PAS 目标地址：PAS 的 `mem_setup` 参数用的是
-固件段表里的地址，而不是 DTB 的 `adsp_region`——后者是 Linux remoteproc 的
-carveout 记账，二者不可混用。
+That also explains why the GPU's PAS target address cannot be copied: the PAS `mem_setup` arguments use the addresses
+from the firmware segment table, not the DTB's `adsp_region` — the latter is Linux remoteproc's carveout accounting,
+and the two must not be mixed.

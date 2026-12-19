@@ -1,151 +1,151 @@
-# 07 — ⑧ 真机验收判据（订阅 / 四属性 / Android 同窗口）
+# 07 — ⑧ on-device acceptance criteria (subscription / four properties / same-window Android)
 
-> 目的：lease 一落地，Lead 直接飞、直接 grep 判定，不必回来问。
-> 边界：**只读判据**——不改驱动、不改内核、不出镜像；boot 动作只在 Lead 手里。
-> 取材：格式串逐字抄自源码（P-204，行号对 `feat/charger @ 08b08fd`）；阈值按 Lead 2026-11-15 23:27 的收口口径原样入档。
-> 执行顺序钉死：C1 订阅 → C2 四属性 → C3 Android 对照。**C1 不过不读 C2；C2 不过不做 C3。**
+> Purpose: once the lease lands, the Lead flies it and decides by grep directly, without coming back to ask.
+> Boundary: **read-only criteria** — no driver changes, no kernel changes, no image produced; the boot action stays in the Lead's hands.
+> Sourcing: the format strings are copied verbatim from the source (P-204, line numbers against `feat/charger @ 08b08fd`); the thresholds are recorded as-is from the Lead's final call of 2026-11-15 23:27.
+> Execution order is fixed: C1 subscription → C2 four properties → C3 Android comparison. **If C1 fails, do not read C2; if C2 fails, do not do C3.**
 
-## 0. 判据总表
+## 0. Criteria summary table
 
-| # | 判据 | 证据行 | 成立条件 | 最少命中 |
+| # | Criterion | Evidence line | Condition for it to hold | Minimum hits |
 | --- | --- | --- | --- | --- |
-| C1 | 订阅成立 | `K60Battery.cpp:276`（channel up）+ `:209-214`（sample 行尾 `subscribed=`） | `subscription-ack=1/16`，且随后出现 `subscribed=1` | 1 行 channel up + 1 行 sample |
-| C2 | 四属性可读 | `K60Battery.cpp:209-214` | 电压/电流/容量/温度四条各在 §2.2 区间 | 1 行（首帧） |
-| C3 | 与 Android 同窗口一致 | 两侧样本配对 | 充电状态一致、时刻差 ≤10 s、四条偏差 ≤ 阈值 | ≥3 对有效样本 |
+| C1 | subscription holds | `K60Battery.cpp:276` (channel up) + `:209-214` (the sample line's tail `subscribed=`) | `subscription-ack=1/16`, followed by `subscribed=1` | 1 channel-up line + 1 sample line |
+| C2 | the four properties are readable | `K60Battery.cpp:209-214` | each of voltage/current/capacity/temperature inside the §2.2 range | 1 line (the first frame) |
+| C3 | consistent with Android in the same window | paired samples on both sides | same charging state, time difference ≤10 s, all four deviations within threshold | ≥3 valid pairs |
 
-**启动前置**：同一份 usblog 必须含 `K60Handoff: published authenticated PAS1 epoch=N bytes=104 flags=15`
-（`K60HandoffRuntime.cpp:57`，在兄弟树 k60-adsp-handoff / k60-gates / k60-display / k60-lead；本树 k60-charger 只有消费者）。
-没有这一行就不要判 C1：Battery 侧必然打 `K60Battery: blocked rc=-4: ...`（`K60Battery.cpp:432`），
-记 **INVALID(no lease)** 而不是 FAIL。当前实测 `adsp-20261115e` 正是这个形态
-（`K60ADSP owner stage=1 rc=-1000`，`K60AdspOwnerStages.c:71`），缺口是 `K60AdspPlatform.c` 的 21 个 K60OwnerOps
-回调实现（已派 adsp 线）。
+**Startup precondition**: the same usblog must contain `K60Handoff: published authenticated PAS1 epoch=N bytes=104 flags=15`
+(`K60HandoffRuntime.cpp:57`, in the sibling trees k60-adsp-handoff / k60-gates / k60-display / k60-lead; this tree, k60-charger, only has consumers).
+Without that line do not judge C1: the Battery side necessarily prints `K60Battery: blocked rc=-4: ...` (`K60Battery.cpp:432`),
+so record **INVALID(no lease)** rather than FAIL. The current `adsp-20261115e` measurement has exactly this shape
+(`K60ADSP owner stage=1 rc=-1000`, `K60AdspOwnerStages.c:71`); the gap is the implementation of the 21 K60OwnerOps
+callbacks in `K60AdspPlatform.c` (already dispatched to the adsp line).
 
-## 1. C1 订阅成立
+## 1. C1 subscription holds
 
-### 1.1 证据行（逐字）
+### 1.1 Evidence lines (verbatim)
 
-channel up（`K60Battery.cpp:276-277`，由 `K60PmicGlink` 的 ready 回调 `state()` 触发）：
+channel up (`K60Battery.cpp:276-277`, triggered by the ready callback `state()` of `K60PmicGlink`):
 
 ```
 K60Battery: actual PMIC_RTR_ADSP_APPS channel up; measured sign=%d subscription-ack=%u/%u
 ```
 
-sample 行尾（`K60Battery.cpp:209-214`，最后一个 `%u` 就是 `manager.subscribed`）：
+sample line tail (`K60Battery.cpp:209-214`, the last `%u` is `manager.subscribed`):
 
 ```
 K60Battery: %s sample=%u SOC=%u.%02u%% charge=%u/%umAh design=%umAh cycles=%u voltage=%umV current=%dmA temp=%d.%02uC external=%d charging=%d full=%d subscribed=%u
 ```
 
-### 1.2 这两行各证明什么（P-204：配置 ≠ 回包）
+### 1.2 What each of these two lines proves (P-204: configuration ≠ reply)
 
-- `subscription-ack=%u/%u` 打印的是 `manager.notify_reply_type` / `notify_reply_bytes`（`:277` 直接取字段），
-  即**配置常量**。它证明生成器把 `(1,16)` 写进内核、`k60_battmgr_init()` 接受了这对值
-  （白名单 `K60Battmgr.c:47-56`，只认 `type ∈ {1,2}` 且 `bytes ∈ {12,16,24,28}`；见 `06-SUBSCRIPTION-CONSTANT.md` §1）。
-  **它不能证明 ADSP 回过包。**
-- `subscribed=1` 才是 ACK 被接受的后果：`K60Battmgr.c:162-171` 要求 `opcode == 4`、`flight == FLIGHT_SUBSCRIBE`、
-  `bytes == 16`、`type == 1`，且 `data[12..16)` 逐 4 字节全 0；满足才 `subscribed = 1`。
-  任一 4 字节非 0 → `errors++`、`flight = FLIGHT_NONE`，订阅失败但通道保留（继续轮询属性）。
-- `subscribed` 没有独立日志行，**只能从 sample 行读**；因此 C1 的“ACK 真的收到”证据依赖至少一帧有效 sample。
+- `subscription-ack=%u/%u` prints `manager.notify_reply_type` / `notify_reply_bytes` (`:277` reads the fields directly),
+  i.e. **the configuration constants**. It proves the generator wrote `(1,16)` into the kernel and `k60_battmgr_init()` accepted the pair
+  (allow-list `K60Battmgr.c:47-56`, which only accepts `type ∈ {1,2}` and `bytes ∈ {12,16,24,28}`; see `06-SUBSCRIPTION-CONSTANT.md` §1).
+  **It cannot prove the ADSP ever replied.**
+- `subscribed=1` is the consequence of an accepted ACK: `K60Battmgr.c:162-171` requires `opcode == 4`, `flight == FLIGHT_SUBSCRIBE`,
+  `bytes == 16`, `type == 1`, and every 4-byte word of `data[12..16)` zero; only then `subscribed = 1`.
+  Any non-zero 4-byte word → `errors++`, `flight = FLIGHT_NONE`: the subscription fails but the channel survives (property polling continues).
+- `subscribed` has no log line of its own and **can only be read from the sample line**; so C1's evidence that "the ACK really arrived" depends on at least one valid sample frame.
 
-### 1.3 通过条件
+### 1.3 Pass conditions
 
-1. ≥1 行 `... channel up; measured sign=±1 subscription-ack=1/16`；同一 epoch 内重复出现时每次都必须 `1/16`。
-2. 该行之后 ≤10 s 内出现首帧 sample，且行尾 `subscribed=1`（`kRefreshMs = 5000`，`K60Battery.cpp:25`，一轮刷新 5 s）。
+1. ≥1 line of `... channel up; measured sign=±1 subscription-ack=1/16`; when it repeats within the same epoch every occurrence must be `1/16`.
+2. The first sample frame appears within ≤10 s after that line, with `subscribed=1` at its tail (`kRefreshMs = 5000`, `K60Battery.cpp:25`, one refresh round is 5 s).
 
-`sign` 必须 `+1` 或 `-1`；`0` 表示极性未定，`k60_battmgr_sample()` 会直接返回 0（`K60Battmgr.c:216`），
-后面 C2 必然打不出 sample 行。
+`sign` must be `+1` or `-1`; `0` means the polarity is undetermined, `k60_battmgr_sample()` returns 0 straight away (`K60Battmgr.c:216`),
+and C2 then necessarily prints no sample line.
 
-### 1.4 失败形态（照 grep，逐字）
+### 1.4 Failure shapes (grep them verbatim)
 
-| 观察到的行 | 出处 | 含义 / 下一步 |
+| Line observed | Source | Meaning / next step |
 | --- | --- | --- |
-| `subscription-ack=0/0` | `K60Battery.cpp:276` | 常量没进内核（生成器没跑 / 还是旧镜像）：订阅静默关闭，只剩属性轮询 |
-| `subscribed=0` 且 `errors=` 递增 | `:209-214`、`:295-297` | ACK 被拒：type/bytes/result 不符（`K60Battmgr.c:162-171`）；核对 06 的取值是否被别处覆盖 |
-| `no publication sample=%u fresh=%x errors=%u sign=%d raw-current=%d raw-temp=%d` | `:295-297` | 本轮不完整/不合格；`sign=0` 或 raw 值直接指出是哪条字段没到 |
-| `blocked rc=-4: no authenticated exclusive PAS1/SMEM/GLINK platform handoff; ...` | `:432` | lease 没发布 → INVALID(no lease)，先修 ⑧ 前置 |
-| `physical transport initialization rejected error=%d; no publication` | `:366` | `transport.open()` 失败：desc/tx/rx 与 handoff 不符 |
-| `GLINK epoch never became ready; platform owner must supply a new authenticated session` | `:318` | 握手超时（`kChannelMs = 5000`，`:25`） |
-| `physical PMIC request timeout op=%x property=%u; quarantining old channel` | `:333-334` | 无回包 → `poisoned=1`（`K60Battmgr.c:194-200`），必须重开 channel |
-| `physical transport stopped error=%d; no DSP/FIFO reset` | `:311` | lease 失效 / 被回收 |
-| `hardware sample unavailable (<why>); preserving last measured values as stale` | `:141` | 有旧值但本轮作废；`why` 取值见 §2.4 |
+| `subscription-ack=0/0` | `K60Battery.cpp:276` | the constant did not reach the kernel (generator not run / still an old image): subscription silently off, only property polling left |
+| `subscribed=0` with `errors=` increasing | `:209-214`, `:295-297` | ACK rejected: type/bytes/result mismatch (`K60Battmgr.c:162-171`); check whether the values in 06 are overridden somewhere else |
+| `no publication sample=%u fresh=%x errors=%u sign=%d raw-current=%d raw-temp=%d` | `:295-297` | this round is incomplete/unqualified; `sign=0` or the raw values point straight at the missing field |
+| `blocked rc=-4: no authenticated exclusive PAS1/SMEM/GLINK platform handoff; ...` | `:432` | the lease was not published → INVALID(no lease), fix the ⑧ precondition first |
+| `physical transport initialization rejected error=%d; no publication` | `:366` | `transport.open()` failed: desc/tx/rx do not match the handoff |
+| `GLINK epoch never became ready; platform owner must supply a new authenticated session` | `:318` | handshake timeout (`kChannelMs = 5000`, `:25`) |
+| `physical PMIC request timeout op=%x property=%u; quarantining old channel` | `:333-334` | no reply → `poisoned=1` (`K60Battmgr.c:194-200`), the channel must be reopened |
+| `physical transport stopped error=%d; no DSP/FIFO reset` | `:311` | lease invalidated / reclaimed |
+| `hardware sample unavailable (<why>); preserving last measured values as stale` | `:141` | there are old values but this round is void; for the `why` values see §2.4 |
 
-**正向前置行**（出现即可继续）：
-`K60Battery: adopting authenticated PAS1 GLINK epoch=%llu desc=%x tx=%x/%x rx=%x/%x (no FIFO reset)`（`K60PmicGlink.cpp:128-129`）。
+**Positive precondition line** (if it appears you may continue):
+`K60Battery: adopting authenticated PAS1 GLINK epoch=%llu desc=%x tx=%x/%x rx=%x/%x (no FIFO reset)` (`K60PmicGlink.cpp:128-129`).
 
-## 2. C2 四属性可读（各自下限）
+## 2. C2 the four properties are readable (each with its own floor)
 
-### 2.1 sample 行字段映射（`K60Battery.cpp:209-214` → `K60BatterySample`）
+### 2.1 Sample-line field mapping (`K60Battery.cpp:209-214` → `K60BatterySample`)
 
-| 位置 | 格式 | 来源（`K60Battmgr.c` 行） | 说明 |
+| Position | Format | Source (`K60Battmgr.c` line) | Notes |
 | --- | --- | --- | --- |
-| 1 | `%s` | `:210` | `physical source published`（首帧）/ `physical source updated` |
-| 2 | `sample=%u` | `manager.generations`（`:144`） | 完整轮次计数（一轮 18 字段） |
-| 3-4 | `SOC=%u.%02u%%` | `capacity_hundredths / 100`、`% 100`（`:229`） | 0.01 % 分辨率 |
-| 5-7 | `charge=%u/%umAh`、`design=%umAh` | `current_mah` / `full_mah` / `design_mah`（`:230`、`:233`） | `current_mah` 由 SOC×full 换算，不是电量计原始计数 |
+| 1 | `%s` | `:210` | `physical source published` (first frame) / `physical source updated` |
+| 2 | `sample=%u` | `manager.generations` (`:144`) | complete-round counter (one round is 18 fields) |
+| 3-4 | `SOC=%u.%02u%%` | `capacity_hundredths / 100`, `% 100` (`:229`) | 0.01 % resolution |
+| 5-7 | `charge=%u/%umAh`, `design=%umAh` | `current_mah` / `full_mah` / `design_mah` (`:230`, `:233`) | `current_mah` is derived as SOC×full, not a raw fuel-gauge count |
 | 8 | `cycles=%u` | `:238` | |
-| 9 | `voltage=%umV` | `voltage_mv = value / 1000`（`:235`） | wire 单位 µV |
-| 10 | `current=%dmA` | `current_ma = sign × value / 1000`（`:236`） | 符号见 `K60Battmgr.h:52`：+1 = wire 充电正 |
-| 11-12 | `temp=%d.%02uC` | `temperature_hundredths`（`:238`、`:212-213`） | 整数部分 `%d`、小数取绝对值 `%02u`；负温显示成 `-3.05` |
-| 13-15 | `external=%d charging=%d full=%d` | `:223-228` | 充电状态机：`status==1` 充电、`==4` 满 |
-| 16 | `subscribed=%u` | `manager.subscribed` | C1 的证据位 |
+| 9 | `voltage=%umV` | `voltage_mv = value / 1000` (`:235`) | the wire unit is µV |
+| 10 | `current=%dmA` | `current_ma = sign × value / 1000` (`:236`) | for the sign see `K60Battmgr.h:52`: +1 = wire charging positive |
+| 11-12 | `temp=%d.%02uC` | `temperature_hundredths` (`:238`, `:212-213`) | integer part `%d`, fraction as an absolute value `%02u`; a negative temperature prints as `-3.05` |
+| 13-15 | `external=%d charging=%d full=%d` | `:223-228` | charging state machine: `status==1` charging, `==4` full |
+| 16 | `subscribed=%u` | `manager.subscribed` | the evidence bit for C1 |
 
-**只在状态变化时打印**（`K60Battery.cpp:207-208`：`first || external/charging/full/capacity 变化`）。
-稳态插着充电器时一锅只出一行——**不要因为只有一行就判失败**，要判的是这一行的四条属性对不对。
-需要多行时靠插拔 USB（翻转 `external`）或 SOC 跨 1 %（翻 `capacity_hundredths`）触发。
+**Printed only on a state change** (`K60Battery.cpp:207-208`: `first || external/charging/full/capacity changed`).
+In steady state with the charger plugged in, a whole run produces one line — **do not judge it a failure just because there is only one line**; what is judged is whether the four properties on that line are right.
+More lines come from plugging/unplugging USB (flipping `external`) or SOC crossing 1 % (flipping `capacity_hundredths`).
 
-### 2.2 通过区间（⑧ 验收窗口；与代码层强制范围分开）
+### 2.2 Pass ranges (the ⑧ acceptance window; kept separate from the ranges enforced in code)
 
-| 属性 | 行内字段 | ⑧ 通过区间 | 代码层已强制（`K60Battmgr.c:106-124`，不过就丢字段） | 理由 |
+| Property | Field on the line | ⑧ pass range | Already enforced in code (`K60Battmgr.c:106-124`, the field is dropped if it misses) | Reason |
 | --- | --- | --- | --- | --- |
-| 电压 | `voltage=%u` | **3300–5000 mV** | 2 000 000–5 500 000 µV（`:112`） | 3.3 V = 锂电空载下限；>5 V 说明 USB/PD 电压串进电芯模型 |
-| 电流 | `current=%d` | **\|I\| 100–6000 mA** | −20 000 000–20 000 000 µA（`:113`） | <100 mA 在 ADC 噪声内不可判；6 A = 65 W 电芯能力上界 |
-| 容量 | `SOC=%u.%02u` | **1.00–100.00 %**（100–10000） | 0–10000（`:111`） | 0 与“未初始化”不可分；`status==0` 还会被 `K60Battmgr.c:218` 直接拒帧 |
-| 温度 | `temp=%d.%02u` | **0.0–60.0 °C**（0–6000） | −4000–9000（`:114`） | 0.00 与传感器未就绪不可分；60 °C 接近充电保护 |
+| voltage | `voltage=%u` | **3300–5000 mV** | 2 000 000–5 500 000 µV (`:112`) | 3.3 V = the open-circuit floor of a lithium cell; >5 V means USB/PD voltage leaked into the cell model |
+| current | `current=%d` | **\|I\| 100–6000 mA** | −20 000 000–20 000 000 µA (`:113`) | <100 mA is undecidable inside ADC noise; 6 A = the upper bound of a 65 W cell |
+| capacity | `SOC=%u.%02u` | **1.00–100.00 %** (100–10000) | 0–10000 (`:111`) | 0 cannot be told apart from "uninitialised"; `status==0` also makes `K60Battmgr.c:218` reject the frame outright |
+| temperature | `temp=%d.%02u` | **0.0–60.0 °C** (0–6000) | −4000–9000 (`:114`) | 0.00 cannot be told apart from a sensor that is not ready; 60 °C is close to charge protection |
 
-补充（不单独判，但出现即说明字段矛盾）：
+Additional (not judged on their own, but their appearance means the fields contradict each other):
 
-- `charge=<current>/<full>` 必须 `current ≤ full`（`:234` 有截断，但极端值说明 SOC 与 full 不自洽）；
-- `full×2 ≥ design ≥ full×2/3`（`:220` 的样本合格条件，不符直接不出 sample）；
-- 充电时 `charging=1` 与 `external=1` 必须同时成立（`:227-228`）。
+- `charge=<current>/<full>` requires `current ≤ full` (`:234` clamps, but an extreme value means SOC and full are inconsistent);
+- `full×2 ≥ design ≥ full×2/3` (`:220`'s sample qualification condition; if it fails no sample is produced at all);
+- while charging, `charging=1` and `external=1` must hold at the same time (`:227-228`).
 
-### 2.3 命中次数
+### 2.3 Number of hits
 
-- **最低 1 行**（首帧 `physical source published`），四条属性全部落在 §2.2 区间即 C2 通过。
-- **理想 ≥3 行**（同一份 usblog），用于看符号与温漂；只有插拔或 SOC 跨 1 % 才会多出行，凑不满不是失败。
-- 每行都要 `external/charging` 与当次操作一致；`subscribed=1` 至少出现在首帧。
+- **Minimum 1 line** (the first frame `physical source published`); C2 passes when all four properties fall inside the §2.2 ranges.
+- **Ideally ≥3 lines** (in the same usblog) to look at the sign and thermal drift; extra lines only appear on a plug/unplug or SOC crossing 1 %, so not reaching it is not a failure.
+- Every line's `external/charging` must match the action of that moment; `subscribed=1` must appear at least in the first frame.
 
-### 2.4 失败形态
+### 2.4 Failure shapes
 
-| 行 | 出处 | 含义 |
+| Line | Source | Meaning |
 | --- | --- | --- |
-| `hardware sample unavailable (incomplete/unqualified sample)` | `:141` + `:294` | `k60_battmgr_sample()` 返回 0：某字段未 valid，或 `poisoned/sample_dirty` |
-| `no publication sample=%u fresh=%x errors=%u sign=%d raw-current=%d raw-temp=%d` | `:295-297` | 同上，且直接给出 `last_fresh` 位图与 raw 值——先看 `raw-current` / `raw-temp` 是否为 0 |
-| `measured battery absent; last pack measurements are unavailable` | `:160` | `present == 0`（`K60Battmgr.c:211-215`）：电池没认到，只剩 adapter 属性 |
-| `hardware sample unavailable (platform lease invalidated)` | `:309` | lease 失效 |
-| `hardware sample unavailable (GLINK FIFO/intent backpressure)` | `:323` | 发送侧背压（`QcomGlinkAgain`，`:258-261`） |
-| `hardware sample unavailable (PMIC response timed out)` | `:336` | 超时后被 quarantine |
-| `hardware sample unavailable (GLINK send refused)` | `:263` | send 非 `QcomGlinkOk` |
-| `hardware sample unavailable (property allocation failed)` | `:149`、`:181` | 不可变属性对象分配失败，旧样本保持 |
-| `source setup rejected; no power-source publication` | `:441` | `begin()` 失败（transport / timer 初始化） |
-| `captured board config invalid rc=%d; no hardware access/publication` | `:424` | 板级配置解析失败 |
+| `hardware sample unavailable (incomplete/unqualified sample)` | `:141` + `:294` | `k60_battmgr_sample()` returned 0: some field is not valid, or `poisoned/sample_dirty` |
+| `no publication sample=%u fresh=%x errors=%u sign=%d raw-current=%d raw-temp=%d` | `:295-297` | same as above, and it gives the `last_fresh` bitmap and the raw values directly — start by checking whether `raw-current` / `raw-temp` are 0 |
+| `measured battery absent; last pack measurements are unavailable` | `:160` | `present == 0` (`K60Battmgr.c:211-215`): the battery was not recognised, only the adapter properties remain |
+| `hardware sample unavailable (platform lease invalidated)` | `:309` | lease invalidated |
+| `hardware sample unavailable (GLINK FIFO/intent backpressure)` | `:323` | send-side backpressure (`QcomGlinkAgain`, `:258-261`) |
+| `hardware sample unavailable (PMIC response timed out)` | `:336` | quarantined after a timeout |
+| `hardware sample unavailable (GLINK send refused)` | `:263` | the send was not `QcomGlinkOk` |
+| `hardware sample unavailable (property allocation failed)` | `:149`, `:181` | allocating the immutable property object failed, the old sample is kept |
+| `source setup rejected; no power-source publication` | `:441` | `begin()` failed (transport / timer initialisation) |
+| `captured board config invalid rc=%d; no hardware access/publication` | `:424` | board configuration parsing failed |
 
-## 3. C3 与 Android 侧同窗口对比
+## 3. C3 comparison with the Android side in the same window
 
-### 3.1 Android 侧取值（两条通道任选一条，证据里注明用了哪条）
+### 3.1 Reading the Android side (either of the two channels, note which one in the evidence)
 
 ```
 adb shell dumpsys battery            # level / voltage(mV) / temperature(0.1 °C) / status
 adb shell cat /sys/class/power_supply/battery/{capacity,voltage_now,current_now,temp,status}
 ```
 
-sysfs 单位换算：`voltage_now` µV ÷1000 → mV；`current_now` µA ÷1000 → mA；`temp` 0.1 °C ÷10 → °C；`capacity` 直接是 %。
-`status`：2 = Charging，3 = Discharging，4 = Not charging，5 = Full。
+sysfs unit conversions: `voltage_now` µV ÷1000 → mV; `current_now` µA ÷1000 → mA; `temp` 0.1 °C ÷10 → °C; `capacity` is already %.
+`status`: 2 = Charging, 3 = Discharging, 4 = Not charging, 5 = Full.
 
-真值锚点（`docs/engineering/ANDROID-HW-TRUTH.md:68-77`，2026-11-15 实测）：capacity 100、temp 358（35.8 °C）、
-status Charging、current_now 836 mA、voltage_now 4 333 mV、USB CDP online。
+Ground-truth anchor (`docs/engineering/ANDROID-HW-TRUTH.md:68-77`, measured 2026-11-15): capacity 100, temp 358 (35.8 °C),
+status Charging, current_now 836 mA, voltage_now 4 333 mV, USB CDP online.
 
-**第三条通道：Android 自己的 dmesg**（没有 root/adb 取 sysfs 时用）。判据器直接吃这份 dmesg，
-匹配行是充电器驱动打的电池帧（`/mnt/e/k60-work/evidence/wifi-trial/dmesg-android-20261114.txt` 实测 117 行）：
+**A third channel: Android's own dmesg** (for when root/adb access to sysfs is unavailable). The judge consumes this dmesg directly;
+the matched lines are the battery frames printed by the charger driver (`/mnt/e/k60-work/evidence/wifi-trial/dmesg-android-20261114.txt`, 117 lines measured):
 
 ```
 [ 6380.688186] BATTERY_CHG: handle_message: [ADSP] fg_update_status:: ssoc:100, rsoc:99,
@@ -153,55 +153,56 @@ status Charging、current_now 836 mA、voltage_now 4 333 mV、USB CDP online。
 [ 6380.100000] BATTERY_CHG: xm_charger_debug_info_print_work: usb_present: 1
 ```
 
-单位与 sysfs **不同**：`vbat` 已是 mV、`ibat` 已是 mA、`temp` 是 0.1 °C、`ssoc` 是 %。两个字段缺失，
-必须显式说明而不是猜：① dmesg 不打印电池 `status`，充电状态改用 `usb_present`（供电有无）代替，
-电流符号因此不校验；② dmesg 只有 `[ 6380.688186]` 这种相对秒，没有 wall clock，配对窗口按 dmesg
-相对秒圈定（`--window-start 6380 --window-end 6420`），不是 epoch 秒。`--android` 按内容自动识别两种输入。
+The units are **different** from sysfs: `vbat` is already mV, `ibat` already mA, `temp` is 0.1 °C, `ssoc` is %. Two fields are missing,
+and that has to be stated explicitly rather than guessed: ① dmesg does not print the battery `status`, so the charging state is replaced
+by `usb_present` (power present or not) and the current sign is therefore not checked; ② dmesg only has relative seconds like `[ 6380.688186]`
+and no wall clock, so the pairing window is delimited in dmesg-relative seconds (`--window-start 6380 --window-end 6420`), not epoch seconds.
+`--android` recognises both input kinds by content.
 
-### 3.2 配对规则（任一不满足 → 该对作废，不是判据失败）
+### 3.2 Pairing rules (any one unmet → that pair is void, not a criterion failure)
 
-1. **同一供电来源**：两侧都记下供电（主机 USB 口 / 充电头 / 无线），不同则作废。
-2. **充电状态一致**：Android `status ∈ {2,5}` ↔ XNU `charging=1` 或 `full=1`；Android `{3,4}` ↔ XNU `charging=0 且 full=0`。
-3. **时刻差 ≤10 s**：Android 侧记 `date +%s`，XNU 侧用采到该行的时间；无时间戳就用同一 usblog 的采集窗口，超窗即作废。
-4. **电流窗口**：只在 XNU `|current| ≥ 100 mA` 的稳态窗口比电流；否则电流项跳过，其余三条照比。
+1. **Same power source**: record the supply on both sides (host USB port / charger head / wireless); if they differ the pair is void.
+2. **Same charging state**: Android `status ∈ {2,5}` ↔ XNU `charging=1` or `full=1`; Android `{3,4}` ↔ XNU `charging=0 and full=0`.
+3. **Time difference ≤10 s**: record `date +%s` on the Android side; on the XNU side use the time the line was captured; with no timestamp use the capture window of the same usblog, and anything outside the window is void.
+4. **Current window**: compare current only in a steady-state window where XNU `|current| ≥ 100 mA`; otherwise skip the current item and compare the other three as usual.
 
-### 3.3 阈值（Lead 口径，原样）
+### 3.3 Thresholds (the Lead's call, as-is)
 
-| 属性 | 阈值 | 备注 |
+| Property | Threshold | Notes |
 | --- | --- | --- |
-| 电压 | **±60 mV** | 逐对比较 |
-| 电流 | **±150 mA** | 仅 `\|I\| ≥ 100 mA` 稳态；先按充电状态归一化符号 |
-| 容量 | **±3 个百分点（pp）** | 两侧都按 % 比（XNU 用 `SOC=%u.%02u`） |
-| 温度 | **±3 °C** | Android 0.1 °C ÷10 后比 |
+| voltage | **±60 mV** | compared pair by pair |
+| current | **±150 mA** | steady state with `\|I\| ≥ 100 mA` only; normalise the sign by charging state first |
+| capacity | **±3 percentage points (pp)** | both sides compared in % (XNU uses `SOC=%u.%02u`) |
+| temperature | **±3 °C** | Android 0.1 °C divided by 10, then compared |
 
-符号约定：XNU `current_ma` 已按 `charging_current_sign` 归一化，`K60Battmgr.h:52` 记 **+1 = wire 充电正**。
-充电时两侧应同号为正；**符号方向不一致直接 FAIL**（比数值超差更早暴露 sign 常量错）。
+Sign convention: XNU `current_ma` is already normalised by `charging_current_sign`, and `K60Battmgr.h:52` records **+1 = wire charging positive**.
+While charging both sides should be positive with the same sign; **a mismatched sign direction is an outright FAIL** (it exposes a wrong sign constant earlier than an out-of-range value would).
 
-### 3.4 命中次数
+### 3.4 Number of hits
 
-- **≥3 对有效样本**（三次 boot，或一次 boot 内三次插拔翻转状态）。
-- 任一对四条全在阈值内才算一对；30 min 内凑不满 3 对 → 判 **INVALID(样本不足)**，不判 FAIL。
-- 任一对超阈值 → 该对作废并记一行越界明细；连续 3 对同向越界（例如电压恒低 200 mV）→ **FAIL(systematic)**。
+- **≥3 valid sample pairs** (three boots, or three plug/unplug cycles flipping the state within one boot).
+- A pair counts only if all four items are inside the thresholds; fewer than 3 pairs within 30 min → **INVALID(insufficient samples)**, not FAIL.
+- Any pair over a threshold → that pair is void and one line of out-of-range detail is recorded; 3 consecutive pairs out of range in the same direction (for example voltage consistently 200 mV low) → **FAIL(systematic)**.
 
-### 3.5 失败形态
+### 3.5 Failure shapes
 
-| 现象 | 判定 | 处理 |
+| Symptom | Verdict | Action |
 | --- | --- | --- |
-| 只有 1–2 对 | INVALID | 补样本 |
-| 充电状态在窗口内翻转 | 该对作废 | 选稳态窗口重取 |
-| 电压差 >60 mV 且两侧电流 ≈0 | 该对作废 | 空载/刚插拔，等 30 s 重取 |
-| 容量差 >3 pp 且温度差 <1 °C | 该对作废 | 采样不同步（充电中 SOC 会爬），重取；持续则 FAIL |
-| 充电时两侧电流符号相反 | **FAIL** | `charging_current_sign` 常量或 ADSP 极性错 |
-| 温度差 >3 °C 但 `\|ΔI\| < 100 mA` | 该对作废 | 低电流下温升判据不成立 |
+| only 1–2 pairs | INVALID | add samples |
+| charging state flips inside the window | the pair is void | pick a steady-state window and re-take |
+| voltage difference >60 mV with current ≈0 on both sides | the pair is void | no load / just plugged in, wait 30 s and re-take |
+| capacity difference >3 pp with temperature difference <1 °C | the pair is void | sampling is not synchronised (SOC climbs while charging), re-take; if it persists, FAIL |
+| current signs opposite while charging | **FAIL** | the `charging_current_sign` constant or the ADSP polarity is wrong |
+| temperature difference >3 °C but `\|ΔI\| < 100 mA` | the pair is void | at low current the temperature-rise criterion does not hold |
 
-## 4. 判定与证据归档
+## 4. Verdicts and evidence archiving
 
-- **PASS** = C1 ∧ C2 ∧ C3 全部成立；**FAIL** = 任一出现系统性/符号失败；**INVALID** = 前置缺失或样本不足。
+- **PASS** = C1 ∧ C2 ∧ C3 all hold; **FAIL** = a systematic/sign failure on any of them; **INVALID** = missing precondition or insufficient samples.
 
-**判据可执行化**：C1–C3 由 `scripts/judge-battery.py` 判定。输入一份
-`console.log`（或整个 usblog 目录，自动找 `console.log`），每条判据单独一行
-`C1 订阅成立 : PASS (命中 1 次, 证据 :3, :4)`，末行固定
-`TOTAL: n PASS / n FAIL / n INVALID`（没有 TOTAL 行等于没跑过）。
+**Making the criteria executable**: C1–C3 are judged by `scripts/judge-battery.py`. Input is one
+`console.log` (or a whole usblog directory, it finds `console.log` itself); each criterion gets its own line
+`C1 订阅成立 : PASS (命中 1 次, 证据 :3, :4)`, and the last line is always
+`TOTAL: n PASS / n FAIL / n INVALID` (no TOTAL line means it never ran).
 
 ```
 python3 scripts/judge-battery.py --log E:/k60-work/evidence/usblog-20261116-xxxxxx
@@ -211,36 +212,36 @@ python3 scripts/judge-battery.py --log <usblog-dir> --android dmesg-android.txt 
     --window-start 6380 --window-end 6420
 ```
 
-**顺序不可颠倒**：C3 只在 C1/C2 都 PASS 时才评估，否则 `INVALID` 并写明
-「先判有没有，再判差多少」——对着一条从未订阅成功的日志算差值，会得到一组
-自信的、凭空来的数字。C3 通过时除了 PASS 还打一行最大实测差值
-（`|ΔV|/±60mV、|ΔSOC|/±3pp、|ΔT|/±3C、|ΔI|/±150mA`），失败时每个越界对给出
-`:行号 ΔV=…mV/±60mV` 形状的明细；没有两侧同时 ≥100 mA 的窗口时明确写「|ΔI| 未比」。
-`--android` 两种输入按内容自动识别（§3.1 的转写 TSV 与 Android dmesg）。
+**The order cannot be inverted**: C3 is only evaluated when C1/C2 both PASS; otherwise `INVALID`, stating plainly
+"first judge whether there is anything, then judge how far off it is" — computing deltas against a log that never subscribed successfully
+yields a confident set of numbers pulled from thin air. When C3 passes it prints, besides PASS, one line with the largest measured deviations
+(`|ΔV|/±60mV、|ΔSOC|/±3pp、|ΔT|/±3C、|ΔI|/±150mA`), and on failure it gives, for each out-of-range pair, detail of the shape
+`:行号 ΔV=…mV/±60mV`; when there is no window where both sides are ≥100 mA it states "|ΔI| not compared" explicitly.
+`--android` recognises both input kinds by content (the transcribed TSV of §3.1 and the Android dmesg).
 
-自测 `python3 scripts/tests/test-judge-battery.py`（20 例：lease 未发布的 INVALID、
-`subscribed=0` 的 FAIL、只有首帧不判失败、电压越界、`temp=0.00C` 视为未就绪、
-`subscription-ack=0/0` 与 `2/24` 两种常量形态、C3 四种结局、C3 被 C1 拦住、
-dmesg 通道 PASS 与供电不一致 FAIL、两侧都有稳态负载时才比电流）。两个离线限制写在
-脚本 docstring 里：IOLog 行没有时间戳，所以 C1 的 ≤10 s 窗口只能按行序判；
-C3 的配对时刻只能靠 `--window-start/--window-end` 圈定。
-- 最小证据集：① 一份完整 usblog（含 handoff 行、channel up 行、全部 sample 行）；② Android 侧命令原文 + 时间戳；③ 下表填好的对照表。
+Self-test `python3 scripts/tests/test-judge-battery.py` (20 cases: INVALID when the lease was not published,
+FAIL for `subscribed=0`, the first frame alone not judged a failure, voltage out of range, `temp=0.00C` treated as not ready,
+the two constant shapes `subscription-ack=0/0` and `2/24`, the four C3 outcomes, C3 blocked by C1,
+the dmesg channel PASS and the supply-mismatch FAIL, current compared only when both sides carry a steady-state load). Two offline limits
+are written in the script docstring: IOLog lines carry no timestamp, so C1's ≤10 s window can only be judged by line order;
+C3's pairing instants can only be delimited by `--window-start/--window-end`.
+- Minimum evidence set: ① one complete usblog (including the handoff line, the channel-up line and all sample lines); ② the verbatim Android-side commands plus timestamps; ③ the comparison table below, filled in.
 
-grep 模板：
+grep template:
 
 ```
 grep -nE 'K60Handoff: published authenticated|K60ADSP owner stage=|K60Battery: actual PMIC_RTR_ADSP_APPS|K60Battery: .* sample=|K60Battery: (blocked|no publication|physical transport|GLINK epoch|hardware sample|measured battery|source setup|captured board config)' usblog-*.txt
 ```
 
-对照表模板：
+Comparison table template:
 
-| # | 时刻（两侧） | XNU V/mV I/mA SOC/% T/°C charging | Android V/mV I/mA level/% T/°C status | ΔV/ΔI/ΔSOC/ΔT | 判定 |
+| # | time (both sides) | XNU V/mV I/mA SOC/% T/°C charging | Android V/mV I/mA level/% T/°C status | ΔV/ΔI/ΔSOC/ΔT | verdict |
 | --- | --- | --- | --- | --- | --- |
 | 1 | | | | | |
 
-## 5. 阈值与前置的入档说明
+## 5. Note on how the thresholds and preconditions were recorded
 
-- 阈值来自 Lead 2026-11-15 23:27 的收口（电压 ±60 mV / 电流 ±150 mA 且仅 `|I| ≥ 100 mA` / 容量 ±3 pp /
-  温度 ±3 °C / 两侧采样间隔 ≤10 s 且充电状态一致），本文件原样收录；改动需同步 reply md 并在 commit message 写明。
-- C1 的 `(1,16)` 来自 `docs/research/charger/06-SUBSCRIPTION-CONSTANT.md` §0（ADSP handler `0x60155910` 逐指令）。
-- ⑧ 的 device 段仍为 `done=false`；本文件只是判据，不改变 `EIGHT-STEPS.toml` 的状态。
+- The thresholds come from the Lead's final call of 2026-11-15 23:27 (voltage ±60 mV / current ±150 mA and only `|I| ≥ 100 mA` / capacity ±3 pp /
+  temperature ±3 °C / sampling interval ≤10 s on both sides with a matching charging state); this document records them as-is. Changing them requires updating the reply md and saying so in the commit message.
+- C1's `(1,16)` comes from `docs/research/charger/06-SUBSCRIPTION-CONSTANT.md` §0 (the ADSP handler `0x60155910`, instruction by instruction).
+- The device stage of ⑧ is still `done=false`; this document is only the criteria and does not change the state in `EIGHT-STEPS.toml`.

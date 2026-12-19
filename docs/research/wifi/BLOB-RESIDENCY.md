@@ -1,334 +1,331 @@
-# WiFi 固件 blob 的 residency：11.19 MB `__TEXT,__const` 会不会撞上任何装载边界
+# Residency of the WiFi firmware blob: will 11.19 MB in `__TEXT,__const` hit any load boundary
 
-状态：静态判定。没有构建、没有上机。本文回答任务 G 的一个问题：
+Status: static verdict. No build, no on-device run. This document answers one question from task G:
 
-> `__TEXT,__const` 里 11.19 MB 的 PWF2 固件，会不会让内核的 `__TEXT` 段在
-> DarwinBoot 的段加载路径上触发某种边界（段大小、对齐、还是 kernelcache 的
-> `__TEXT` 上限）？
+> Will the 11.19 MB PWF2 firmware inside `__TEXT,__const` make the kernel's `__TEXT` segment
+> trip some boundary on DarwinBoot's segment load path (segment size, alignment, or the kernelcache's
+> `__TEXT` ceiling)?
 
-结论先行（§0）：**这条路径上的每一个硬边界都被实测值绕开了，余量最小的
-一项（117 MB 镜像 vs `ReadFile` 的 128 MB）也有 1.14×。** 本文不下
-「所以不是体积死因」的结论——那是 C1/C2 上机判据
-（[BOOT-DEATH-BISECT.md](BOOT-DEATH-BISECT.md) §7）的事——只把
-「哪里可能有边界、边界在哪、离边界多远」钉到 文件:行。§10 记 E 格（`z0`）
-的上机判决（silent）与它为 §7 各口子带来的格位更新。
+Conclusions first (§0): **every hard boundary on this path is cleared by the measured values with room to spare, and the
+tightest one (a 117 MB image vs `ReadFile`'s 128 MB) still has 1.14×.** This document does not conclude
+"so size is not the cause of death" — that is the job of the on-device criteria C1/C2
+([BOOT-DEATH-BISECT.md](BOOT-DEATH-BISECT.md) §7) — it only pins "where a boundary could be, where it is, how far away
+it is" to file:line. §10 records the on-device verdict for cell E (`z0`) (silent) and the cell updates it brings to the openings in §7.
 
-## 0. 结论先行
+## 0. Conclusions first
 
-| # | 候选边界 | 实测值 | 上限 | 余量 | 判定 |
+| # | Candidate boundary | Measured value | Ceiling | Headroom | Verdict |
 |---|---|---|---|---|---|
-| 0.1 | 单段大小 vs `WINDOW_SIZE`（256 MB） | `__TEXT` vmsize **12,992,512** | 268,435,456 | 20.7× | 不触发（[DarwinBoot.c:168](../../../drivers/DarwinBoot22/DarwinBootPkg/Driver/DarwinBoot.c)） |
-| 0.2 | 内核 VA 跨度 vs `WINDOW_SIZE - 2 MB`（254 MB） | **129,642,496**（z0/mhi5） | 253,388,800 | 1.96× | 不触发（DarwinBoot.c:196） |
-| 0.3 | 内核镜像文件 vs `ReadFile` 的 `SIZE_128MB` | **117,305,344**（z0/mhi5） | 134,217,728 | 1.14× | 不触发（DarwinBoot.c:558） |
-| 0.4 | `MAX_SEGMENTS` 64 | 15（vmsize≠0） | 64 | 4.3× | 不触发（DarwinBoot.c:160） |
-| 0.5 | VA 段间重叠 | prelink 段在低地址，不与 `__TEXT` 相交 | 无重叠 | — | 不触发（DarwinBoot.c:190-191） |
-| 0.6 | XNU 侧 `__TEXT` 大小上限常量 | grep 全树 0 命中 | 不存在 | — | 不存在（§5） |
-| 0.7 | 页/16 KB 对齐 | 两内核 `__TEXT` vmaddr 同为 0xfffffff007004000 | 页对齐 | — | 不变（§2） |
+| 0.1 | single segment size vs `WINDOW_SIZE` (256 MB) | `__TEXT` vmsize **12,992,512** | 268,435,456 | 20.7× | not triggered ([DarwinBoot.c:168](../../../drivers/DarwinBoot22/DarwinBootPkg/Driver/DarwinBoot.c)) |
+| 0.2 | kernel VA span vs `WINDOW_SIZE - 2 MB` (254 MB) | **129,642,496** (z0/mhi5) | 253,388,800 | 1.96× | not triggered (DarwinBoot.c:196) |
+| 0.3 | kernel image file vs `ReadFile`'s `SIZE_128MB` | **117,305,344** (z0/mhi5) | 134,217,728 | 1.14× | not triggered (DarwinBoot.c:558) |
+| 0.4 | `MAX_SEGMENTS` 64 | 15 (vmsize≠0) | 64 | 4.3× | not triggered (DarwinBoot.c:160) |
+| 0.5 | VA segment overlap | prelink segments sit low, do not intersect `__TEXT` | no overlap | — | not triggered (DarwinBoot.c:190-191) |
+| 0.6 | an XNU-side `__TEXT` size ceiling constant | whole-tree grep, 0 hits | does not exist | — | does not exist (§5) |
+| 0.7 | page / 16 KB alignment | both kernels' `__TEXT` vmaddr is 0xfffffff007004000 | page aligned | — | unchanged (§2) |
 
-真正的存量差异只有一条（§2）：固件把 `__TEXT` 从 1.64 MiB 撑到 12.39 MiB；
-105 MB alive 家族的体积来自 `__DATA` 52.9 MB，`__TEXT` 与 baseline 相同。
-「边界触发」假说在这条路径上没有落脚点；§7 列出仍然开着的三个口子。
+The only real difference in what is resident is one line (§2): the firmware stretches `__TEXT` from 1.64 MiB to 12.39 MiB;
+the size of the 105 MB alive family comes from `__DATA` at 52.9 MB, and its `__TEXT` equals the baseline's.
+The "boundary triggered" hypothesis has no foothold on this path; §7 lists the three openings that are still there.
 
-口径提醒：`__TEXT` = 12,992,512 的死格（mhi3/mhi4/z0）都带同一个 blob，
-`__TEXT` = 1,720,320 的活格都不带；但 66 MB + blob 这一档（C 格）至今没飞，
-所以「`__TEXT` 驻留跟着死亡走」是**首要嫌疑，不是定论**（§2 末、§10.3）。
+Framing reminder: every dead cell with `__TEXT` = 12,992,512 (mhi3/mhi4/z0) carries the same blob,
+and every live cell with `__TEXT` = 1,720,320 carries none; but the 66 MB + blob tier (cell C) has not flown yet,
+so "`__TEXT` residency follows death" is **the leading suspect, not a settled conclusion** (end of §2, §10.3).
 
-### 0.1 各判断的推翻条件
+### 0.1 What would overturn each judgement
 
-每条判断都能被一行实测推翻；写在这里是为了让下一个人知道该看什么。
+Every judgement can be overturned by one measurement; it is written here so the next person knows what to look at.
 
-- **0.1 被推翻**：出现 `__TEXT` vmsize > 256 MB 的内核仍过 `ParseKernel`；或本内核实测
-  `__TEXT` vmsize ≠ 12,992,512。
-- **0.2 被推翻**：实测 span > 253,388,800 的内核能过 :196；或 z0/mhi5 span ≠ 129,642,496。
-- **0.3 被推翻**：内核镜像文件 > 134,217,728 字节仍被 `ReadFile` 接受；或 z0/mhi5
-  镜像 ≠ 117,305,344（余量 16,912,384 B，本文余量最小的一项）。
-- **0.4 被推翻**：vmsize≠0 的段数 ≥ 64 的内核被接受。
-- **0.6 被推翻**：在 xnu-work 找到任何以 `__TEXT` 大小（而不是页对齐）为输入的断言或
-  上限——grep 之外还要读 `pmap_bootstrap` 与 KTRR 相关代码。
-- **「边界假说」整体**：不需要额外推翻——§0 已逐条证伪；仍然活着的是 §7.1 的 pool
-  通道（是「量」的问题，不是「边界」）。
+- **0.1 overturned**: a kernel with `__TEXT` vmsize > 256 MB still passes `ParseKernel`; or this kernel measures
+  `__TEXT` vmsize ≠ 12,992,512.
+- **0.2 overturned**: a kernel measuring span > 253,388,800 passes :196; or z0/mhi5 span ≠ 129,642,496.
+- **0.3 overturned**: a kernel image file > 134,217,728 bytes is still accepted by `ReadFile`; or z0/mhi5
+  image ≠ 117,305,344 (16,912,384 B of headroom, the tightest item in this document).
+- **0.4 overturned**: a kernel with ≥ 64 segments of vmsize≠0 is accepted.
+- **0.6 overturned**: anything in xnu-work found whose input is the `__TEXT` size (rather than page alignment) as an assertion or
+  ceiling — beyond grep, read `pmap_bootstrap` and the KTRR-related code.
+- **The "boundary hypothesis" as a whole**: needs no extra overturning — §0 has already falsified it item by item; what stays alive is the pool
+  channel of §7.1 (a question of "quantity", not "boundary").
 
-## 1. 固件怎么进的 `__const`
+## 1. How the firmware got into `__const`
 
-- 构建期：`/opt/k60/trees/k60build/wifi/native-mhiboot/PongWifiFirmware.s`（215 B）
-  以 `.incbin` 把 `PongWifiFirmware.bin`（11,189,974 B）放进
-  `.section __TEXT,__const`，符号 `_pong_wifi_firmware` / `_pong_wifi_firmware_end`。
-- 链接期：`patches/wifi/0010` 用 `-Wl,-force_load` 把整个归档拉进内核
-  （wifi 版双 hunk：`KERNEL_EXTRA_ARCHIVES` 与 `PLATFORM_ARCHIVES` 都加；
-  main 版只有前者——mondrian 走 `PLATFORM_ARCHIVES`，见
-  [WIFI-REBUILD-CHECKLIST.md](../../plans/WIFI-REBUILD-CHECKLIST.md) §3 硬差异 ①）。
-- 运行期解析在 k60-wifi 树 `drivers/PongWifi/PongWifiPlatform.cpp:554-556`：
-  `memcmp(...,"PWF2",4)` → `memcpy(&count,...+4,4)` → 逐条
-  `pong_wifi_firmware+8+i*40` 按 name 匹配，`off>total||len>total-off` 拒收。
+- Build time: `/opt/k60/trees/k60build/wifi/native-mhiboot/PongWifiFirmware.s` (215 B)
+  uses `.incbin` to place `PongWifiFirmware.bin` (11,189,974 B) into
+  `.section __TEXT,__const`, symbols `_pong_wifi_firmware` / `_pong_wifi_firmware_end`.
+- Link time: `patches/wifi/0010` uses `-Wl,-force_load` to pull the whole archive into the kernel
+  (the wifi version has two hunks, adding to both `KERNEL_EXTRA_ARCHIVES` and `PLATFORM_ARCHIVES`;
+  the main version only has the former — mondrian goes through `PLATFORM_ARCHIVES`, see
+  [WIFI-REBUILD-CHECKLIST.md](../../plans/WIFI-REBUILD-CHECKLIST.md) §3 hard difference ①).
+- Runtime parsing is in the k60-wifi tree at `drivers/PongWifi/PongWifiPlatform.cpp:554-556`:
+  `memcmp(...,"PWF2",4)` → `memcpy(&count,...+4,4)` → entry by entry
+  `pong_wifi_firmware+8+i*40` matched by name, rejecting on `off>total||len>total-off`.
 
-**PWF2 头与实际 payload 不一致（实测，mhi4 内核）**：头声明 `count=6`，
-但只有 entry[0] 非空（`amss.bin` offset 4096 bytes 5,470,128）；entry[1..5]
-全空。而 `__const` 里实际塞了 4 个真实固件（与
-`/mnt/e/k60-work/firmware/qca6490-wifi/` 逐字节相同）：
+**The PWF2 header does not match the actual payload (measured, mhi4 kernel)**: the header declares `count=6`,
+but only entry[0] is non-empty (`amss.bin` offset 4096 bytes 5,470,128); entry[1..5]
+are all empty. Yet `__const` actually holds 4 real firmware files (byte-identical to
+`/mnt/e/k60-work/firmware/qca6490-wifi/`):
 
-| 文件 | bytes | const 内偏移 |
+| File | bytes | offset within const |
 |---|---|---|
 | amss.bin | 5,470,128 | 581,632 |
 | amss20.bin | 5,296,128 | 6,053,888 |
 | m3.bin | 266,684 | 11,472,896 |
 | regdb.bin | 24,278 | 11,743,232 |
 
-四文件合计 11,057,218 B；PWF2 区总长 11,189,974 B。头只描述第一个文件
-意味着：运行期除了 `amss.bin`（以及 TCSR HW major==2 时改名的
-`amss20.bin`，PongWifiPlatform.cpp:553）之外，`m3.bin` / `regdb.bin`
-用头里的空 entry **取不到**。这对「死亡在加载前」的题目没有影响
-（解析只发生在 worker 内、console gate 之后），但它独立说明这份 blob
-的打包脚本与解析器失配——修打包或修解析都不影响本文的 residency 判断。
+The four files total 11,057,218 B; the PWF2 region is 11,189,974 B long. The header describing only the first file
+means that at runtime, apart from `amss.bin` (and `amss20.bin` renamed when TCSR HW major==2,
+PongWifiPlatform.cpp:553), `m3.bin` / `regdb.bin` **cannot be fetched** through the header's empty entries. That has no bearing on the question
+"death happens before loading" (parsing only happens inside the worker, after the console gate), but it independently shows this blob's
+packaging script and parser are mismatched — fixing the packaging or fixing the parser does not affect this document's residency verdict.
 
-## 2. 段级对照：唯一变大的是 `__TEXT`
+## 2. Segment-level comparison: the only thing that grew is `__TEXT`
 
-payload kernel = boot.img ramdisk 槽 `EFI/UniXNU/Payloads/kernel.macho`
-（mtype 提取）。18 个 `LC_SEGMENT_64`，其中 vmsize≠0 的 15 个参与装载。
+payload kernel = the boot.img ramdisk slot `EFI/UniXNU/Payloads/kernel.macho`
+(extracted by mtype). 18 `LC_SEGMENT_64`, of which the 15 with vmsize≠0 take part in loading.
 
-| 段 | baseline（thermal-20261114f，alive） | mhi4（0 字节） | 差 |
+| Segment | baseline (thermal-20261114f, alive) | mhi4 (0 bytes) | Delta |
 |---|---|---|---|
-| `__TEXT` vmaddr | 0xfffffff007004000 | 同 | — |
-| `__TEXT` vmsize | 1,720,320 | **12,992,512** | **+11,272,192（固件）** |
+| `__TEXT` vmaddr | 0xfffffff007004000 | same | — |
+| `__TEXT` vmsize | 1,720,320 | **12,992,512** | **+11,272,192 (firmware)** |
 | `__DATA_CONST` | 917,504 @0x…71a8000 | 933,888 @0x…7c68000 | +16,384 |
 | `__TEXT_EXEC` | 8,355,840 @0x…7288000 | 8,765,440 @0x…7d4c000 | +409,600 |
-| `__PRELINK_TEXT` | 7,421,952 @0x…4420000 | 同 | — |
-| `__PLK_TEXT_EXEC` | 22,757,376 @0x…4b34000 | 同 | — |
+| `__PRELINK_TEXT` | 7,421,952 @0x…4420000 | same | — |
+| `__PLK_TEXT_EXEC` | 22,757,376 @0x…4b34000 | same | — |
 | `__DATA` | 1,638,400 | 1,867,776 | +229,376 |
-| span（Base→End） | 66,285,568 | 78,327,808 | +12,042,240 |
+| span (Base→End) | 66,285,568 | 78,327,808 | +12,042,240 |
 
-关键对照（推翻「大的内核段」这个粗提法）：**105 MB alive 家族**
-（springboard-20261114c 105,480,192 B、gpu-20261114n 105,476,096 B、
-brightness-4 105,500,672 B）的 `__TEXT` vmsize 同样是 1,720,320——
-它们的体积全部来自 `__DATA` 52.9 MB。所以「内核大」从来不是变量，
-变量精确为「`__TEXT` 只读段 +11.27 MB」。
+The key comparison (which overturns the crude phrasing "a big kernel segment"): the **105 MB alive family**
+(springboard-20261114c 105,480,192 B, gpu-20261114n 105,476,096 B,
+brightness-4 105,500,672 B) has the same `__TEXT` vmsize of 1,720,320 —
+all of their size comes from `__DATA` at 52.9 MB. So "the kernel is big" was never the variable;
+the variable is precisely "the `__TEXT` read-only segment +11.27 MB".
 
-**但这不是定论**：支持「跟着死亡走」的死格只有 mhi3/mhi4/z0 三张，且三张是同一个
-blob 版式；66 MB + blob + `pong_wifi=0` 的 C 格从未上机。所以「`__TEXT` 驻留」是
-首要嫌疑：它与 blob、与 12.39 MiB 的只读段体积同时绑定，本文的静态扫描只证明
-「它不撞装载边界」，证明不了「它与死亡无关」——判决格是 `t2`（§10.3 第 2 条）。
+**But that is not a settled conclusion**: the dead cells supporting "follows death" are only mhi3/mhi4/z0, and all three use the same
+blob layout; the C cell of 66 MB + blob + `pong_wifi=0` has never flown. So "__TEXT residency" is the
+leading suspect: it is bound both to the blob and to the 12.39 MiB read-only segment size, and this document's static scan only proves
+"it hits no load boundary", not "it is unrelated to the death" — the deciding cell is `t2` (§10.3 item 2).
 
-对齐不变：`__TEXT` vmaddr 两边都是 0xfffffff007004000（内核基址 4 KB
-对齐，DarwinBoot.c:194 校验 `Base & EFI_PAGE_MASK`）；
-xnu-work `osfmk/arm64/arm_vm_init.c:2306` 的
-`assert(segDATACONSTB == segTEXTB + segSizeTEXT)` 在 mhi4 上仍成立
-（0x7004000 + 12,992,512 = 0x7c68000 = `__DATA_CONST` vmaddr）。
+Alignment unchanged: `__TEXT` vmaddr is 0xfffffff007004000 on both sides (kernel base 4 KB
+aligned, DarwinBoot.c:194 checks `Base & EFI_PAGE_MASK`);
+xnu-work `osfmk/arm64/arm_vm_init.c:2306`'s
+`assert(segDATACONSTB == segTEXTB + segSizeTEXT)` still holds on mhi4
+(0x7004000 + 12,992,512 = 0x7c68000 = `__DATA_CONST` vmaddr).
 
-## 3. DarwinBoot 路径上的四个硬检查，逐个对数
+## 3. The four hard checks on the DarwinBoot path, one by one against the numbers
 
-装载顺序（drivers/DarwinBoot22/DarwinBootPkg/Driver/DarwinBoot.c）：
-`ReadFile` 整块进 DXE pool（:558，上限 `SIZE_128MB`）→ `ParseKernel`（:561）
-→ 读 `.adt` 得 WindowSize（:568/:575/:580）→ `AllocateWindow`（:607）
-→ 段拷贝（:627-630）→ `FreePool(Image)`（:656）。
+Load order (drivers/DarwinBoot22/DarwinBootPkg/Driver/DarwinBoot.c):
+`ReadFile` pulls the whole thing into the DXE pool (:558, ceiling `SIZE_128MB`) → `ParseKernel` (:561)
+→ read `.adt` for WindowSize (:568/:575/:580) → `AllocateWindow` (:607)
+→ segment copy (:627-630) → `FreePool(Image)` (:656).
 
-1. **单段上限**（:168）：`Segment->Size > WINDOW_SIZE` 即 256 MB。
-   `__TEXT` 12.39 MB，余量 20.7×。固件再大 20 倍才够到这条线。
-2. **跨度上限**（:196）：`End - Base > WINDOW_SIZE - SIZE_2MB` 即 254 MB。
-   最大实测是 z0/mhi5 的 129.6 MB（mhi4 78.3 MB、105 MB 家族 117.6 MB），余量 1.96×。
-   注意这条检查量的是 **vmsize 和**，与文件大小无关。
-3. **镜像文件上限**（:558）：`SIZE_128MB`。最大实测是 z0/mhi5 的 117.3 MB
-   （mhi4 65.98 MB），余量 16.1 MiB = 1.14×——全文最窄的一条，仍远离上限。
-4. **段数**（:160）与**重叠**（:190-191）：15/64；两两重叠 0（§4 算术）。
+1. **Per-segment ceiling** (:168): `Segment->Size > WINDOW_SIZE`, i.e. 256 MB.
+   `__TEXT` is 12.39 MB, headroom 20.7×. The firmware would have to be 20 times bigger to reach that line.
+2. **Span ceiling** (:196): `End - Base > WINDOW_SIZE - SIZE_2MB`, i.e. 254 MB.
+   The largest measurement is z0/mhi5's 129.6 MB (mhi4 78.3 MB, the 105 MB family 117.6 MB), headroom 1.96×.
+   Note this check measures the **sum of vmsizes**, unrelated to the file size.
+3. **Image file ceiling** (:558): `SIZE_128MB`. The largest measurement is z0/mhi5's 117.3 MB
+   (mhi4 65.98 MB), headroom 16.1 MiB = 1.14× — the narrowest line in the document, still far from the ceiling.
+4. **Segment count** (:160) and **overlap** (:190-191): 15/64; zero pairwise overlaps (§4 arithmetic).
 
-`AllocateWindow`（:420-478）本身只看内存地图里最大的
-`EfiConventionalMemory` run 能不能容纳 WindowSize——它**不读内核段**。
-固件 blob 对它唯一的影响是 :619 的 `Used > WindowSize - BLOCK_SIZE`
-（Used = kernel span + args/tree/ramdisk/trustcache 的 16 KB 对齐和），
-对 4.5 GiB 窗口远不可及。这一步的真实失败模式是「NO WINDOW」
-（内存碎片），其定量模型与实测的分叉已在
-[BOOT-DEATH-BISECT.md](BOOT-DEATH-BISECT.md) §3.3 记录，本文不外推。
+`AllocateWindow` (:420-478) itself only looks at whether the largest
+`EfiConventionalMemory` run in the memory map can hold WindowSize — it **does not read the kernel segments**.
+The firmware blob's only influence on it is :619's `Used > WindowSize - BLOCK_SIZE`
+(Used = kernel span + the 16 KB-aligned sum of args/tree/ramdisk/trustcache), which is far out of reach for a 4.5 GiB window.
+The real failure mode of this step is "NO WINDOW" (memory fragmentation); the divergence between its quantitative model and measurement is recorded in
+[BOOT-DEATH-BISECT.md](BOOT-DEATH-BISECT.md) §3.3, and this document does not extrapolate it.
 
-## 4. VA 布局：`__TEXT` 长大不碰任何人
+## 4. VA layout: a grown `__TEXT` touches nobody
 
-新 kcgen 的 vmaddr 顺序见 xnu-work
-`osfmk/arm64/arm_vm_init.c:165-181` 的注释
-（`__PRELINK_TEXT → __PLK_DATA_CONST → __PLK_TEXT_EXEC → __TEXT → …`）。
-实测两内核：
+The vmaddr order of the new kcgen is in xnu-work
+`osfmk/arm64/arm_vm_init.c:165-181`'s comment
+(`__PRELINK_TEXT → __PLK_DATA_CONST → __PLK_TEXT_EXEC → __TEXT → …`).
+Measured, both kernels:
 
-- `__PRELINK_TEXT` 恒 0xfffffff004420000、`__PLK_TEXT_EXEC` 恒
-  0xfffffff004b34000——**两者都在 `__TEXT` 之下的低地址**（0x…4xxxxxxx < 0x…7004000）。
-- `__TEXT` 从 0x…7004000 起向高地址长：baseline 末端 0x…71a8000，
-  wifi 末端 0x…7c68000。向高地址方向的邻居是 `__DATA_CONST`（紧邻断言 §2），
-  不是 prelink 段。
-- 算术验证：0xfffffff007004000 + 12,992,512 = 0xfffffff007c68000（=
-  `__DATA_CONST` vmaddr）；与低地址 prelink 段永无交叠，:190-191 的
-  两两重叠检查通过。
+- `__PRELINK_TEXT` is always 0xfffffff004420000, `__PLK_TEXT_EXEC` always
+  0xfffffff004b34000 — **both sit at low addresses below `__TEXT`** (0x…4xxxxxxx < 0x…7004000).
+- `__TEXT` grows from 0x…7004000 toward higher addresses: baseline ends at 0x…71a8000,
+  wifi ends at 0x…7c68000. The neighbour toward higher addresses is `__DATA_CONST` (the adjacency assertion, §2),
+  not a prelink segment.
+- Arithmetic check: 0xfffffff007004000 + 12,992,512 = 0xfffffff007c68000 (=
+  `__DATA_CONST` vmaddr); it can never overlap the low prelink segments, so the
+  pairwise overlap check at :190-191 passes.
 
-## 5. XNU 侧没有 `__TEXT` 大小上限常量
+## 5. There is no `__TEXT` size ceiling constant on the XNU side
 
-`grep -rn 'KERNEL_TEXT_MAX\|kPrelinkTextMax\|MAX_KERNEL_TEXT'` 在
-xnu-work 的 osfmk/pexpert/libsa/bsd 全树 **0 命中**。`arm_vm_init.c` 对
-`__TEXT` 只做三件事：取段基（:2087 `getsegdatafromheader("__TEXT",
-&segSizeTEXT)`）、设只读页表（:1415 `arm_vm_page_granular_RNX`，带
-`ARM64_GRANULE_ALLOW_BLOCK | ARM64_GRANULE_ALLOW_HINT`）、断言
-`__DATA_CONST` 紧邻（:2306）。没有大小断言；KTRR 锁的是
-`__PRELINK_TEXT` 到 `__LAST`（注释 :165-181），与固件落在 `__TEXT`
-还是别处无关。
+`grep -rn 'KERNEL_TEXT_MAX\|kPrelinkTextMax\|MAX_KERNEL_TEXT'` across
+xnu-work's whole osfmk/pexpert/libsa/bsd tree gives **0 hits**. `arm_vm_init.c` does only three things with
+`__TEXT`: take the segment base (:2087 `getsegdatafromheader("__TEXT",
+&segSizeTEXT)`), set up read-only page tables (:1415 `arm_vm_page_granular_RNX`, with
+`ARM64_GRANULE_ALLOW_BLOCK | ARM64_GRANULE_ALLOW_HINT`), and assert that
+`__DATA_CONST` is adjacent (:2306). No size assertion; KTRR locks
+`__PRELINK_TEXT` through `__LAST` (comment :165-181), which has nothing to do with whether the firmware lands in `__TEXT`
+or elsewhere.
 
-## 6. 判别矩阵：下一张镜像能推翻哪一条
+## 6. Discrimination matrix: which line the next image can overturn
 
-本文的回答是「这条路径上没有边界」，但「没有边界」不等于「体积无关」——§7.1 的
-pool 通道仍然存在。要把两者分开靠五格对照；这里只列格子与每格能推翻什么，不排期。
-E 格已飞（2026-11-15，verdict = silent），判决见 §10；其余四格仍未飞。
+This document's answer is "there is no boundary on this path", but "no boundary" does not mean "size is irrelevant" — the pool
+channel of §7.1 still exists. Separating the two takes five control cells; only the cells and what each can overturn are listed here, with no schedule.
+Cell E has flown (2026-11-15, verdict = silent), the verdict is in §10; the other four cells have not flown.
 
-| 格子 | 内核 | `__TEXT` | blob | `pong_wifi` | 上机记录 | 该格能推翻什么 |
+| Cell | Kernel | `__TEXT` | blob | `pong_wifi` | On-device record | What this cell can overturn |
 |---|---|---|---|---|---|---|
-| A | 54.2 MB stock（thermal / bt / …） | 1.64 MiB | 无 | 0 | 已飞，**alive** | 基线 |
-| B | 54.8 MB tiny（`t0c` / `t1c`） | 1.82 MiB | 4×23 B 占位 | 0 / 1 | **从未飞** | `t1c` alive ⇒ 驱动存在 + `pong_wifi=1` 本身无害，死因需要真 blob 或与之同步变化的东西 |
-| C | 66 MB（`a2`，trial 级，**没有**正式重出） | 12.39 MiB | 11.19 MB | 0 | **从未飞** | C alive ⇒ blob、`__TEXT` 体积、65.9 MB 镜像三者同时被洗清（与 mhi4 只剩 `pong_wifi` 之差） |
-| D | 117 MB（`mhi5`） | 12.39 MiB | 11.19 MB | 1 | **从未飞** | 主要探 `ReadFile` 的 128 MB 上限与 span，与 blob 边界问题无关 |
-| E | 117 MB（`z0`，正式镜像，与 `mhi5` 只差 `pong_wifi`） | 12.39 MiB | 11.19 MB | 0 | **已飞，silent（0 B，`usblog-20261115-135859`；§10）** | 驱动 vs blob：E 静默而 105 MB 家族 alive ⇒ blob 被钉住、驱动被洗清；E alive ⇒ 驱动有罪 |
+| A | 54.2 MB stock (thermal / bt / …) | 1.64 MiB | none | 0 | flown, **alive** | baseline |
+| B | 54.8 MB tiny (`t0c` / `t1c`) | 1.82 MiB | 4×23 B placeholder | 0 / 1 | **never flown** | `t1c` alive ⇒ the driver can be present and `pong_wifi=1` is harmless in itself, so the cause of death needs the real blob or something changing in step with it |
+| C | 66 MB (`a2`, trial grade, **no** formal rebuild) | 12.39 MiB | 11.19 MB | 0 | **never flown** | C alive ⇒ blob, `__TEXT` size and the 65.9 MB image are all cleared at once (what is left against mhi4 is only `pong_wifi`) |
+| D | 117 MB (`mhi5`) | 12.39 MiB | 11.19 MB | 1 | **never flown** | mainly probes `ReadFile`'s 128 MB ceiling and the span, unrelated to a blob boundary problem |
+| E | 117 MB (`z0`, formal image, differs from `mhi5` only in `pong_wifi`) | 12.39 MiB | 11.19 MB | 0 | **flown, silent (0 B, `usblog-20261115-135859`; §10)** | driver vs blob: E silent while the 105 MB family is alive ⇒ the blob is pinned down, the driver is cleared; E alive ⇒ the driver is guilty |
 
-读法：C 是「体积」那一问的判决格（66 MB + blob + `pong_wifi=0`）——C 静默 ⇒
-体积方向仍活（但边界已排除，只剩 §7.1）；C 出声 ⇒ 本文问题被实际否决，死因回到
-驱动运行路径。**C 至今没有正式镜像**：`a2` 是 trial 级（P-201，manifest 无 series
-键），而正式重出的 `z0` 实测不是 66 MB——它 117,305,344 B，与 `mhi5` 同尺寸、只把
-`pong_wifi` 关掉（§9 的实测表）。所以 E 顶替不了 C：**E 静默只证明「blob（连同它
-所在的 117 MB 版式）与 105 MB alive 家族的差是致命的」，证明不了 65.9 MB 这一档**；
-同理 E alive 也不能替 C 洗清体积，它洗清的是驱动。
+How to read it: C is the deciding cell for the "size" question (66 MB + blob + `pong_wifi=0`) — C silent ⇒
+the size direction stays alive (but the boundary has been ruled out, leaving only §7.1); C loud ⇒ this document's question is effectively
+rejected and the cause of death goes back to the driver's runtime path. **C has never had a formal image**: `a2` is trial grade (P-201, manifest has no series
+key), while the formally rebuilt `z0` measures not 66 MB — it is 117,305,344 B, the same size as `mhi5`, with only
+`pong_wifi` turned off (§9's measurement table). So E cannot stand in for C: **E silent only proves "the blob (together with the
+117 MB layout it sits in) differs fatally from the 105 MB alive family", and proves nothing about the 65.9 MB tier**;
+by the same token E alive could not clear size for C either, it clears the driver.
 
-B 是 C 的对照格：B 出声而 C 静默 ⇒ 11.19 MB blob 被钉成唯一变量；B 也静默 ⇒
-死因不需要 blob。E 是「驱动 vs blob」的对照格（与 `mhi5` 只差 46 字节 / 8 处构建
-时间戳，见 k60-wifi `docs/research/wifi/BOOT-DEATH-SUSPECT.md` §3b）：**已飞，
-verdict = silent**（§10）。按这条读法，驱动这一支被洗清（§10.2：`pong_wifi=0` 时
-worker 根本没启动），blob / 117 MB 版式这一支被钉住但没被证明——它的推翻条件写在
-§10.3，判决格是 `t2`。
+B is C's control cell: B loud and C silent ⇒ the 11.19 MB blob is pinned as the only variable; B silent too ⇒
+the cause of death does not need the blob. E is the "driver vs blob" control cell (differs from `mhi5` by only 46 bytes / 8 build
+timestamps, see k60-wifi `docs/research/wifi/BOOT-DEATH-SUSPECT.md` §3b): **flown,
+verdict = silent** (§10). By that reading, the driver branch is cleared (§10.2: with `pong_wifi=0` the
+worker never starts), and the blob / 117 MB layout branch is pinned but not proven — its overturning conditions are written in
+§10.3, the deciding cell being `t2`.
 
-## 7. 仍然开着的口子（本文不关闭它们）
+## 7. The openings that are still open (this document does not close them)
 
-`z0` 上机后各口子的格位变化见 §10.4；本节保留静态判定时的原样。
+The cell changes for each opening after `z0` flew are in §10.4; this section keeps the static-verdict text as it was.
 
-1. **DXE pool 碎片化**（:558 → :607 的顺序）：65.9 MB（C 格）或 117.3 MB（E 格）
-   整块 `AllocatePool` 之后才申请 4.5–4.75 GiB 连续窗口。blob 使 pool 占用多
-   11.27 MB，可能改变 `AllocateWindow` 看到的最大 run——E 格把这笔 pool 占用翻倍
-   （117 MB），它比 C 格更容易先撞上 pool 通道；读 E 的结果时要把这一点算进去。
-   这条只能靠上机的「NO WINDOW」行或 C1/C2 判据分辨，静态无解。
-2. **105 MB 家族的成功不能反证 65.9 MB 必成**：105 MB 在 `__DATA`
-   （可写、按需填零），65.9 MB 的超额在 `__TEXT`（整段只读映射，
-   页表路径 :1415 不同）。段属性不同，静态不能互相担保。
-3. **PWF2 头失配**（§1）说明 blob 打包链有第二个作者；在头与 payload
-   一致之前，任何「固件加载成功」的运行期判断都要先核对一致性。
+1. **DXE pool fragmentation** (:558 → :607 order): 65.9 MB (cell C) or 117.3 MB (cell E)
+   goes in as one `AllocatePool` block, and only then is a 4.5–4.75 GiB contiguous window requested. The blob makes the pool occupy
+   11.27 MB more, which may change the largest run `AllocateWindow` sees — cell E doubles that pool occupancy
+   (117 MB), so it is more likely to hit the pool channel first than cell C; read E's result with that in mind.
+   This can only be told apart by the on-device "NO WINDOW" line or by the C1/C2 criteria, statics cannot solve it.
+2. **The 105 MB family's success cannot prove 65.9 MB must succeed**: the 105 MB sits in `__DATA`
+   (writable, zero-filled on demand), the 65.9 MB excess sits in `__TEXT` (mapped read-only as a whole,
+   a different page-table path at :1415). The segment properties differ, statics cannot vouch for each other.
+3. **The PWF2 header mismatch** (§1) shows the blob packaging chain has a second author; until header and payload
+   agree, any runtime judgement of "firmware loaded successfully" has to check consistency first.
 
-## 8. 证据清单
+## 8. Evidence list
 
-| 事实 | 证据 |
+| Fact | Evidence |
 |---|---|
-| 段表逐段扫描（含 105 MB 家族） | `E:/k60-work/scratch/refmine/probe-segs.py`、`probe-seg.py`、`probe-allwifi.py`（46 张 boot.img 汇总） |
-| 窗口值逐镜像 | `probe-window3.py`：ADT 属性 `darwinboot-memory-size` 解码——thermal/springboard/gpu/base/touch=0x130000000（4.75 GiB）alive；brightness-4=0x120000000（4.5 GiB）alive；mhi3=0x130000000 死；mhi4/mhi5/z0=0x120000000（z0 已判 silent）；a2/t1/t1c=0x130000000 未飞 |
-| `z0` 判决 | `judge-z0.sh usblog-20261115-135859 --expect-arg pong_wifi=0` → `wifi-boot-judge: silent (console.log, 0 bytes on disk, capture.json declares 0) [exit 2]`；MSYS 与 WSL 两侧 `RC=2`；参数自检 manifest `["pong_wifi=0"]` + 镜像字节 `pong_wifi=0 x1` |
-| alive 归属（join image sha → evidence） | `probe-join2.py`：thermal adc796b6→usblog-20261115-003922（232,670 B）；springboard 3ada9562→003207；gpu ba783b74→212253；brightness e41eb797→013520（185,701 B）；a2/mhi5/z0/t1/t1c 全库零命中（从未上机） |
-| `__const` 内固件逐字节匹配 | `probe-const.py` / `probe-const2.py`：四文件与 `/mnt/e/k60-work/firmware/qca6490-wifi/` 相同；非零字节合计 7,030,971 |
-| DarwinBoot 检查 | drivers/DarwinBoot22/DarwinBootPkg/Driver/DarwinBoot.c:160,168,190-191,194-196,558,607,619 |
-| XNU 侧无上限 | xnu-work（`.cache/xnu-work`）grep `KERNEL_TEXT_MAX\|kPrelinkTextMax\|MAX_KERNEL_TEXT` = 0 命中 |
-| VA 布局注释 | xnu-work `osfmk/arm64/arm_vm_init.c:165-181`（顺序）、:2087（取段）、:1415（RNX）、:2306（紧邻断言） |
-| 解析器 | k60-wifi 树 drivers/PongWifi/PongWifiPlatform.cpp:553-556 |
-| PWF2 失配 | mhi4 kernel 文件偏移 589,824 处头（count=6，entry[0] amss.bin，1..5 全空）vs 四文件实测偏移（§1 表） |
+| segment-by-segment table scan (including the 105 MB family) | `E:/k60-work/scratch/refmine/probe-segs.py`, `probe-seg.py`, `probe-allwifi.py` (46 boot.img aggregated) |
+| window value per image | `probe-window3.py`: ADT property `darwinboot-memory-size` decoded — thermal/springboard/gpu/base/touch=0x130000000 (4.75 GiB) alive; brightness-4=0x120000000 (4.5 GiB) alive; mhi3=0x130000000 dead; mhi4/mhi5/z0=0x120000000 (z0 judged silent); a2/t1/t1c=0x130000000 not flown |
+| `z0` verdict | `judge-z0.sh usblog-20261115-135859 --expect-arg pong_wifi=0` → `wifi-boot-judge: silent (console.log, 0 bytes on disk, capture.json declares 0) [exit 2]`; `RC=2` on both MSYS and WSL; argument self-check manifest `["pong_wifi=0"]` + image bytes `pong_wifi=0 x1` |
+| alive attribution (join image sha → evidence) | `probe-join2.py`: thermal adc796b6→usblog-20261115-003922 (232,670 B); springboard 3ada9562→003207; gpu ba783b74→212253; brightness e41eb797→013520 (185,701 B); a2/mhi5/z0/t1/t1c zero hits across the whole library (never flown) |
+| firmware inside `__const` matched byte for byte | `probe-const.py` / `probe-const2.py`: all four files identical to `/mnt/e/k60-work/firmware/qca6490-wifi/`; non-zero bytes total 7,030,971 |
+| DarwinBoot checks | drivers/DarwinBoot22/DarwinBootPkg/Driver/DarwinBoot.c:160,168,190-191,194-196,558,607,619 |
+| no ceiling on the XNU side | xnu-work (`.cache/xnu-work`) grep `KERNEL_TEXT_MAX\|kPrelinkTextMax\|MAX_KERNEL_TEXT` = 0 hits |
+| VA layout comment | xnu-work `osfmk/arm64/arm_vm_init.c:165-181` (order), :2087 (segment fetch), :1415 (RNX), :2306 (adjacency assertion) |
+| parser | k60-wifi tree drivers/PongWifi/PongWifiPlatform.cpp:553-556 |
+| PWF2 mismatch | mhi4 kernel file offset 589,824 header (count=6, entry[0] amss.bin, 1..5 all empty) vs the four files' measured offsets (§1 table) |
 
-口径备注：本文所有「alive / 0 字节 / 未飞」都来自 evidence 采集目录与
-artifact `boot.json` 按 image sha256 的 join（`probe-join2.py`），与
-[BOOT-DEATH-BISECT.md](BOOT-DEATH-BISECT.md) §3 同源。
+Framing note: every "alive / 0 bytes / not flown" in this document comes from joining evidence capture directories with
+artefact `boot.json` on image sha256 (`probe-join2.py`), the same source as
+[BOOT-DEATH-BISECT.md](BOOT-DEATH-BISECT.md) §3.
 
-ADT 口径（2026-11-15 起）：main `3ea8d71` 把 identity seed 接进板级契约——
-`board.toml [payload."adt"]` 增 `unique_chip_id = "required"`，`build-strict.sh`
-把 `UNIXNU_UNIQUE_CHIP_ID` 转发给 build payload，新构建的 ADT 会带
-`/chosen/unique-chip-id`。上表窗口值全部来自 3ea8d71 **之前**的镜像（它们的 ADT
-sha 只在那批镜像内可比）；`t2` 及以后的窗口必须逐镜像重解，不能沿用上表，也不能
-拿旧 ADT sha 当新镜像的属性清单。
+ADT framing (from 2026-11-15): main `3ea8d71` wired the identity seed into the board contract —
+`board.toml [payload."adt"]` adds `unique_chip_id = "required"`, `build-strict.sh`
+forwards `UNIXNU_UNIQUE_CHIP_ID` to the build payload, and newly built ADTs carry
+`/chosen/unique-chip-id`. All the window values in the table above come from images **before** 3ea8d71 (their ADT
+sha is only comparable within that batch of images); `t2` and later windows must be decoded per image, cannot reuse the table above, and old ADT shas
+cannot serve as the property list of a new image.
 
-## 9. 实测对照表（本节的数字都来自 `mtype` 解出的 payload kernel）
+## 9. Measurement comparison table (every number in this section comes from `mtype`-extracted payload kernels)
 
-`__TEXT` / `__DATA` 是段 vmsize，span 是 `Kernel.End - Kernel.Base`；`PWF2` 与
-`Pong MHI` 是内核镜像里出现的字符串次数（用来判断 blob 与 ath11k MHI 日志是否
-被链接进来），`pong_wifi` 取自同目录 `build-manifest.json` 的 `kernel_args_requested`。
+`__TEXT` / `__DATA` are segment vmsizes, span is `Kernel.End - Kernel.Base`; `PWF2` and
+`Pong MHI` are the number of occurrences of those strings in the kernel image (used to tell whether the blob and the ath11k MHI log
+were linked in), `pong_wifi` comes from `kernel_args_requested` in the `build-manifest.json` in the same directory.
 
-| 镜像 | kernel B | `__TEXT` | `__DATA` | span | PWF2 | Pong MHI | `pong_wifi` | 上机 |
+| Image | kernel B | `__TEXT` | `__DATA` | span | PWF2 | Pong MHI | `pong_wifi` | On device |
 |---|---|---|---|---|---|---|---|---|
-| thermal-20261114f | 54,173,696 | 1,720,320 | 1,638,400 | 66,285,568 | 0 | 0 | 0 | **alive**（232,670 B） |
-| springboard-20261114c | 105,480,192 | 1,720,320 | 52,920,320 | 117,600,256 | 0 | 0 | 0 | **alive**（220,944 B） |
-| gpu-20261114n | 105,476,096 | 1,720,320 | 52,920,320 | 117,583,872 | 0 | 0 | 0 | **alive**（262,275 B） |
-| brightness-4 | 105,500,672 | 1,720,320 | 52,920,320 | 117,616,640 | 0 | 0 | 0 | **alive**（185,701 B，4.5 GiB 窗口） |
-| wifi-20261116a2 | 65,978,368 | 12,992,512 | 1,867,776 | 78,327,808 | 2 | **0** | 0 | 从未飞（trial 级） |
-| wifi-20261116mhi4 | 65,978,368 | 12,992,512 | 1,867,776 | 78,327,808 | 2 | 11 | 1 | silent（0 B） |
-| wifi-20261116mhi3 | 65,978,368 | 12,992,512 | 1,867,776 | 78,327,808 | 2 | 11 | 1 | silent（0 B） |
-| wifi-20261115z0 | 117,305,344 | 12,992,512 | 53,149,696 | 129,642,496 | 2 | 11 | **0** | silent（0 B，`usblog-20261115-135859`；§10） |
-| wifi-20261116mhi5 | 117,305,344 | 12,992,512 | 53,149,696 | 129,642,496 | 2 | 11 | 1 | 从未飞 |
+| thermal-20261114f | 54,173,696 | 1,720,320 | 1,638,400 | 66,285,568 | 0 | 0 | 0 | **alive** (232,670 B) |
+| springboard-20261114c | 105,480,192 | 1,720,320 | 52,920,320 | 117,600,256 | 0 | 0 | 0 | **alive** (220,944 B) |
+| gpu-20261114n | 105,476,096 | 1,720,320 | 52,920,320 | 117,583,872 | 0 | 0 | 0 | **alive** (262,275 B) |
+| brightness-4 | 105,500,672 | 1,720,320 | 52,920,320 | 117,616,640 | 0 | 0 | 0 | **alive** (185,701 B, 4.5 GiB window) |
+| wifi-20261116a2 | 65,978,368 | 12,992,512 | 1,867,776 | 78,327,808 | 2 | **0** | 0 | never flown (trial grade) |
+| wifi-20261116mhi4 | 65,978,368 | 12,992,512 | 1,867,776 | 78,327,808 | 2 | 11 | 1 | silent (0 B) |
+| wifi-20261116mhi3 | 65,978,368 | 12,992,512 | 1,867,776 | 78,327,808 | 2 | 11 | 1 | silent (0 B) |
+| wifi-20261115z0 | 117,305,344 | 12,992,512 | 53,149,696 | 129,642,496 | 2 | 11 | **0** | silent (0 B, `usblog-20261115-135859`; §10) |
+| wifi-20261116mhi5 | 117,305,344 | 12,992,512 | 53,149,696 | 129,642,496 | 2 | 11 | 1 | never flown |
 
-三条从这张表直接读出来的结论（都不是「结论」，是可推翻的事实）：
+Three things read straight off this table (none of them a "conclusion", all overturnable facts):
 
-1. **`z0` 不是 66 MB 的 C 格**：它 117,305,344 B，`__DATA` 53,149,696 与 105 MB
-   alive 家族同量级，是 `mhi5` 的孪生（只差 `pong_wifi`）。§6 的 C 格（66 MB +
-   blob + `pong_wifi=0`）至今没有正式镜像，只有 trial 级的 `a2`。`z0` 已飞、
-   silent（§10），所以这一格回答的是「驱动 vs blob」，不是「体积」。
-2. **`a2` 与 `mhi4` 的唯一差别是 `pong_wifi`**：两者 kernel B、`__TEXT`、`__DATA`、
-   span 完全一致，`Pong MHI` 串数为 0 与 11（a2 没链 ath11k MHI 日志，mhi4 链了）。
-   但 `a2` 是 P-201 的 trial 级——它的 manifest 没有 `series` 键，身份不可复核。
-3. **105 MB alive 家族的 `__TEXT` 与 54 MB 基线完全相同（1,720,320 B）**，体积全部
-   来自 `__DATA`；wifi 家族的 `__TEXT` 是 12,992,512 B。所以「内核大」与「`__TEXT`
-   大」是两件互不蕴含的事，前者已被 alive 样本证明无害，后者才是 wifi 家族独有的。
+1. **`z0` is not the 66 MB C cell**: it is 117,305,344 B, with `__DATA` at 53,149,696 in the same league as the 105 MB
+   alive family; it is `mhi5`'s twin (differing only in `pong_wifi`). The C cell of §6 (66 MB +
+   blob + `pong_wifi=0`) has no formal image to this day, only the trial-grade `a2`. `z0` has flown and is
+   silent (§10), so this cell answers "driver vs blob", not "size".
+2. **The only difference between `a2` and `mhi4` is `pong_wifi`**: kernel B, `__TEXT`, `__DATA` and
+   span are completely identical, and the `Pong MHI` string counts are 0 and 11 (a2 did not link the ath11k MHI log, mhi4 did).
+   But `a2` is P-201 trial grade — its manifest has no `series` key, so its identity cannot be re-verified.
+3. **The 105 MB alive family's `__TEXT` is identical to the 54 MB baseline's (1,720,320 B)**, all its size
+   comes from `__DATA`; the wifi family's `__TEXT` is 12,992,512 B. So "the kernel is big" and "`__TEXT`
+   is big" are two things that do not imply each other; the former has been proven harmless by alive samples, the latter is what is unique to the wifi family.
 
-这张表的生成方式：`mtype -i <boot.img 的 ramdisk 卷> ::EFI/UniXNU/Payloads/kernel.macho`
-再按 `LC_SEGMENT_64` 解段；脚本 `E:/k60-work/scratch/refmine/probe-family.py`。
-## 10. `z0` 判决：117 MB 版式 + blob + `pong_wifi=0` 上机（2026-11-15）
+How this table was produced: `mtype -i <boot.img's ramdisk volume> ::EFI/UniXNU/Payloads/kernel.macho`
+then decode segments by `LC_SEGMENT_64`; script `E:/k60-work/scratch/refmine/probe-family.py`.
+## 10. `z0` verdict: 117 MB layout + blob + `pong_wifi=0` on device (2026-11-15)
 
-§6 的 E 格已经飞了。本节记判决、它为什么读得动、三条推翻条件，以及它为 §7 三个
-口子带来的格位变化。措辞守 Lead 的裁决：`__TEXT` 驻留是**首要嫌疑，不是定论**。
+Cell E of §6 has flown. This section records the verdict, why it can be read, the three overturning conditions, and the cell changes it brings
+to the three openings of §7. The wording follows the Lead's ruling: `__TEXT` residency is **the leading suspect, not a settled conclusion**.
 
-### 10.1 一飞一判
+### 10.1 One flight, one verdict
 
-| 项 | 值 |
+| Item | Value |
 |---|---|
-| 采集目录 | `E:/k60-work/evidence/usblog-20261115-135859` |
-| boot.img sha256 | `c2e069f0088a0728e24dbc89338edee2ba9d5f453265d63d42ccb64bc3303728`（容器 201,887,744 B；payload kernel 117,305,344 B） |
-| 时间 | 13:59:01.478 → 14:00:27.593，86.114 s；`capture-events` 13:59:03.230 ready → 14:00:27.272 finished `port-not-observed` |
-| console.log | **0 字节**；`portSeen=false`、`portOpened=false`、`stopReason=fastboot-return` |
-| 判定 | `wifi-boot-judge: silent (console.log, 0 bytes on disk, capture.json declares 0) [exit 2]` |
-| 参数自检 | manifest `kernel_args_requested = ["pong_wifi=0"]`；镜像字节 `pong_wifi=0 x1`（两道都过，不是忘传参数的 trial） |
+| Capture directory | `E:/k60-work/evidence/usblog-20261115-135859` |
+| boot.img sha256 | `c2e069f0088a0728e24dbc89338edee2ba9d5f453265d63d42ccb64bc3303728` (container 201,887,744 B; payload kernel 117,305,344 B) |
+| Time | 13:59:01.478 → 14:00:27.593, 86.114 s; `capture-events` 13:59:03.230 ready → 14:00:27.272 finished `port-not-observed` |
+| console.log | **0 bytes**; `portSeen=false`, `portOpened=false`, `stopReason=fastboot-return` |
+| Verdict | `wifi-boot-judge: silent (console.log, 0 bytes on disk, capture.json declares 0) [exit 2]` |
+| Argument self-check | manifest `kernel_args_requested = ["pong_wifi=0"]`; image bytes `pong_wifi=0 x1` (both checks pass, not a trial that forgot to pass the argument) |
 
-死亡签名与 mhi3（`usblog-20261115-002804`，86.746 s）/ mhi4
-（`usblog-20261115-002243`，86.758 s）逐字段相同：同样 `port-not-observed`、
-同样 `returnedToFastboot`、同样 `fastboot-return`。判定器在 MSYS 与 WSL 两侧
-都给 `silent` / `RC=2`（`judge-z0.sh` 的 helper 路径已改成脚本自身相对 + 候选根
-探测，找不到就 exit 4 拒判，绝不读成 silent）。
+The death signature is field-for-field identical to mhi3 (`usblog-20261115-002804`, 86.746 s) / mhi4
+(`usblog-20261115-002243`, 86.758 s): the same `port-not-observed`, the same `returnedToFastboot`,
+the same `fastboot-return`. The judger gives `silent` / `RC=2` on both MSYS and WSL
+(`judge-z0.sh`'s helper path now resolves relative to the script itself plus candidate-root
+probing, and exits 4 refusing to judge when it cannot find one, never reading it as silent).
 
-### 10.2 这个空读数读得动
+### 10.2 This empty reading can be read
 
-`pong_wifi=0` 时驱动**主动返回**：`patches/wifi/0001-drivers-PongWifi-vendor-
-zizhan-087416a.patch:1939-1946` 的 `pong_wifi_start_optional()` 先
-`PE_parse_boot_argn("pong_wifi", &enabled, sizeof enabled)`，`enabled != 1` 就
-`return`，worker（PWF2 解析 / MHI / RSC 投票）从未 `kernel_thread_start`。所以：
+With `pong_wifi=0` the driver **returns on purpose**: `pong_wifi_start_optional()` in
+`patches/wifi/0001-drivers-PongWifi-vendor-
+zizhan-087416a.patch:1939-1946` first calls
+`PE_parse_boot_argn("pong_wifi", &enabled, sizeof enabled)`, and when `enabled != 1` it
+`return`s, so the worker (PWF2 parsing / MHI / RSC voting) never calls `kernel_thread_start`. Therefore:
 
-- marker 全 0（`PongWifi:` 0、`held back by k60_wifi_stage` 0、`Pong MHI` 0）是
-  「驱动没执行」的**预期读数**，不是「驱动没被链进来」——§1 已证 blob 与解析器
-  都在镜像里。
-- 这一格与 `mhi5` 只差 `pong_wifi` 一个开关（同 series、同 blob、同 117 MB 版式，
-  差 46 字节 / 8 处构建时间戳）；与 mhi4 差版式（117 vs 66 MB）与开关两项。
-- 因此这一格能干净地回答「驱动运行路径是不是死因」：**不是**。它回答不了的事
-  写在 §10.3。
+- all markers at 0 (`PongWifi:` 0, `held back by k60_wifi_stage` 0, `Pong MHI` 0) is the **expected reading** for
+  "the driver did not execute", not "the driver was not linked in" — §1 has already shown the blob and the parser
+  are both in the image.
+- this cell differs from `mhi5` by the single switch `pong_wifi` (same series, same blob, same 117 MB layout,
+  46 bytes / 8 build timestamps apart); it differs from mhi4 in both the layout (117 vs 66 MB) and the switch.
+- so this cell can cleanly answer "is the driver runtime path the cause of death": **no**. What it cannot answer is
+  written in §10.3.
 
-### 10.3 三条推翻条件
+### 10.3 Three overturning conditions
 
-1. **推翻「117 MB 版式 + blob 致死」**：任何 117 MB / `__TEXT` = 12,992,512 /
-   `pong_wifi=0` 的镜像进用户态（哪怕只到 `SpringBoard` 一行）⇒ 这一读法作废，
-   差异必须落到窗口、pool 或 args 上。
-2. **推翻「`__TEXT` 驻留是死因」**：`t2`（blob 移出 `__TEXT`，其余不变）仍然
-   silent ⇒ 驻留位置不是原因，死亡回到驱动之外的差异；`t2` alive ⇒ 驻留位置被
-   钉住。这一条是「首要嫌疑」的判决格，不是本文已证的结论。
-3. **推翻「blob 是变量」**：66 MB + blob + `pong_wifi=0`（§6 的 C 格，正式镜像）
-   进用户态而 `z0` 静默 ⇒ 死因落在 117 MB 版式（`__DATA` / span / pool），blob
-   本身被洗清。
+1. **Overturn "117 MB layout + blob is fatal"**: any image with 117 MB / `__TEXT` = 12,992,512 /
+   `pong_wifi=0` reaching userland (even just one `SpringBoard` line) ⇒ this reading is void, and the
+   difference must fall on the window, the pool or args.
+2. **Overturn "`__TEXT` residency is the cause of death"**: `t2` (blob moved out of `__TEXT`, everything else unchanged) still
+   silent ⇒ residency location is not the reason, and death falls back to a difference outside the driver; `t2` alive ⇒ residency location is
+   pinned down. This is the deciding cell for "leading suspect", not a conclusion this document has proven.
+3. **Overturn "the blob is the variable"**: 66 MB + blob + `pong_wifi=0` (§6's C cell, formal image)
+   reaches userland while `z0` is silent ⇒ the cause of death falls on the 117 MB layout (`__DATA` / span / pool), and the blob
+   itself is cleared.
 
-三条都不涉及静态量：它们都是「再飞一张」就能证伪的句子，不需要新代码。
+None of the three involves a static quantity: they are all sentences one more flight can falsify, needing no new code.
 
-### 10.4 §7 三个口子的格位更新
+### 10.4 Cell updates for the three openings of §7
 
-1. **DXE pool 碎片化（§7.1）——降级，未关闭**。`z0` 是 117.3 MB 整块进 pool，
-   比 C 格翻倍，窗口 4.5 GiB（余量约 223 MiB），仍然 silent；而 mhi4（65.9 MB、
-   同一窗口）也 silent。两格之间差约 51 MB pool 占用而结果相同，所以 pool 占用
-   本身没有把 4.5 GiB 窗口推过线。**但**：0 字节的 console 里没有 `NO WINDOW`
-   行可读，`AllocateWindow` 到底走到哪一步仍是静态空白，所以这条只是降级。
-2. **105 MB 家族不能反证（§7.2）——升级为最强的一组对照**。`z0` 的 `__DATA`
-   53,149,696 与 brightness-4 的 52,920,320 同量级，差在 `__TEXT` 的 11.27 MB
-   与 args；同一 4.5 GiB 窗口下 105 MB 家族 alive、117 MB 的 `z0` 死。窗口与
-   pool 解释同时被削弱，`__TEXT` 驻留成为唯一还站着的差别。
-3. **PWF2 头失配（§7.3）——不受影响**。`pong_wifi=0` 时解析器不运行；这一条
-   仍然是 `t2`（或任何 `pong_wifi=1` 飞行）的待办。
-
+1. **DXE pool fragmentation (§7.1) — downgraded, not closed**. `z0` puts 117.3 MB into the pool in one block,
+   double cell C, with a 4.5 GiB window (about 223 MiB headroom), and is still silent; while mhi4 (65.9 MB,
+   the same window) is silent too. The two cells differ by about 51 MB of pool occupancy with the same result, so pool occupancy
+   itself did not push the 4.5 GiB window over the line. **But**: a 0-byte console has no `NO WINDOW`
+   line to read, so how far `AllocateWindow` actually got is still a static blank, which is why this is only a downgrade.
+2. **The 105 MB family cannot prove the converse (§7.2) — upgraded to the strongest control set**. `z0`'s `__DATA`
+   at 53,149,696 is in the same league as brightness-4's 52,920,320; the difference is `__TEXT`'s 11.27 MB
+   and the args; under the same 4.5 GiB window the 105 MB family is alive and the 117 MB `z0` is dead. Window and
+   pool explanations are both weakened at once, and `__TEXT` residency becomes the only difference still standing.
+3. **PWF2 header mismatch (§7.3) — unaffected**. With `pong_wifi=0` the parser does not run; this item
+   is still pending for `t2` (or any `pong_wifi=1` flight).

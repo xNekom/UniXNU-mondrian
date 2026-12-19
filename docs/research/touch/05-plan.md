@@ -1,26 +1,26 @@
-# 触摸 ⑤ 方案（更新：K60 板级层已实现）
+# Touch ⑤ Plan (update: K60 board layer implemented)
 
-> 2026-11-08 21:15 更新。方案 C 的三处冲突已全部落地。
+> Updated 2026-11-08 21:15. All three conflicts in plan C have landed.
 
-## 已实施（本轮）
+## Implemented (this round)
 
-| # | 冲突点 | 文档依据 | 实现 |
+| # | Conflict | Document basis | Implementation |
 |---|---|---|---|
-| 1 | **RSC 首读整机死** | `GOODIX-TOUCH-PORT.md §2.4`（findings 0246/0248）、`0x17a20000` 首次读 TCS 即死 | `touch_thread` 里 `rsc=0; cmd_db=0`，**不再 `ml_io_map`**；判空检查同步去掉 |
-| 2 | **AVDD 是 GPIO71** | live FDT `goodix,avdd-gpio = <&tlmm 0x47 0x0>` | `io_supply_on()` 改为 `gpio_output(71, true, PULL_NONE, 6); sleep_ms(15); return true;`，删除全部 `rpmh_address/rpmh_write` |
-| 3 | GCC 448 KB 分配 | `kmem_alloc(…,458752)` 日志 | 拆 `GCC_QUP_OFFSET 0x27000` + `GCC_VOTE_OFFSET 0x62000` 两个 4 KB 映射 |
-| 4 | boot-arg gate | `PE_parse_boot_argn` 缺参数返回 FALSE | `(void)PE_parse_boot_argn(...)` |
+| 1 | **First RSC read kills the machine** | `GOODIX-TOUCH-PORT.md §2.4` (findings 0246/0248), `0x17a20000` dies on the first TCS read | in `touch_thread` `rsc=0; cmd_db=0`, **no more `ml_io_map`**; the null check dropped with it |
+| 2 | **AVDD is GPIO71** | live FDT `goodix,avdd-gpio = <&tlmm 0x47 0x0>` | `io_supply_on()` becomes `gpio_output(71, true, PULL_NONE, 6); sleep_ms(15); return true;`, all `rpmh_address/rpmh_write` deleted |
+| 3 | GCC 448 KB allocation | `kmem_alloc(…,458752)` log | split into two 4 KB mappings, `GCC_QUP_OFFSET 0x27000` + `GCC_VOTE_OFFSET 0x62000` |
+| 4 | boot-arg gate | `PE_parse_boot_argn` returns FALSE when the argument is missing | `(void)PE_parse_boot_argn(...)` |
 
-## 仍待处理
+## Still open
 
-| # | 项 | 影响 | 计划 |
+| # | Item | Impact | Plan |
 |---|---|---|---|
-| A | max-x/max-y 断言 1080/2412 vs 原始 14400/32000 | 触摸坐标被压缩 | 先让设备节点出现；再改驱动断言为 14400/32000 并按 raw 缩放 |
-| B | 固件 `goodix_firmware_m11a` / 配置组未提取 | 可能无法 probe 到 chip id | 需要 K60 Android 的 `/vendor/firmware` dump |
-| C | 冷启动 IOVDD | 只有 warm boot 有 1.8 V | 首通只做 warm boot（文档 §2.4） |
+| A | max-x/max-y asserts 1080/2412 vs the original 14400/32000 | touch coordinates get compressed | first make the device node appear; then change the driver assertion to 14400/32000 and scale from raw |
+| B | firmware `goodix_firmware_m11a` / config group not extracted | may fail to probe the chip id | needs a `/vendor/firmware` dump from K60 Android |
+| C | cold-boot IOVDD | only warm boot has 1.8 V | first pass is warm boot only (doc §2.4) |
 
-## 失败形态与回退
+## Failure modes and fallbacks
 
-- 若 `ml_io_map(SE_PHYS)` 也挂死 → 改为 bitbang（驱动已内置 `bitbang_transfer` 路径）。
-- 若 GPIO71 拉高后 probe 仍失败 → 回 Android 热重启再 `fastboot boot`（保 IOVDD）。
-- 回退镜像：上一版内核 `5c3b9602` 的镜像。
+- If `ml_io_map(SE_PHYS)` also hangs → switch to bitbang (the driver already carries a `bitbang_transfer` path).
+- If probe still fails after GPIO71 is driven high → go back to Android, warm-reboot, then `fastboot boot` (keeps IOVDD).
+- Rollback image: the image from the previous kernel `5c3b9602`.

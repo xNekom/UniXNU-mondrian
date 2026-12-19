@@ -1,51 +1,51 @@
-# K60 触摸 SE 挂死 —— 第 3 轮定位（2026-11-09 15:40）
+# K60 touch SE hang — round 3 localisation (2026-11-09 15:40)
 
-> 结论先行：**agent 的时钟修复方向正确，但开启 `k60_touch_se=1` 后仍然 0 日志挂死。
-> 挂死点在 `clocks_on()` 内部或更早，不在 SE 访问之后。**
+> Conclusion first: **the agent's clock-fix direction is right, but with `k60_touch_se=1` enabled it still hangs with a 0 log.
+> The hang is inside `clocks_on()` or earlier, not after the SE access.**
 
-## 实测记录
+## Measured record
 
-| 内核 | 代码状态 | `k60_touch_se` | 日志 | 结果 |
+| Kernel | Code state | `k60_touch_se` | Log | Result |
 |---|---|---|---|---|
-| `a020db8e` | 我的部分修复（HWCG 判定 + GPIO 顺序）| 0（关） | **216,056 B** | ✅ 正常启动到 SpringBoard |
-| `50f71363` | agent 完整修复（+CORE/CORE_2X +GPLL0 +bit20）| **1（开）** | **0 B** | ❌ 挂死 |
+| `a020db8e` | my partial fix (HWCG predicate + GPIO order) | 0 (off) | **216,056 B** | ✅ boots normally to SpringBoard |
+| `50f71363` | the agent's complete fix (+CORE/CORE_2X +GPLL0 +bit20) | **1 (on)** | **0 B** | ❌ hangs |
 
-**关键差异只有一个**：`touch_se=0` 时 `bring_up()` 不执行；`touch_se=1` 时执行 → 挂死。
+**There is only one key difference**: with `touch_se=0`, `bring_up()` does not run; with `touch_se=1` it runs → hang.
 
-## 这一轮排查的结论
+## What this round of investigation concluded
 
-### 已排除
-1. **GCC 窗口大小**：`GCC_SIZE=0x70000`，`CORE_CBCR` 在 `gcc+0x33000`，`CORE_2X` 在 `gcc+0x3300c`，`VOTE` 在 `gcc+0x62008` —— 全部在 `0x100000~0x170000` 内，**地址合法**
-2. **`cmd_db` 读**：`rpmh_address()` 读的是 `cmd_db`（内存，`0x80860000`），**不是 RSC 寄存器**，安全
+### Ruled out
+1. **GCC window size**: `GCC_SIZE=0x70000`, `CORE_CBCR` at `gcc+0x33000`, `CORE_2X` at `gcc+0x3300c`, `VOTE` at `gcc+0x62008` — all inside `0x100000~0x170000`, **the addresses are legal**
+2. **`cmd_db` reads**: `rpmh_address()` reads `cmd_db` (memory, `0x80860000`), **not RSC registers**, safe
 
-### 高度怀疑（按风险排序）
-| # | 嫌疑 | 依据 |
+### Strongly suspected (ordered by risk)
+| # | Suspect | Basis |
 |---|---|---|
-| **S1** | `clocks_on()` 里**首次读 `CORE_CBCR`（`0x33000`）/ `CORE_2X_CBCR`（`0x3300c`）** | 这两个 GCC 寄存器在 QUP0 core 域，**域未上电时读也可能挂死**（不只是写）|
-| **S2** | `io_supply_on()` → `rpmh_write()` **写 RSC** | 我们铁律明确：`0x17a00000/0x17a20000` 首读整机死。但 0 日志说明没走到这里（前面 `goodix_probe` 就失败了？）|
-| S3 | `geni_spi_init()` 访问 SE | 若 S1 的判定通过但时钟实际没开 |
+| **S1** | the **first reads of `CORE_CBCR` (`0x33000`) / `CORE_2X_CBCR` (`0x3300c`)** inside `clocks_on()` | these two GCC registers are in the QUP0 core domain, and **a read can hang too when the domain is unpowered** (not just a write) |
+| **S2** | `io_supply_on()` → `rpmh_write()` **writing RSC** | our iron rule is explicit: the first read of `0x17a00000/0x17a20000` kills the machine. But a 0 log means execution never reached here (did `goodix_probe` fail earlier?) |
+| S3 | `geni_spi_init()` accessing the SE | if S1's predicate passes but the clocks are not actually on |
 
-**决定性判据缺失**：0 日志意味着**连 `clocks_on()` 里那行 `printf` 都没输出**。必须让 **printf 在第一次 CBCR 读之前**发生，才能区分 S1/S2/S3。
+**The decisive criterion is missing**: a 0 log means **not even the `printf` line inside `clocks_on()` was emitted**. The printf must happen **before the first CBCR read** to tell S1/S2/S3 apart.
 
-## 下一步（必须先做，再改代码）
+## Next step (do this before touching the code)
 
-**在 `touch_thread` 入口（`ml_io_map` 之前）加一行无条件 printf**：
+**Add one unconditional printf at the entry of `touch_thread` (before `ml_io_map`)**:
 
 ```c
 touch_thread(...) {
-    printf("Pong touch: thread entered\n");   /* ← 新增，第一行 */
+    printf("Pong touch: thread entered\n");   /* ← new, first line */
     tlmm=ml_io_map(...);
     ...
 }
 ```
 
-判据：
-- **看到 `thread entered` 但后面 0 日志** → 挂死在 `ml_io_map` 或 `clocks_on()` 内 → S1
-- **连 `thread entered` 都没有** → 挂死在 `kernel_thread_start` 之前，或线程没起来
+Criteria:
+- **`thread entered` appears but 0 log after it** → the hang is inside `ml_io_map` or `clocks_on()` → S1
+- **not even `thread entered`** → the hang is before `kernel_thread_start`, or the thread never started
 
-这是一个**零风险的诊断改动**（只加一行 printf），必须做。
+This is a **zero-risk diagnostic change** (one printf added) and it must be done.
 
-## 给用户的重要提示
+## Important note for the user
 
-**当前镜像（`50f71363` 但不带 `k60_touch_se`）是安全的**：系统能正常启动，实体键可用，自动复位可用。
-`k60_touch_se=1` 会挂死，**不要开**，直到 S1/S2/S3 定位清楚。
+**The current image (`50f71363` without `k60_touch_se`) is safe**: the system boots normally, physical keys work, auto-reset works.
+`k60_touch_se=1` hangs, **do not enable it**, until S1/S2/S3 are pinpointed.

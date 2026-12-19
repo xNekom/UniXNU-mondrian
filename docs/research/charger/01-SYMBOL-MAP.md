@@ -1,268 +1,268 @@
-# 01 · 符号地图 — qti_battery_charger_main_m81.ko
+# 01 · Symbol map — qti_battery_charger_main_m81.ko
 
-> 阶段一离线反编译产物（不碰设备、不 build）。所有地址都是**可重定位目标文件内的节内偏移**（见 §1.2）。
-> 每条结论都可由 §8 的命令复现；文中 `\x01` 等前缀是 kernel printk 的 KERN_ALERT 级别字节，不是字符串内容。
-> 后续：属性映射见 `04-PROP-MAP.md`，未决结案见 `05-OPEN-QUESTIONS.md`，L1 服务层契约见 `../battery/PMIC-GLINK-SERVICE.md`。
+> Phase-one offline decompilation artefact (no device touched, no build). All addresses are **in-section offsets inside the relocatable object file** (see §1.2).
+> Every conclusion here is reproducible with the commands in §8; prefixes such as `\x01` in this document are the KERN_ALERT level byte of the kernel printk, not string content.
+> Downstream: property map in `04-PROP-MAP.md`, closed open questions in `05-OPEN-QUESTIONS.md`, L1 service-layer contract in `../battery/PMIC-GLINK-SERVICE.md`.
 
-## 0. 结论摘要
+## 0. Conclusion summary
 
-1. 目标文件是 Linux 5.10.160-GKI 的可重定位内核模块（ELF64 `ET_REL`，AArch64），37 个节、**675 个 defined 符号**、85 个 undefined 符号；真实函数 **232** 个，其中 185 个是 debugfs/class 属性的 `_show/_store` 叶子函数。
-2. **195 个函数**最终都调用同一个发送封装 `battery_chg_write`（`.text:0x688`）——整个模块对外的数据面只有一个出口。
-3. brief 的“89 个符号”无法复现：用 brief 自己的粗筛正则精确过滤得 **97**（63 个函数符号 + 34 个数据对象），差异表见 §3.2。本项目口径定为 **97（=63+34）**。
-4. 对外部内核服务的依赖面很窄：`pmic_glink` 3 个、`power_supply` 4 个、`typec` 6 个、`debugfs` 3 个、`panel_event_notifier` 2 个（§6）。K60 侧只需要提供这几个内核符号，模块即可链接并 probe。
-5. 唯一导出符号是 `qti_battery_charger_get_prop`（`.text:0x500`，`__ksymtab`/`__kcrctab` 各有一条）。
+1. The object file is a relocatable kernel module from Linux 5.10.160-GKI (ELF64 `ET_REL`, AArch64), 37 sections, **675 defined symbols**, 85 undefined symbols; **232** real functions, of which 185 are `_show/_store` leaf functions for debugfs/class attributes.
+2. **195 functions** all end up calling the same send wrapper `battery_chg_write` (`.text:0x688`) — the whole module has exactly one exit for its outward data plane.
+3. The brief's "89 symbols" cannot be reproduced: filtering with the brief's own coarse regex gives exactly **97** (63 function symbols + 34 data objects), difference table in §3.2. This project's figure is fixed at **97 (=63+34)**.
+4. The dependency surface on external kernel services is narrow: `pmic_glink` 3, `power_supply` 4, `typec` 6, `debugfs` 3, `panel_event_notifier` 2 (§6). The K60 side only needs to provide these few kernel symbols for the module to link and probe.
+5. The only exported symbol is `qti_battery_charger_get_prop` (`.text:0x500`, one entry each in `__ksymtab`/`__kcrctab`).
 
-## 1. 取证基线
+## 1. Evidence baseline
 
-### 1.1 文件与模块自述
+### 1.1 File and module self-description
 
-| 项 | 值 | 取证方式 |
+| Item | Value | How obtained |
 |---|---|---|
-| 路径 | `/mnt/e/k60-work/firmware/qti_battery_charger_main_m81.ko` | — |
-| 大小 | 247,776 B | `stat` |
+| Path | `/mnt/e/k60-work/firmware/qti_battery_charger_main_m81.ko` | — |
+| Size | 247,776 B | `stat` |
 | SHA-256 | `914d12fe026f13bd6c8e0b470872502e6560a2f2d51278d30e1822d1cd758a48` | `sha256sum` |
 | BuildID | `e852b83c589f773d7cb09e6793ac59fd33086c58` | `llvm-readelf -n` |
-| 编译器 | Android clang 12.0.5 (r416183b) | `.comment` |
+| Compiler | Android clang 12.0.5 (r416183b) | `.comment` |
 | vermagic | `5.10.160-gki-g1762b4a1419e SMP preempt mod_unload modversions aarch64` | `.modinfo` |
-| 模块名 | `qti_battery_charger_main_m81`；`description=QTI Glink battery charger driver`；`depends=panel_event_notifier,pmic_glink`；`intree=Y` | `.modinfo` |
-| 源文件名 | `drivers/power/supply/qti_battery_charger_m81.c` | `.rodata:0x12db`（BUG/WARN 表） |
+| Module name | `qti_battery_charger_main_m81`; `description=QTI Glink battery charger driver`; `depends=panel_event_notifier,pmic_glink`; `intree=Y` | `.modinfo` |
+| Source file name | `drivers/power/supply/qti_battery_charger_m81.c` | `.rodata:0x12db` (BUG/WARN table) |
 
-### 1.2 地址约定（必须先读）
+### 1.2 Address convention (read this first)
 
-- 文件类型 `ELF64 REL`（`e_type=1`）、`e_machine=AArch64`、**没有 program header**。
-- 所有节的 `sh_addr` 都是 0，所以 `llvm-objdump` 打印的地址 = **该节内的偏移**，不是 VMA。不同节的同名偏移会重叠：`init_module` 在 `.init.text:0x0`，而 `__cfi_check` 在 `.text:0x0`。
-- 本文写法：`.text` 内偏移直接写 `0x688`；其它节写成 `节名:0x..`，例如 `.rodata:0x259a`、`.data:0x68`、`.bss:0x18`。
-- 函数符号带 KCFI 类型哈希后缀（`battery_chg_probe$66163305b7e70713cc9dd757e96077f7`），本文一律用短名；`xxx.cfi_jt` 是 CFI 跳板，不是函数体。
+- File type `ELF64 REL` (`e_type=1`), `e_machine=AArch64`, **no program header**.
+- `sh_addr` is 0 for every section, so the address `llvm-objdump` prints = **the offset inside that section**, not a VMA. Same-named offsets in different sections overlap: `init_module` lives at `.init.text:0x0` while `__cfi_check` lives at `.text:0x0`.
+- Notation in this document: offsets inside `.text` are written bare as `0x688`; other sections are written `section:0x..`, for example `.rodata:0x259a`, `.data:0x68`, `.bss:0x18`.
+- Function symbols carry a KCFI type-hash suffix (`battery_chg_probe$66163305b7e70713cc9dd757e96077f7`); this document always uses the short name. `xxx.cfi_jt` is a CFI trampoline, not a function body.
 
-## 2. 节布局（37 个节）
+## 2. Section layout (37 sections)
 
-| 节 | 文件偏移 | 大小 | 属性 | 说明 |
+| Section | File offset | Size | Flags | Notes |
 |---|---|---|---|---|
-| `__ksymtab` | 0x40 | 0x3c | A | 1 个导出符号条目 |
-| `__kcrctab` | 0x7c | 0x14 | A | 同上 CRC |
-| `.altinstructions` | 0x90 | 0x24 | A | erratum 补丁 |
-| `__bug_table` | 0xb8 | 0x0c | WA | BUG/WARN 位置表 |
-| `.bss` | 0xc8 | 0x60 | NOBITS/WA | 运行时锁、指针 |
-| **`.data`** | **0xc8** | **0x19d0** | WA | 驱动/psy 描述符、class 属性表、可写缓存 |
-| **`.rodata`** | **0x1a98** | **0x32d0** | AMS | 字符串、prop map、psy 描述符、跳转表 |
-| **`.text`** | **0x5000** | **0xe350** | AX | 代码；`0x0–0xdc58` 函数体，`0xdc58–0xe350` CFI 跳板 |
-| `.plt` / `.init.plt` / `.text.ftrace_trampoline` | 0x13350 | 各 1 B | AX | 占位 |
-| `__ksymtab_strings` | 0x13353 | 0xb4 | AMS | 导出符号名字符串 |
+| `__ksymtab` | 0x40 | 0x3c | A | 1 exported-symbol entry |
+| `__kcrctab` | 0x7c | 0x14 | A | same, CRC |
+| `.altinstructions` | 0x90 | 0x24 | A | erratum patch |
+| `__bug_table` | 0xb8 | 0x0c | WA | BUG/WARN site table |
+| `.bss` | 0xc8 | 0x60 | NOBITS/WA | runtime locks, pointers |
+| **`.data`** | **0xc8** | **0x19d0** | WA | driver/psy descriptors, class attribute table, writable caches |
+| **`.rodata`** | **0x1a98** | **0x32d0** | AMS | strings, prop map, psy descriptors, jump table |
+| **`.text`** | **0x5000** | **0xe350** | AX | code; `0x0–0xdc58` function bodies, `0xdc58–0xe350` CFI trampolines |
+| `.plt` / `.init.plt` / `.text.ftrace_trampoline` | 0x13350 | 1 B each | AX | placeholder |
+| `__ksymtab_strings` | 0x13353 | 0xb4 | AMS | exported symbol name strings |
 | `.init.text` | 0x13408 | 0x34 | AX | `init_module` |
 | `.exit.text` | 0x1343c | 0x2c | AX | `cleanup_module` |
-| `.modinfo` | 0x13468 | 0xf7 | A | 模块元数据 |
+| `.modinfo` | 0x13468 | 0xf7 | A | module metadata |
 | `.note.Linux` | 0x13560 | 0x18 | A | — |
 | `.gnu.linkonce.this_module` | 0x13580 | 0x400 | WA | `struct module` |
-| `__versions` | 0x13980 | 0x1580 | A | MODVERSIONS CRC 表 |
+| `__versions` | 0x13980 | 0x1580 | A | MODVERSIONS CRC table |
 | `.note.gnu.build-id` | 0x14f00 | 0x24 | A | BuildID |
-| `.note.gnu.property` | 0x14f28 | 0x20 | A | BTI/PAC 属性 |
-| `.rela.text.__cfi_check` | 0x14f48 | **0x13800** | I | 最大节：全 `.text` 的重定位表 |
-| `.comment` | 0x28748 | 0x9e | MS | clang 版本 |
+| `.note.gnu.property` | 0x14f28 | 0x20 | A | BTI/PAC property |
+| `.rela.text.__cfi_check` | 0x14f48 | **0x13800** | I | largest section: relocation table for all of `.text` |
+| `.comment` | 0x28748 | 0x9e | MS | clang version |
 | `.llvm_addrsig` | 0x287e6 | 0x4d4 | E | — |
-| `.rela.*`（另外 7 个） | 0x28cc0 起 | 共 ~0x4000 | I | ksymtab/init/exit/alt/bug/cfi_jt/rodata 重定位 |
-| `.symtab` | 0x2c1d0 | 0x7518 | — | 1249 条符号 |
-| `.strtab` / `.shstrtab` | 0x338f1 / 0x336e8 | 0x85ad / 0x209 | — | 字符串表 |
+| `.rela.*` (7 more) | from 0x28cc0 | ~0x4000 total | I | ksymtab/init/exit/alt/bug/cfi_jt/rodata relocations |
+| `.symtab` | 0x2c1d0 | 0x7518 | — | 1249 symbol entries |
+| `.strtab` / `.shstrtab` | 0x338f1 / 0x336e8 | 0x85ad / 0x209 | — | string tables |
 
-要点：`.text` 按 4096 页对齐（文件偏移 0x5000），`.rodata` 紧贴 `.data` 之后且带 `S`(strings)+`M`(merge) 标志——**这是唯一放字符串的节，全部协议字符串都在这里**。
+Key point: `.text` is aligned to a 4096 page (file offset 0x5000), `.rodata` sits immediately after `.data` and carries the `S`(strings)+`M`(merge) flags — **it is the only section that holds strings, and every protocol string lives here**.
 
-## 3. 符号计数
+## 3. Symbol counts
 
-### 3.1 按 nm 类型
+### 3.1 By nm type
 
-`llvm-nm -S --defined-only -n` 共 **675** 行，按类型：
+`llvm-nm -S --defined-only -n` gives **675** lines in total; by type:
 
-| 类型 | 数量 | 含义 |
+| Type | Count | Meaning |
 |---|---|---|
-| `T` | 453 | 全局 `.text` 符号（含 221 个 `*.cfi_jt`） |
-| `d` | 157 | 局部 `.data` |
+| `T` | 453 | global `.text` symbols (including 221 `*.cfi_jt`) |
+| `d` | 157 | local `.data` |
 | `r` | 36 | `.rodata` |
 | `b` | 16 | `.bss` |
-| `A` | 5 | 绝对 |
-| `D` | 4 | 全局 `.data`（`battery_chg_driver`、`usb_psy_desc` 等） |
-| `t` | 2 | 局部 `.text` |
-| `W`/`B` | 1/1 | 弱符号/`.bss` 全局 |
+| `A` | 5 | absolute |
+| `D` | 4 | global `.data` (`battery_chg_driver`, `usb_psy_desc` and so on) |
+| `t` | 2 | local `.text` |
+| `W`/`B` | 1/1 | weak symbol / `.bss` global |
 
-`.symtab` 共 **1249** 条：`FUNC` 454 条 = 221 个 `*.cfi_jt` + `__cfi_check` + `__cfi_check_fail` + **232 个真实函数**；`OBJECT` 198 条。未定义符号 **85** 个（`llvm-nm -u`）。
+`.symtab` holds **1249** entries: `FUNC` 454 = 221 `*.cfi_jt` + `__cfi_check` + `__cfi_check_fail` + **232 real functions**; `OBJECT` 198. Undefined symbols: **85** (`llvm-nm -u`).
 
-### 3.2 brief 的“89 个”核对（明确回答）
+### 3.2 Checking the brief's "89" (a direct answer)
 
-| 口径 | 过滤方式 | 数量 |
+| Basis | How filtered | Count |
 |---|---|---|
-| A. brief 粗筛正则，全部 defined 符号 | `grep -Ei 'charger\|batt\|usb_pd\|smb\|glink\|power_supply'` | **97** |
-| B. 只算函数符号（含 `.cfi_jt`） | A + 类型 `t/T/W` | 63 |
-| C. 排除 `.cfi_jt` | B 中去掉 `*.cfi_jt` | 32 |
-| D. 去 KCFI 后缀后的不同短名 | `sed 's/\$.*//' \| sort -u` | 66 |
-| E. 广义关键词（加 usb/psy/typec/wls/xm/pen/hboost/panel/thermal/debugfs） | — | 266 |
-| F. brief 声称 | — | 89 |
+| A. brief coarse regex, all defined symbols | `grep -Ei 'charger\|batt\|usb_pd\|smb\|glink\|power_supply'` | **97** |
+| B. function symbols only (including `.cfi_jt`) | A + type `t/T/W` | 63 |
+| C. excluding `.cfi_jt` | B minus `*.cfi_jt` | 32 |
+| D. distinct short names after stripping the KCFI suffix | `sed 's/\$.*//' \| sort -u` | 66 |
+| E. broadened keywords (plus usb/psy/typec/wls/xm/pen/hboost/panel/thermal/debugfs) | — | 266 |
+| F. claimed by the brief | — | 89 |
 
-**结论：89 不成立。** 用 brief 自己的四组关键词精确复现是 **97**（63 函数 + 34 数据对象，见下表），与 89 差 8；其它任何自然口径（32/63/66/266）也都不是 89。本文与后续文档统一以 **97（63+34）** 为本项目口径，`§4` 的功能分类另按 232 个真实函数统计。
+**Conclusion: 89 does not hold.** Reproducing with the brief's own four keyword groups gives exactly **97** (63 functions + 34 data objects, see the list below), 8 off from 89; no other natural basis (32/63/66/266) gives 89 either. This document and everything downstream fix **97 (63+34)** as the project figure; the functional breakdown in `§4` is counted separately over the 232 real functions.
 
-97 个匹配项的构成（对象部分）：`battery_chg_driver`、`battery_class_groups`、`battery_class_attrs`、`battery_props`、`battery_prop_map`、`battery_chg_match_table`、`batt_psy_desc`、`battery_class_group`、`power_supply_usb_type_text`、`power_supply_usbc_text`、`qc_power_supply_usb_type_text`、`__ksymtab_qti_battery_charger_get_prop`(+`__kstrtab`/`__kstrtabns`/`__crc` 4 条)、`battery_chg_probe.__key`(+`.11`)、`power_supply_read_temp.{last_temp,first_init,last_read_time}`、`qti_battery_register_panel{,_sec}_notifier_work.retry_count`、以及 13 个 `class_attr_*`（`bq2597x_*`、`master_smb1396_*`、`slave_smb1396_*`、`smb_iin_diff`、`smart_batt`、`battcont_online`、`battmoni_isc`、`battmoni_soa`）。
+Composition of the 97 matches (object part): `battery_chg_driver`, `battery_class_groups`, `battery_class_attrs`, `battery_props`, `battery_prop_map`, `battery_chg_match_table`, `batt_psy_desc`, `battery_class_group`, `power_supply_usb_type_text`, `power_supply_usbc_text`, `qc_power_supply_usb_type_text`, `__ksymtab_qti_battery_charger_get_prop` (plus `__kstrtab`/`__kstrtabns`/`__crc`, 4 entries), `battery_chg_probe.__key` (plus `.11`), `power_supply_read_temp.{last_temp,first_init,last_read_time}`, `qti_battery_register_panel{,_sec}_notifier_work.retry_count`, and 13 `class_attr_*` (`bq2597x_*`, `master_smb1396_*`, `slave_smb1396_*`, `smb_iin_diff`, `smart_batt`, `battcont_online`, `battmoni_isc`, `battmoni_soa`).
 
-## 4. 功能分类（232 个真实函数）
+## 4. Functional classification (232 real functions)
 
-| 类别 | 数量 | 说明 | 代表符号 |
+| Category | Count | Notes | Representative symbol |
 |---|---|---|---|
-| 模块骨架 | 2 | `init_module`/`cleanup_module` | `init_module` 0x0(.init.text) |
-| 驱动生命周期 | 2 | platform driver probe/remove | `battery_chg_probe` 0x754 |
-| **pmic_glink 客户端** | **3** | 唯一的发送封装 + rx 回调 + 状态回调 | `battery_chg_write` 0x688 |
-| 工作队列/状态机 | 9 | delayed work 与通知 work | `battery_chg_subsys_up_work` 0x11b0 |
-| power_supply 回调 | 10 | battery/usb/wireless 三路 get/set/writeable + 温度 | `battery_psy_get_prop` 0x32a8 |
-| typec | 6 | partner/port 注册与 class | `qti_typec_partner_register` 0xda8c |
-| 通知链 | 5 | reboot/panel/pen/hboost | `qti_battery_register_panel_notifier_work` 0x29f0 |
-| uevent | 2 | 小米 uevent 属性 | `add_xiaomi_uevent` 0xd2d0 |
-| **debugfs 属性读写** | **185** | `*_show`/`*_store` 叶子函数 | `wlscharge_control_limit_store` 0xb798 |
-| 其它工具 | 8 | 字符串/十六进制/CFI 辅助 | `StringToHex` 0x3bc |
-| **合计** | **232** | — | — |
+| module skeleton | 2 | `init_module`/`cleanup_module` | `init_module` 0x0(.init.text) |
+| driver lifecycle | 2 | platform driver probe/remove | `battery_chg_probe` 0x754 |
+| **pmic_glink client** | **3** | the only send wrapper + rx callback + state callback | `battery_chg_write` 0x688 |
+| workqueue / state machine | 9 | delayed work and notification work | `battery_chg_subsys_up_work` 0x11b0 |
+| power_supply callbacks | 10 | battery/usb/wireless get/set/writeable + temperature | `battery_psy_get_prop` 0x32a8 |
+| typec | 6 | partner/port registration and class | `qti_typec_partner_register` 0xda8c |
+| notifier chains | 5 | reboot/panel/pen/hboost | `qti_battery_register_panel_notifier_work` 0x29f0 |
+| uevent | 2 | xiaomi uevent attributes | `add_xiaomi_uevent` 0xd2d0 |
+| **debugfs attribute read/write** | **185** | `*_show`/`*_store` leaf functions | `wlscharge_control_limit_store` 0xb798 |
+| other utilities | 8 | string/hex/CFI helpers | `StringToHex` 0x3bc |
+| **total** | **232** | — | — |
 
-分布特征：`0x38f8–0xd220` 这 185 个函数几乎等长（0xb0/0xc0），是 144 条 `class_attr_*` 与 debugfs 文件的一一对映；真正的协议逻辑只在 `0x688–0x38f8` 这 ~13 KB 里。
+Distribution: the 185 functions from `0x38f8–0xd220` are almost all the same length (0xb0/0xc0), a one-to-one mapping onto the 144 `class_attr_*` and the debugfs files; the real protocol logic lives only in the ~13 KB from `0x688–0x38f8`.
 
-## 5. 关键符号表
+## 5. Key symbol tables
 
-> 列说明：**地址** = `.text` 内偏移（`init_module`/`cleanup_module` 标出节名）；**外部调用** = `llvm-objdump -dr` 中 `R_AARCH64_CALL26` 的目标（只列非 `.text` 内部调用的外部符号）。
+> Columns: **Address** = offset inside `.text` (`init_module`/`cleanup_module` name their section); **External calls** = the `R_AARCH64_CALL26` targets in `llvm-objdump -dr` (only external symbols, internal `.text` calls are omitted).
 
-### 5.1 骨架与生命周期
+### 5.1 Skeleton and lifecycle
 
-| 符号 | 地址 | 大小 | 类型 | 外部调用 |
+| Symbol | Address | Size | Type | External calls |
 |---|---|---|---|---|
 | `init_module` | `.init.text:0x0` | 0x34 | T | `__platform_driver_register` |
 | `cleanup_module` | `.exit.text:0x0` | 0x2c | T | `platform_driver_unregister` |
-| `battery_chg_probe` | 0x754 | 0x950 | t | `_dev_err`、`msleep`、`devm_kmalloc`、`__mutex_init`、`__init_swait_queue_head`、`init_timer_key`、`pmic_glink_register_client`、`pmic_glink_unregister_client`、`register_reboot_notifier`、`unregister_reboot_notifier`、`of_property_read_string`、`of_property_read_variable_u32_array`、`of_property_count_elems_of_size`、`of_find_property`、`devm_power_supply_register`、`thermal_zone_device_register`、`__class_register`、`debugfs_create_dir`、`debugfs_create_bool`、`debugfs_remove`、`device_init_wakeup`、`queue_work_on`、`queue_delayed_work_on`、`complete`、`printk` |
-| `battery_chg_remove` | 0x10a4 | 0x10c | t | `device_init_wakeup`、`debugfs_remove`、`class_unregister`、`unregister_reboot_notifier`×2、`pmic_glink_unregister_client` |
+| `battery_chg_probe` | 0x754 | 0x950 | t | `_dev_err`, `msleep`, `devm_kmalloc`, `__mutex_init`, `__init_swait_queue_head`, `init_timer_key`, `pmic_glink_register_client`, `pmic_glink_unregister_client`, `register_reboot_notifier`, `unregister_reboot_notifier`, `of_property_read_string`, `of_property_read_variable_u32_array`, `of_property_count_elems_of_size`, `of_find_property`, `devm_power_supply_register`, `thermal_zone_device_register`, `__class_register`, `debugfs_create_dir`, `debugfs_create_bool`, `debugfs_remove`, `device_init_wakeup`, `queue_work_on`, `queue_delayed_work_on`, `complete`, `printk` |
+| `battery_chg_remove` | 0x10a4 | 0x10c | t | `device_init_wakeup`, `debugfs_remove`, `class_unregister`, `unregister_reboot_notifier`×2, `pmic_glink_unregister_client` |
 
-### 5.2 pmic_glink 客户端（全部数据面）
+### 5.2 pmic_glink client (the entire data plane)
 
-| 符号 | 地址 | 大小 | 类型 | 外部调用 |
+| Symbol | Address | Size | Type | External calls |
 |---|---|---|---|---|
-| `battery_chg_write` | 0x688 | 0xc8 | t | `mutex_lock`、`pmic_glink_write`、`wait_for_completion_timeout`、`mutex_unlock`、`printk` |
-| `battery_chg_callback` | 0x211c | 0x614 | t | `complete`、`strcmp`、`printk`、`__stack_chk_fail` |
+| `battery_chg_write` | 0x688 | 0xc8 | t | `mutex_lock`, `pmic_glink_write`, `wait_for_completion_timeout`, `mutex_unlock`, `printk` |
+| `battery_chg_callback` | 0x211c | 0x614 | t | `complete`, `strcmp`, `printk`, `__stack_chk_fail` |
 | `battery_chg_state_cb` | 0x2730 | 0x40 | t | `queue_work_on` |
 
-### 5.3 工作队列 / 状态机
+### 5.3 Workqueue / state machine
 
-| 符号 | 地址 | 大小 | 外部调用 |
+| Symbol | Address | Size | External calls |
 |---|---|---|---|
-| `battery_chg_subsys_up_work` | 0x11b0 | 0x258 | `battery_chg_write`×4、`msleep`、`printk` |
-| `battery_chg_update_usb_type_work` | 0x1408 | 0x164 | `battery_chg_write`、`queue_work_on`、`printk` |
-| `battery_chg_check_status_work` | 0x156c | 0x1f8 | `battery_chg_write`×4、`msleep`、`printk`×3 |
-| `pen_charge_notifier_work` | 0x189c | 0x17c | `atomic_notifier_call_chain`、`power_supply_changed` |
-| `xm_charger_debug_info_print_work` | 0x1a18 | 0x60c | `printk`（大段调试快照） |
-| `xm_batt_update_work` | 0x2024 | 0xf8 | `power_supply_changed`、`generate_xm_charge_uvent` |
-| `notify_blankstate_changed_work` | 0x28f0 | 0x100 | `kobject_uevent_env`、`power_supply_changed` |
-| `qti_battery_register_panel_notifier_work` | 0x29f0 | 0x1bc | `of_drm_find_panel`、`panel_event_notifier_register` |
-| `qti_battery_register_panel_sec_notifier_work` | 0x2bac | 0x1bc | 同上（副屏） |
+| `battery_chg_subsys_up_work` | 0x11b0 | 0x258 | `battery_chg_write`×4, `msleep`, `printk` |
+| `battery_chg_update_usb_type_work` | 0x1408 | 0x164 | `battery_chg_write`, `queue_work_on`, `printk` |
+| `battery_chg_check_status_work` | 0x156c | 0x1f8 | `battery_chg_write`×4, `msleep`, `printk`×3 |
+| `pen_charge_notifier_work` | 0x189c | 0x17c | `atomic_notifier_call_chain`, `power_supply_changed` |
+| `xm_charger_debug_info_print_work` | 0x1a18 | 0x60c | `printk` (large debug snapshot) |
+| `xm_batt_update_work` | 0x2024 | 0xf8 | `power_supply_changed`, `generate_xm_charge_uvent` |
+| `notify_blankstate_changed_work` | 0x28f0 | 0x100 | `kobject_uevent_env`, `power_supply_changed` |
+| `qti_battery_register_panel_notifier_work` | 0x29f0 | 0x1bc | `of_drm_find_panel`, `panel_event_notifier_register` |
+| `qti_battery_register_panel_sec_notifier_work` | 0x2bac | 0x1bc | same as above (secondary panel) |
 
-### 5.4 power_supply 回调
+### 5.4 power_supply callbacks
 
-| 符号 | 地址 | 大小 | 外部调用 |
+| Symbol | Address | Size | External calls |
 |---|---|---|---|
-| `battery_psy_get_prop` | 0x32a8 | 0x210 | `power_supply_get_by_name`、`battery_chg_write` |
-| `battery_psy_set_prop` | 0x34b8 | 0x274 | `power_supply_get_drvdata`、`battery_chg_write` |
+| `battery_psy_get_prop` | 0x32a8 | 0x210 | `power_supply_get_by_name`, `battery_chg_write` |
+| `battery_psy_set_prop` | 0x34b8 | 0x274 | `power_supply_get_drvdata`, `battery_chg_write` |
 | `battery_psy_prop_is_writeable` | 0x372c | 0x2c | — |
 | `usb_psy_get_prop` | 0x2d68 | 0x1bc | `battery_chg_write` |
-| `usb_psy_set_prop` | 0x2f24 | 0x1d8 | `power_supply_get_drvdata`、`battery_chg_write`×2 |
+| `usb_psy_set_prop` | 0x2f24 | 0x1d8 | `power_supply_get_drvdata`, `battery_chg_write`×2 |
 | `usb_psy_prop_is_writeable` | 0x30fc | 0x14 | — |
 | `wls_psy_get_prop` | 0x3110 | 0x198 | `battery_chg_write` |
-| `wls_psy_set_prop` | 0x38d8 | 0x10 | — （恒返回 0 的空实现） |
-| `wls_psy_prop_is_writeable` | 0x38e8 | 0x10 | — （恒 0） |
-| `power_supply_read_temp` | 0x3758 | 0x180 | `ktime_get`、`battery_chg_write` |
+| `wls_psy_set_prop` | 0x38d8 | 0x10 | — (empty implementation that always returns 0) |
+| `wls_psy_prop_is_writeable` | 0x38e8 | 0x10 | — (always 0) |
+| `power_supply_read_temp` | 0x3758 | 0x180 | `ktime_get`, `battery_chg_write` |
 
-### 5.5 typec / 通知链 / uevent / 工具
+### 5.5 typec / notifier chains / uevent / utilities
 
-| 符号 | 地址 | 大小 | 外部调用 |
+| Symbol | Address | Size | External calls |
 |---|---|---|---|
 | `qti_typec_partner_register` | 0xda8c | 0x98 | `typec_register_partner` |
 | `qti_typec_partner_unregister` | 0xdb24 | 0x48 | `typec_unregister_partner` |
-| `qti_typec_class_init` | 0xdb6c | 0x94 | `typec_register_port`、`typec_set_data_role`、`typec_set_pwr_role` |
+| `qti_typec_class_init` | 0xdb6c | 0x94 | `typec_register_port`, `typec_set_data_role`, `typec_set_pwr_role` |
 | `qti_typec_class_deinit` | 0xdc00 | 0x58 | `typec_unregister_port` |
 | `register_hboost_event_notifier` | 0x4a0 | 0x30 | `raw_notifier_chain_register` |
 | `unregister_hboost_event_notifier` | 0x4d0 | 0x30 | `raw_notifier_chain_unregister` |
 | `pen_charge_state_notifier_register_client` | 0x628 | 0x30 | `atomic_notifier_chain_register` |
 | `pen_charge_state_notifier_unregister_client` | 0x658 | 0x30 | `atomic_notifier_chain_unregister` |
 | `screen_state_for_charge_callback` | 0xd8fc | 0x16c | `queue_work_on` |
-| `add_xiaomi_uevent` | 0xd2d0 | 0x62c | `add_uevent_var`、`snprintf` |
+| `add_xiaomi_uevent` | 0xd2d0 | 0x62c | `add_uevent_var`, `snprintf` |
 | `generate_xm_charge_uvent` | 0x1764 | 0x138 | `kobject_uevent_env` |
 | `StringToHex` | 0x3bc | 0xe4 | `strlen` |
-| `qti_battery_charger_get_prop` | 0x500 | 0x128 | `strcmp`、`power_supply_get_by_name`、`power_supply_get_drvdata`、`power_supply_put`、`battery_chg_write`（导出 `EXPORT_SYMBOL`） |
+| `qti_battery_charger_get_prop` | 0x500 | 0x128 | `strcmp`, `power_supply_get_by_name`, `power_supply_get_drvdata`, `power_supply_put`, `battery_chg_write` (exports `EXPORT_SYMBOL`) |
 
-### 5.6 直接发协议请求的 debugfs 代表（185 个中的协议相关者）
+### 5.6 debugfs representatives that send protocol requests directly (the protocol-relevant ones among the 185)
 
-| 符号 | 地址 | 大小 | 备注（来自 `.rodata` 字符串） |
+| Symbol | Address | Size | Notes (from `.rodata` strings) |
 |---|---|---|---|
-| `wireless_fw_update` | 0x3f44 | 0x498 | 无线固件升级主流程，`.rodata:0x627` 等多处 `pmic_glink_write` 上游 |
-| `wls_bin_store` | 0xade4 | 0x4e4 | 148 字节请求（固件分块） |
-| `wls_debug_show` / `wls_debug_store` | 0xba3c / 0xbb28 | 0xec / 0x174 | 220 字节调试透传 |
-| `wireless_chip_fw_show` / `_store` | 0xac38 / 0xacf8 | 0xc0 / 0xec | 116 字节 |
-| `request_vdm_cmd_show` / `_store` | 0x5808 / 0x5b88 | 0x380 / 0x340 | PD VDM 命令 |
-| `verify_digest_store` | 0x4e78 | 0x2f0 | 小米鉴权摘要 |
-| `wlscharge_control_limit_store` | 0xb798 | 0x134 | 24 字节 SET（opcode 0x51，prop 0x49） |
-| `ship_mode_en_store` | 0x469c | 0xbc | 与 ship mode 使能位 `bcdev+0x30d` 相关 |
+| `wireless_fw_update` | 0x3f44 | 0x498 | wireless firmware upgrade main flow, upstream of `pmic_glink_write` at several sites including `.rodata:0x627` |
+| `wls_bin_store` | 0xade4 | 0x4e4 | 148-byte request (firmware chunks) |
+| `wls_debug_show` / `wls_debug_store` | 0xba3c / 0xbb28 | 0xec / 0x174 | 220-byte debug passthrough |
+| `wireless_chip_fw_show` / `_store` | 0xac38 / 0xacf8 | 0xc0 / 0xec | 116 bytes |
+| `request_vdm_cmd_show` / `_store` | 0x5808 / 0x5b88 | 0x380 / 0x340 | PD VDM command |
+| `verify_digest_store` | 0x4e78 | 0x2f0 | xiaomi authentication digest |
+| `wlscharge_control_limit_store` | 0xb798 | 0x134 | 24-byte SET (opcode 0x51, prop 0x49) |
+| `ship_mode_en_store` | 0x469c | 0xbc | relates to the ship mode enable bit `bcdev+0x30d` |
 
-## 6. 未定义符号（85 个）分组
+## 6. Undefined symbols (85) grouped
 
-| 组 | 数量 | 符号 |
+| Group | Count | Symbols |
 |---|---|---|
-| pmic_glink | 3 | `pmic_glink_register_client`、`pmic_glink_unregister_client`、`pmic_glink_write` |
-| power_supply | 4 | `devm_power_supply_register`、`power_supply_changed`、`power_supply_get_by_name`、`power_supply_get_drvdata`、`power_supply_put` |
-| typec | 6 | `typec_register_port`、`typec_register_partner`、`typec_unregister_port`、`typec_unregister_partner`、`typec_set_data_role`、`typec_set_pwr_role` |
+| pmic_glink | 3 | `pmic_glink_register_client`, `pmic_glink_unregister_client`, `pmic_glink_write` |
+| power_supply | 4 | `devm_power_supply_register`, `power_supply_changed`, `power_supply_get_by_name`, `power_supply_get_drvdata`, `power_supply_put` |
+| typec | 6 | `typec_register_port`, `typec_register_partner`, `typec_unregister_port`, `typec_unregister_partner`, `typec_set_data_role`, `typec_set_pwr_role` |
 | thermal | 1 | `thermal_zone_device_register` |
-| debugfs | 3 | `debugfs_create_dir`、`debugfs_create_bool`、`debugfs_remove` |
-| panel | 2 | `panel_event_notifier_register`、`panel_event_notifier_unregister`、`of_drm_find_panel` |
-| class/kobject | 3 | `__class_register`、`class_unregister`、`kobject_uevent_env`、`add_uevent_var` |
-| firmware | 2 | `firmware_request_nowarn`、`release_firmware` |
-| OF/DT | 8 | `of_property_read_string`、`of_property_read_variable_u32_array`、`of_property_count_elems_of_size`、`of_find_property`、`of_find_node_by_name`、`of_count_phandle_with_args`、`of_parse_phandle`、`of_drm_find_panel` |
-| 字符串解析 | 5 | `kstrtobool`、`kstrtoint`、`kstrtou16`、`kstrtou8`、`kstrtouint`、`sscanf` |
-| 字符串处理 | 9 | `strcmp`、`strncmp`、`strncpy`、`strlen`、`strlcpy`、`strlcat`、`snprintf`、`scnprintf`、`StringToHex`(内部) |
-| 内存 | 7 | `devm_kmalloc`、`kmem_cache_alloc_trace`、`kmalloc_caches`、`get_zeroed_page`、`free_pages`、`memcpy`、`__stack_chk_fail`/`__stack_chk_guard` |
-| 并发/定时 | 8 | `mutex_lock`、`mutex_unlock`、`__mutex_init`、`__init_swait_queue_head`、`wait_for_completion_timeout`、`complete`、`init_timer_key`、`delayed_work_timer_fn`、`queue_work_on`、`queue_delayed_work_on`、`system_wq` |
-| 通知链 | 5 | `register_reboot_notifier`、`unregister_reboot_notifier`、`atomic_notifier_chain_register`、`atomic_notifier_chain_unregister`、`atomic_notifier_call_chain`、`raw_notifier_chain_register`、`raw_notifier_chain_unregister` |
-| 电源管理 | 6 | `device_init_wakeup`、`pm_stay_awake`、`pm_relax`、`pm_wakeup_dev_event`、`ktime_get`、`__msecs_to_jiffies` |
-| 杂项 | 3 | `msleep`、`printk`、`_dev_err`、`__platform_driver_register`、`platform_driver_unregister` |
+| debugfs | 3 | `debugfs_create_dir`, `debugfs_create_bool`, `debugfs_remove` |
+| panel | 2 | `panel_event_notifier_register`, `panel_event_notifier_unregister`, `of_drm_find_panel` |
+| class/kobject | 3 | `__class_register`, `class_unregister`, `kobject_uevent_env`, `add_uevent_var` |
+| firmware | 2 | `firmware_request_nowarn`, `release_firmware` |
+| OF/DT | 8 | `of_property_read_string`, `of_property_read_variable_u32_array`, `of_property_count_elems_of_size`, `of_find_property`, `of_find_node_by_name`, `of_count_phandle_with_args`, `of_parse_phandle`, `of_drm_find_panel` |
+| string parsing | 5 | `kstrtobool`, `kstrtoint`, `kstrtou16`, `kstrtou8`, `kstrtouint`, `sscanf` |
+| string handling | 9 | `strcmp`, `strncmp`, `strncpy`, `strlen`, `strlcpy`, `strlcat`, `snprintf`, `scnprintf`, `StringToHex`(internal) |
+| memory | 7 | `devm_kmalloc`, `kmem_cache_alloc_trace`, `kmalloc_caches`, `get_zeroed_page`, `free_pages`, `memcpy`, `__stack_chk_fail`/`__stack_chk_guard` |
+| concurrency/timers | 8 | `mutex_lock`, `mutex_unlock`, `__mutex_init`, `__init_swait_queue_head`, `wait_for_completion_timeout`, `complete`, `init_timer_key`, `delayed_work_timer_fn`, `queue_work_on`, `queue_delayed_work_on`, `system_wq` |
+| notifier chains | 5 | `register_reboot_notifier`, `unregister_reboot_notifier`, `atomic_notifier_chain_register`, `atomic_notifier_chain_unregister`, `atomic_notifier_call_chain`, `raw_notifier_chain_register`, `raw_notifier_chain_unregister` |
+| power management | 6 | `device_init_wakeup`, `pm_stay_awake`, `pm_relax`, `pm_wakeup_dev_event`, `ktime_get`, `__msecs_to_jiffies` |
+| misc | 3 | `msleep`, `printk`, `_dev_err`, `__platform_driver_register`, `platform_driver_unregister` |
 
-（部分行数量与列表长度不一致，因为一个符号可能同时属于两组；完整原始清单见 §8 的 `03-nm-undef.txt`。）
+(Some row counts do not match their list length because one symbol can belong to two groups at once; the complete raw list is `03-nm-undef.txt` from §8.)
 
-## 7. 关键数据对象（`llvm-nm -S` + 重定位交叉验证）
+## 7. Key data objects (`llvm-nm -S` + relocation cross-check)
 
-| 对象 | 位置 | 大小 | 内容 |
+| Object | Location | Size | Contents |
 |---|---|---|---|
-| `battery_chg_driver` | `.data:0x68` | 0xf0 | `platform_driver`：+0 `probe`→`battery_chg_probe.cfi_jt`，+8 `remove`，+0x28 `name`→`.rodata:0x755` "qti_battery_charger"，+0x50 `of_match_table`→`.rodata:0x2bd8`，+0x88 `shutdown` |
-| `battery_chg_match_table` | `.rodata:0x2bd8` | 0x190 | `qcom,battery-charger`、`qcom,wireless-fw-name`、`qcom,thermal-mitigation`、`qcom,shutdown-voltage` 等 |
-| `batt_psy_desc` | `.rodata:0x3188` | 0x68 | `power_supply_desc`：name="battery"(0xce9)、type=1、props=`battery_props`(.data:0x2c8, 24 项)、get/set/writeable、`no_thermal=1` |
-| `usb_psy_desc` | `.data:0x198` | 0x68 | name="usb"(0x27ef)、type=4、`usb_types`(.data:0x200, 10 项)、num=10、props=`usb_props`(.data:0x228, 8 项) |
-| `wls_psy_desc` | `.rodata:0x31f0` | 0x68 | name="wireless"(0x872)、type=12、props=`wls_props`(.data:0x328, 6 项) |
-| `battery_prop_map` | `.rodata:0x2d68` | 0x64 | 25 项 u32：wire→psych 映射，见 02 §5 |
-| `usb_prop_map` | `.rodata:0x2dcc` | 0x34 | 13 项 |
-| `wls_prop_map` | `.rodata:0x2e00` | 0x1c | 7 项 |
-| `xm_prop_map` | `.rodata:0x2e1c` | 0x2ec | 187 项（.rodata 内全 0，运行时由响应填充） |
-| `battery_class_groups` / `battery_class_group` / `battery_class_attrs` | `.data:0x158` / `.rodata:0x3258` / `.data:0x340` | 0x10 / 0x28 / 0x488 | class 名为 `.rodata:0x130a` "qcom-battery"；attrs 数组 144 项 + NULL（145 个槽，末尾 0） |
-| class 属性结构体数组 | `.data:0x7c8–0x19c8` | 每个 0x20 | `{name*, mode u16, show*, store*}` |
-| `psy_tzd_ops` | `.data:0x250` | 0x78 | `thermal_zone_device_ops`（`.rodata:0x3188` 的 batt_psy 用） |
-| `usb_psy_supported_types` | `.data:0x200` | 0x28 | 10 个 `POWER_SUPPLY_USB_TYPE_*` |
-| `qc_power_supply_usb_type_text` / `power_supply_usb_type_text` / `power_supply_usbc_text` | `.rodata:0x3108/0x3130/0x3280` | — | 文本表（`POWER_SUPPLY_*=%s` 打印用） |
+| `battery_chg_driver` | `.data:0x68` | 0xf0 | `platform_driver`: +0 `probe`→`battery_chg_probe.cfi_jt`, +8 `remove`, +0x28 `name`→`.rodata:0x755` "qti_battery_charger", +0x50 `of_match_table`→`.rodata:0x2bd8`, +0x88 `shutdown` |
+| `battery_chg_match_table` | `.rodata:0x2bd8` | 0x190 | `qcom,battery-charger`, `qcom,wireless-fw-name`, `qcom,thermal-mitigation`, `qcom,shutdown-voltage` and so on |
+| `batt_psy_desc` | `.rodata:0x3188` | 0x68 | `power_supply_desc`: name="battery"(0xce9), type=1, props=`battery_props`(.data:0x2c8, 24 entries), get/set/writeable, `no_thermal=1` |
+| `usb_psy_desc` | `.data:0x198` | 0x68 | name="usb"(0x27ef), type=4, `usb_types`(.data:0x200, 10 entries), num=10, props=`usb_props`(.data:0x228, 8 entries) |
+| `wls_psy_desc` | `.rodata:0x31f0` | 0x68 | name="wireless"(0x872), type=12, props=`wls_props`(.data:0x328, 6 entries) |
+| `battery_prop_map` | `.rodata:0x2d68` | 0x64 | 25 u32 entries: wire→psych mapping, see 02 §5 |
+| `usb_prop_map` | `.rodata:0x2dcc` | 0x34 | 13 entries |
+| `wls_prop_map` | `.rodata:0x2e00` | 0x1c | 7 entries |
+| `xm_prop_map` | `.rodata:0x2e1c` | 0x2ec | 187 entries (all zero in `.rodata`, filled at runtime from responses) |
+| `battery_class_groups` / `battery_class_group` / `battery_class_attrs` | `.data:0x158` / `.rodata:0x3258` / `.data:0x340` | 0x10 / 0x28 / 0x488 | class name is `.rodata:0x130a` "qcom-battery"; attrs array has 144 entries + NULL (145 slots, 0 at the end) |
+| class attribute struct array | `.data:0x7c8–0x19c8` | 0x20 each | `{name*, mode u16, show*, store*}` |
+| `psy_tzd_ops` | `.data:0x250` | 0x78 | `thermal_zone_device_ops` (used by the batt_psy at `.rodata:0x3188`) |
+| `usb_psy_supported_types` | `.data:0x200` | 0x28 | 10 `POWER_SUPPLY_USB_TYPE_*` |
+| `qc_power_supply_usb_type_text` / `power_supply_usb_type_text` / `power_supply_usbc_text` | `.rodata:0x3108/0x3130/0x3280` | — | text tables (for the `POWER_SUPPLY_*=%s` prints) |
 
-## 8. 复现命令
+## 8. Reproduction commands
 
 ```bash
-# 全部在 WSL 内执行（Windows 侧无 LLVM）
+# all of this runs inside WSL (no LLVM on the Windows side)
 KO=/mnt/e/k60-work/firmware/qti_battery_charger_main_m81.ko
 OUT=/mnt/e/hackios/_scratch/charger-ko
 
-llvm-readelf -h -S -n "$KO"            > $OUT/00-elf-header.txt   # 37 节 + BuildID
-llvm-nm -S --defined-only -n "$KO"     > $OUT/02-nm-defined.txt   # 675 行
-llvm-nm -u "$KO"                       > $OUT/03-nm-undef.txt     # 85 行
-llvm-objdump -dr "$KO"                 > $OUT/05-objdump-dr.txt   # 反汇编+重定位
+llvm-readelf -h -S -n "$KO"            > $OUT/00-elf-header.txt   # 37 sections + BuildID
+llvm-nm -S --defined-only -n "$KO"     > $OUT/02-nm-defined.txt   # 675 lines
+llvm-nm -u "$KO"                       > $OUT/03-nm-undef.txt     # 85 lines
+llvm-objdump -dr "$KO"                 > $OUT/05-objdump-dr.txt   # disassembly + relocations
 llvm-objdump -s -j .rodata "$KO"       > $OUT/06-rodata.txt
-llvm-readelf -p .modinfo "$KO"         # 模块自述
+llvm-readelf -p .modinfo "$KO"         # module self-description
 
-# brief 粗筛口径复现（97 / 63 / 32 / 66）
+# reproduce the brief's coarse count (97 / 63 / 32 / 66)
 llvm-nm -S --defined-only -n "$KO" | grep -Ei 'charger|batt|usb_pd|smb|glink|power_supply' | wc -l        # 97
 llvm-nm -S --defined-only -n "$KO" | grep -Ei 'charger|batt|usb_pd|smb|glink|power_supply' | awk '$3 ~ /^[tTW]$/' | wc -l   # 63
-llvm-nm -S --defined-only -n "$KO" | grep -Ei 'charger|batt|usb_pd|smb|glink|power_supply' | grep -v '\.cfi_jt' | wc -l    # 66（含对象）
+llvm-nm -S --defined-only -n "$KO" | grep -Ei 'charger|batt|usb_pd|smb|glink|power_supply' | grep -v '\.cfi_jt' | wc -l    # 66 (includes objects)
 ```
 
-## 附录 A · 全部 232 个函数符号
+## Appendix A · All 232 function symbols
 
-> 由 `symtab.md` 原样拼接生成（`llvm-nm -S --defined-only -n` + `llvm-objdump -dr` 的 `R_AARCH64_CALL26` 目标）。`地址` 为 `.text` 内偏移；`init_module`/`cleanup_module` 属于 `.init.text`/`.exit.text`。
+> Generated by concatenating `symtab.md` as-is (the `R_AARCH64_CALL26` targets from `llvm-nm -S --defined-only -n` + `llvm-objdump -dr`). `Address` is the offset inside `.text`; `init_module`/`cleanup_module` belong to `.init.text`/`.exit.text`.
 | cleanup_module | 0x0 | 0x2c | .init/.exit | platform_driver_unregister |
 | init_module | 0x0 | 0x34 | .init/.exit | __platform_driver_register |
 | StringToHex | 0x3bc | 0xe4 | .text | strlen |

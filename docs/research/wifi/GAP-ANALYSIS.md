@@ -1,49 +1,49 @@
-# WiFi 差距分析（SA-03）
+# WiFi gap analysis (SA-03)
 
-> 来源：subagent SA-03，2026-11-12
-> 状态：只读调研完成，结论已落库
-> 关联：`docs/research/wifi/RESEARCH.md`（①②③④⑤⑥）、`patches/wifi/`
+> Source: subagent SA-03, 2026-11-12
+> Status: read-only investigation complete, conclusions recorded
+> Related: `docs/research/wifi/RESEARCH.md` (①②③④⑤⑥), `patches/wifi/`
 
 ---
 
-## 1. Pong WiFi 源码全貌
+## 1. The full picture of Pong's WiFi source
 
-位置：`references/pong-wifi/`（子模块仓，分支 `origin/port/ios18e-native-302`，HEAD `20e1e5b`），14 文件。
-**5 个实现文件共 1,771 行**（2026-11-14 实测 `wc -l`：617+779+137+76+162；原写 1,919 是误计）：
+Location: `references/pong-wifi/` (submodule repo, branch `origin/port/ios18e-native-302`, HEAD `20e1e5b`), 14 files.
+**The five implementation files total 1,771 lines** (measured `wc -l` on 2026-11-14: 617+779+137+76+162; the earlier 1,919 was a miscount):
 
-| 文件 | 大小 | 行数 | 作用 |
+| File | Size | Lines | Role |
 |---|---|---|---|
-| `PongWifiPlatform.cpp` | 40,764 B | 617 | **PCIe0 冷启动全流程**（`coldLink()` 有完整 **82 条 PHY 表**；「46 步寄存器序列」查无出处，见 §1 末）|
+| `PongWifiPlatform.cpp` | 40,764 B | 617 | **full PCIe0 cold start** (`coldLink()` carries the complete **82-entry PHY table**; the "46-step register sequence" has no source, see the end of §1)|
 | `PongWifiNet.cpp` | 47,656 B | 779 | `IO80211Controller` / `IO80211Interface` / `Pong80211UserClient` + Apple80211 ioctl |
-| `PongWifiPci.cpp` | 6,010 B | 137 | 只读接管 |
-| `PongWifiFirmware.cpp` | 3,984 B | 76 | PWF2 加载 |
+| `PongWifiPci.cpp` | 6,010 B | 137 | read-only takeover |
+| `PongWifiFirmware.cpp` | 3,984 B | 76 | PWF2 loading |
 | `ath11k/PongAth11k.c` | 7,248 B | 162 | `nw_wifi_start` / `nw_wifi_step` |
 
-82 条 PHY 表已提取并换算成绝对地址（出处：K60 live FDT `qcom,phy-sequence` = 984 B，984/12 = 82 项，`fdt_dump.txt:16463`）。
+The 82-entry PHY table has been extracted and converted to absolute addresses (source: K60 live FDT `qcom,phy-sequence` = 984 B, 984/12 = 82 entries, `fdt_dump.txt:16463`).
 
-**「46 步寄存器序列」这个数字查无出处**：`PongWifiPlatform.cpp` 全文 `log(` 只有 14 次、无「46」字面，`impl/wifi` 全树 grep「46 步 / 46 steps」0 命中。写作「coldLink() 的寄存器写入序列」即可，不要保留具体步数。
+**The number "46-step register sequence" has no source**: `PongWifiPlatform.cpp` has only 14 `log(` calls in the whole file and no literal "46", and grepping `46 steps` (in either the Chinese or the English wording) across the `impl/wifi` tree gives 0 hits. Write "the register write sequence in coldLink()" and drop the step count.
 
-## 2. 端点与平台地址（实测值）
+## 2. Endpoint and platform addresses (measured values)
 
 ```
-端点       17CB:1103
+endpoint   17CB:1103
 subsys     17CB:0108
 BAR0       0x60200000 / 2 MiB
 SID        root 0x1C00 / BDF100 → 0x1C01
-IOVA       0xA0000000（DT pool 256 MiB，代码用 64 MiB arena）
-MSI        Pong: PARF MSI0 (bit23) → GIC INTID 172 (SPI 140)；K60 运行时: ITS-MSI 32 向量（299-330）
+IOVA       0xA0000000 (DT pool 256 MiB, code uses a 64 MiB arena)
+MSI        Pong: PARF MSI0 (bit23) → GIC INTID 172 (SPI 140); K60 runtime: ITS-MSI 32 vectors (299-330)
 ```
 
-**每一项的出处（2026-11-14 回溯；端点 ID / BAR0 为实机实测）**：
+**Provenance for each item (traced back 2026-11-14; endpoint ID / BAR0 measured on the real device)**:
 
-- `17CB:1103` —— **K60 实测**：`/sys/bus/pci/devices/0000:01:00.0/{vendor,device}` = `0x17cb`/`0x1103`，配置空间 0x00 = `cb 17 03 11`（`E:/k60-work/evidence/pci-id-20261114/pci-identity.txt`、`config64-attempt2.txt`）。Pong 侧：`configs/pong-wifi-sm8475.json`（device 4355）与 `PongWifiPlatform.cpp:585` 的 `board={...,0x1103,...}`。
-- `subsys 17CB:0108` —— **K60 实测**：`subsystem_device` = `0x0108`（264），配置空间 0x2c = `cb 17 08 01`（同上证据）。Pong 侧：`PongWifiPlatform.cpp:344` 的校验值 `cfg.r(0x2c)!=0x010817cb`（`PongWifiPci.cpp:117` 同值）。
-- `BAR0 0x60200000` / **2 MiB** —— **K60 实测**：`/sys/bus/pci/devices/0000:01:00.0/resource` 第 1 行 `0x0000000060200000 0x00000000603fffff 0x0000000000140204`（2 MiB），`/proc/iomem` 为 `60200000-603fffff : 0000:01:00.0`（`E:/k60-work/evidence/pci-id-20261114/resource.txt`、`iomem-pci.txt`）。Pong 代码：`PongWifiPlatform.cpp:354` `bar.open(0x60200000,0x200000)`。**基址与大小均有实测。**
-- `SID 0x1C00 / 0x1C01` —— live FDT `qcom,smmu-sid-base = <0x1c00>`、`iommu-map = <0x0 0x5b 0x1c00 0x1 0x100 0x5b 0x1c01 0x1>`（`fdt_dump.txt:16446-16447`）。
-- `IOVA 0xA0000000` —— Pong `PongWifiPlatform.cpp:43`；K60 live FDT `qcom,iommu-dma-addr-pool = <0xa0000000 0x10000000>`（`fdt_dump.txt:16482`，256 MiB pool），代码用 64 MiB arena（`:46`）。
-- `MSI SPI140 / INTID 172` —— Pong `PongWifiPlatform.cpp:45` `PcieGlobalIntid=32+140, ParfMsi0=1u<<23`；K60 live FDT `interrupt-map` 解析 child_int 0→SPI140（+32 = GIC 172），脚本 `scratch/refmine/imap2.py`。**注意**：K60 运行时 `/proc/interrupts` 显示该端点实际使用 ITS-MSI 524289..524306（32 向量）供 `mhi`/`pci0_wlan_ce_*`/`pci0_wlan_grp_dp_*`（`interrupts.txt`、`msi_irqs.txt`）；「PARF MSI0→SPI140」是静态 DT 推导，实际 MSI 路由需再核。
+- `17CB:1103` — **K60 measured**: `/sys/bus/pci/devices/0000:01:00.0/{vendor,device}` = `0x17cb`/`0x1103`, config space 0x00 = `cb 17 03 11` (`E:/k60-work/evidence/pci-id-20261114/pci-identity.txt`, `config64-attempt2.txt`). Pong side: `configs/pong-wifi-sm8475.json` (device 4355) and `PongWifiPlatform.cpp:585`'s `board={...,0x1103,...}`.
+- `subsys 17CB:0108` — **K60 measured**: `subsystem_device` = `0x0108` (264), config space 0x2c = `cb 17 08 01` (same evidence). Pong side: the check value `cfg.r(0x2c)!=0x010817cb` at `PongWifiPlatform.cpp:344` (same value at `PongWifiPci.cpp:117`).
+- `BAR0 0x60200000` / **2 MiB** — **K60 measured**: line 1 of `/sys/bus/pci/devices/0000:01:00.0/resource` is `0x0000000060200000 0x00000000603fffff 0x0000000000140204` (2 MiB), and `/proc/iomem` is `60200000-603fffff : 0000:01:00.0` (`E:/k60-work/evidence/pci-id-20261114/resource.txt`, `iomem-pci.txt`). Pong code: `PongWifiPlatform.cpp:354` `bar.open(0x60200000,0x200000)`. **Both base and size measured.**
+- `SID 0x1C00 / 0x1C01` — live FDT `qcom,smmu-sid-base = <0x1c00>`, `iommu-map = <0x0 0x5b 0x1c00 0x1 0x100 0x5b 0x1c01 0x1>` (`fdt_dump.txt:16446-16447`).
+- `IOVA 0xA0000000` — Pong `PongWifiPlatform.cpp:43`; K60 live FDT `qcom,iommu-dma-addr-pool = <0xa0000000 0x10000000>` (`fdt_dump.txt:16482`, 256 MiB pool), the code uses a 64 MiB arena (`:46`).
+- `MSI SPI140 / INTID 172` — Pong `PongWifiPlatform.cpp:45` `PcieGlobalIntid=32+140, ParfMsi0=1u<<23`; K60 live FDT `interrupt-map` parses child_int 0→SPI140 (+32 = GIC 172), script `scratch/refmine/imap2.py`. **Note**: at runtime K60's `/proc/interrupts` shows this endpoint actually using ITS-MSI 524289..524306 (32 vectors) for `mhi`/`pci0_wlan_ce_*`/`pci0_wlan_grp_dp_*` (`interrupts.txt`, `msi_irqs.txt`); "PARF MSI0→SPI140" is a static DT derivation, the real MSI routing needs another check.
 
-| 窗口 | 基址 | 大小 |
+| Window | Base | Size |
 |---|---|---|
 | GCC | 0x100000 | 0xA0000 |
 | TLMM | 0xF100000 | 0xD0000 |
@@ -57,51 +57,51 @@ MSI        Pong: PARF MSI0 (bit23) → GIC INTID 172 (SPI 140)；K60 运行时: 
 | SPMI obs | 0xC440000 | — |
 | cmd-db | 0x80860000 | 0x20000 |
 
-## 3. ⚠️ 重大发现：我们不是「没有」，是「有但从未应用」
+## 3. ⚠️ Major finding: we do not "not have it", we "have it and never applied it"
 
-`patches/wifi/` 已有 **0001-0010 共 10 个补丁，合计 211,731 B（206.8 KiB）**，含：
-- 14 个 PongWifi 文件
-- K60 profile
-- 4 个构建脚本
+`patches/wifi/` already holds **10 patches, 0001-0010, totalling 211,731 B (206.8 KiB)**, containing:
+- 14 PongWifi files
+- the K60 profile
+- 4 build scripts
 - defconfig
 - UFS lease/ready
-- DTPlatform 钩子
+- DTPlatform hooks
 
-`impl/wifi` 证据显示主机侧真编译过：`ATH11K_RC=0` / `BUILD_RC=0`。
+Evidence under `impl/wifi` shows the host side really did compile: `ATH11K_RC=0` / `BUILD_RC=0`.
 
-**但三件事让它完全无效**：
+**But three things make it completely ineffective**:
 
-| 问题 | 证据 | 后果 |
+| Problem | Evidence | Consequence |
 |---|---|---|
-| **没有 applier 脚本读 `patches/wifi/series`** | `scripts/` 全域 grep `patches/wifi` 0 命中 | 系列文件存在也**不会自动应用** |
-| ~~README 说必需的 `0010` 不存在~~ **已补**：`0010-scripts-build-xnu-wifi-archive.patch`（1,629 B）与 `patches/wifi/series`（10 行）都已落库（提交 `4fe2f52`） | `ls patches/wifi`、`git log` | 仍需人工按 series 应用；README 表格里的旧名 `0010-scripts-build-xnu-4k-baseline-wifi.patch` 与实际文件名不一致 |
-| 工作树里 `drivers/PongWifi`、`configs/mondrian-wifi-sm8475.json`、`nw_abi.h` 都不存在 | `ls` | 补丁从未落盘 |
+| **No applier script reads `patches/wifi/series`** | grep `patches/wifi` across `scripts/` gives 0 hits | the series file exists and is still **never applied automatically** |
+| ~~The README says the required `0010` does not exist~~ **now added**: `0010-scripts-build-xnu-wifi-archive.patch` (1,629 B) and `patches/wifi/series` (10 lines) are both committed (commit `4fe2f52`) | `ls patches/wifi`, `git log` | still has to be applied by hand following series; the old name in the README table, `0010-scripts-build-xnu-4k-baseline-wifi.patch`, does not match the actual file name |
+| `drivers/PongWifi`, `configs/mondrian-wifi-sm8475.json` and `nw_abi.h` do not exist in the work tree | `ls` | the patches never landed |
 
-**这和 `0403` 是同一个模式**：数据在，没人引用，等于不存在。
+**This is the same pattern as `0403`**: the data is there, nobody references it, so it does not exist.
 
-## 4. ⚠️ 一个真 bug：refgen 索引写错
+## 4. ⚠️ A real bug: wrong refgen index
 
-`PongWifiPlatform.cpp:221`：
+`PongWifiPlatform.cpp:221`:
 
 ```c
-gcc.w(0x7b04c, (1u << 8) | 11u);   // 11 = Pong 的 refgen 索引
+gcc.w(0x7b04c, (1u << 8) | 11u);   // 11 = Pong's refgen index
 ```
 
-**K60 profile 的 100 MHz 在 index 10**（index 11 全 0），而 `0009` 的脚本也断言 `[10]`。
+**K60's profile puts 100 MHz at index 10** (index 11 is all zeros), and the `0009` script asserts `[10]` as well.
 
-**首次 bring-up 必选错父时钟 → 链路训练会失败。**
+**The first bring-up is guaranteed to pick the wrong parent clock → link training fails.**
 
-`:335` 的 `gcc.w(0x7b04c, 1)` 也要按 K60 重算。
+`gcc.w(0x7b04c, 1)` at `:335` also has to be recomputed for K60.
 
-## 5. 固件不在我们手里
+## 5. We do not have the firmware
 
-`/mnt/d/Android/k60-ios/firmware/` 只有 GPU 固件（`a730_sqe.fw` 74,676 B 等 5 个）
-+ `history/mondrian-fdt.img` 920,992 B + `pong-boot.img` 1,277,952 B。**无 qca6490/amss。**
+`/mnt/d/Android/k60-ios/firmware/` holds only GPU firmware (`a730_sqe.fw` 74,676 B and 4 others)
++ `history/mondrian-fdt.img` 920,992 B + `pong-boot.img` 1,277,952 B. **No qca6490/amss.**
 
-全机唯一 PWF2 是 23 字节假固件打出的 16,407 B 测试包（`impl/wifi/work/build/wifi-native/PongWifiFirmware.bin`）。
-C:/D: 全盘 `qca6490` / `amss.bin` / `.pwf` 均 0 命中。
+The only PWF2 on the whole machine is the 16,407 B test pack built from 23 bytes of fake firmware (`impl/wifi/work/build/wifi-native/PongWifiFirmware.bin`).
+Across all of C:/D: `qca6490`, `amss.bin` and `.pwf` all give 0 hits.
 
-**真实固件只能从设备 `/vendor/firmware_mnt/image/qca6490/` 只读提取**：
+**The real firmware can only be extracted read-only from the device at `/vendor/firmware_mnt/image/qca6490/`**:
 ```
 amss.bin        5,470,128
 amss20.bin      5,296,128
@@ -110,48 +110,48 @@ Data20.msc        916,071
 bd_m11agf.elf      60,000
 ```
 
-## 6. DMA：我们**没有**官方说的那套接口
+## 6. DMA: we do **not** have the interface set the official docs describe
 
-`drivers/NativeUfs` 没有 `native_ufs_extra_*` / `native_ufs_part_*`，也没有导出的
-`dma_alloc` / `read_partition`。
+`drivers/NativeUfs` has neither `native_ufs_extra_*` / `native_ufs_part_*`, nor exported
+`dma_alloc` / `read_partition`.
 
-那套名字只在 Sheng 的 `NativeUfs.cpp:299-303,1641`，**且是全局变量不是函数**。
+Those names appear only in Sheng's `NativeUfs.cpp:299-303,1641`, **and they are global variables, not functions**.
 
-**Pong 路线不用它**：自建 64 MiB `IOBufferMemoryDescriptor` arena + `ArmSmmu4K` 页表。
-只需要：
-- `planUfsSmmu`（我们 `SmmuTakeover.h:98` **有**）
-- `pong_ufs_ready` 与 `pong_smmu_lease_lock/unlock`（`patch 0004` 补）
+**Pong's route does not use it**: it builds its own 64 MiB `IOBufferMemoryDescriptor` arena plus an `ArmSmmu4K` page table.
+All it needs:
+- `planUfsSmmu` (we **have** it at `SmmuTakeover.h:98`)
+- `pong_ufs_ready` and `pong_smmu_lease_lock/unlock` (added by `patch 0004`)
 
-`hostRead4k(lun, lba, blocks, dst)` 存在但是 `static`，非导出。
+`hostRead4k(lun, lba, blocks, dst)` exists but is `static`, not exported.
 
-## 7. 最小路径：读端点 ID 不需要 DMA/SMMU/MSI/固件
+## 7. Minimal path: reading the endpoint ID needs no DMA/SMMU/MSI/firmware
 
-`coldLink()` 在 `isolation()` 之前就做 `cfg.r(0)` / `cfg.r(0x2C)` 校验。
+`coldLink()` validates `cfg.r(0)` / `cfg.r(0x2C)` before `isolation()`.
 
-**第一阶段只需**：
-1. GPIO 时序
-2. 六路电源
-3. GCC 时钟 / GDSC / reset
-4. 82 条 PHY 表
+**Stage one needs only**:
+1. GPIO timing
+2. the six power rails
+3. GCC clocks / GDSC / reset
+4. the 82-entry PHY table
 5. DBI
 6. iATU
 
-**真正拦路的两件事**：
-- **RSC 默认被 `0003` 门禁死**（`k60_wifi_rsc=0` → `supplies()` 必失败）
-- **refgen 索引 11→10**
+**The two things actually in the way**:
+- **RSC is gated dead by default in `0003`** (`k60_wifi_rsc=0` → `supplies()` is guaranteed to fail)
+- **the refgen index 11→10**
 
-## 8. 建议优先级
+## 8. Suggested priority
 
-| # | 做什么 | 理由 |
+| # | What to do | Why |
 |---|---|---|
-| 1 | 修 refgen 索引并参数化 | 一行 bug，不修必然失败 |
-| 2 | 决定 RSC 策略 | 只读探针 or 信任 bootloader 已上电的 fallback |
-| 3 | 写一个读 `patches/wifi/series` 的 applier | 系列与 `0010` 都已落库，但没有脚本应用它 |
-| 4 | 从设备提固件生成真 PWF2 | 只读提取，设备在线时可做 |
+| 1 | fix the refgen index and parameterise it | a one-line bug, guaranteed to fail unfixed |
+| 2 | decide the RSC strategy | read-only probe or a fallback that trusts the bootloader already powered it |
+| 3 | write an applier that reads `patches/wifi/series` | both series and `0010` are committed, but no script applies them |
+| 4 | extract the firmware from the device and build a real PWF2 | read-only extraction, doable while the device is online |
 
-## 结论
+## Conclusion
 
-**WiFi 是三块空白区里最接近可用的**：代码有了（1,771 行）、补丁有了（211,731 B）、
-主机侧编译过了，只差**接进系列 + 修一个索引 + 拿固件**。
+**Of the three blank areas, WiFi is the closest to usable**: the code exists (1,771 lines), the patches exist (211,731 B),
+the host side compiled; all that is missing is **wiring it into the series + fixing one index + getting the firmware**.
 
-这是「有但没接线」的典型，和 `0403` 固件补丁、`1e1a70e` ADT 修复同一个模式。
+This is the textbook "present but not wired up" case, the same pattern as the `0403` firmware patch and the `1e1a70e` ADT fix.
