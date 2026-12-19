@@ -1,5 +1,24 @@
 # K60 iOS port — decision record (DECISIONS)
 
+## D-2026-12-19-01 iOS 27 line frozen; native iOS 27 work moves to the HakiOS route
+
+- **Date**: 2026-12-19
+- **Background**: the UniXNU `feat/ios27` line has not reached Home with an iPhone 27 profile: `cupid` stalls in `bsd_init`, `houji` in `launchd`, `shennong` in `_arm_init` and `vermeer` in root lookup, and the only iOS 27 Home reached with this framework was an iPadOS 27 profile (`sheng`, `uke`). The HakiOS route (`oosexgang/xnu-uefi`: OpenDuet, `loader.efi` and `tools/ios`, with `oosexgang/hakios-xnu-kernel` branch `darwin`) is the only native iOS 27 route with repeated Home on Qualcomm phones (SM7350, SM8150, SM7125, SM7150). The K60 hardware facts measured for iOS 16 (ios-mondrian) transfer to it.
+- **Decision**:
+  1. Freeze this line as it stands; do not delete the branch. No new iOS 27 work lands here until the HakiOS route is abandoned or succeeds.
+  2. The new work lives in its own device repository (`hakios-mondrian`), private until its contents are scrubbed; the loader and kernel changes go upstream as pull requests.
+  3. Target iOS 27.2 (24B119) as an iPhone 12 (iPhone12,1), no Apple kexts, `pacstrip` userland, boot from RAM. The phone stays on `fastboot boot` only; the iOS 16 root on `darwin` (sda38) is untouched and persistence is not started without explicit approval.
+- **Pending in the frozen line, for whoever retakes it**:
+  1. **P-313 overflow.** `patches/xnu-12377/k60-console-font-scale.patch` keeps the `vc_render_char()` block (`for (line = 0; line < VC_CH; line++)`): with `k60_fontscale=3` it writes 1536 B into a 512 B buffer per character. Emilelu's `0544` removed it. Candidate for the 2026-11-28 black screen.
+  2. **Prelink roots on `feat/ios27-upstream`.** `bda3eb38` copied the 44 iPad roots from sheng (a 49-entry collection), including `com.apple.iokit.IOHIDEventDriver`, which the iPhone17,2 kernelcache does not have. Return to the profile's 30 roots and check with `scripts/check-prelink-roots.py --kernelcache <24A446>`.
+  3. **PAC.** The claim at `docs/engineering/IOS27.md:235` ("the firmware disabled PAC") is probably false: the capture had only EnIA/EnIB with the MMU off; ISAR1 gives GPA = 1, against `IOS27.md:185`; cupid saw a real FPAC fault (EC 0x1C) on the same cores with all four bits active. Repeat the test with the MMU on: bits 0xC8002000, APGA key, and print `TCR_EL1`.
+  4. **Map of the next blockers** (cupid, `docs/research/STATE.md` and `patches/xnu/series`): `*_chk` bindings and `ml_get_hwclock`; UFS SMMU stream; root trust; trust bundle + `amfi_get_out_of_my_way=1`; TLB shootdown hang; the `pac-sctlr`, `pac-subtype`, `pac-srkey` and `native-pac-arm64-user-jop` patches.
+  5. **DarwinBoot upstream:** changes `c6c50118e7`, `44dd5f0494`, `1b49280213` and `f47689c0a0`, and the `entry_probe_reset_after` probe, are not picked up yet.
+  6. **`userdata` geometry.** `board.toml [userdata]` uses Emilelu's geometry (a 32 GiB `unixnu` partition), but on this phone sda38 is `darwin`, 64 GiB. Measure it before F3.
+- **Verification**: this entry is in force while no commit on `feat/ios27` adds iOS 27 work; the HakiOS work records its own boots in its device repository.
+- **Rollback**: reopen the line by reverting this entry and resuming from the pendings above.
+- **Related files**: `docs/engineering/IOS27.md`, `patches/xnu-12377/k60-console-font-scale.patch`, `docs/research/STATE.md`, `board.toml`.
+
 ## D-2026-11-04-04 trust cache path decision, addendum: the v4 "B decision" recorded + cdc2 recurrence verdict
 
 - **Date**: 2026-11-04 (addendum to the 11-03 decision + the 11-04 evening recurrence verdict)
