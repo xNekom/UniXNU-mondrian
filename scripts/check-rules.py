@@ -25,7 +25,7 @@ RULES = REPO / "docs" / "engineering" / "RULES.toml"
 PITFALLS = REPO / "docs" / "engineering" / "PITFALLS.md"
 AGENTS = REPO / "AGENTS.md"
 
-PITFALL_HEADING = re.compile(r"^#{2,3}\s*P-(\d{3})")
+PITFALL_HEADING = re.compile(r"^#{2,3}\s*P-(\d{2,3})", re.MULTILINE)
 HARD_HEADING = re.compile(r"^##\s*★(\d+)", re.MULTILINE)
 # `### 铁则 9` is the original Chinese heading; `### Iron rule 9` is the English
 # rewrite. Both are accepted so translating AGENTS.md does not turn the coverage
@@ -47,10 +47,17 @@ def iron_rules_in_agents() -> set[str]:
 
 
 def pitfalls_in_log() -> set[str]:
+    """Return the pitfall ids the log actually declares.
+
+    The log numbers early entries ``P-01`` and later ones ``P-156``, so the
+    heading match accepts two or three digits and the id is normalised to three.
+    Requiring exactly three digits made this function return an empty set, which
+    silently disabled the "every new pitfall needs a check" coverage below.
+    """
     if not PITFALLS.is_file():
         return set()
     text = PITFALLS.read_text(encoding="utf-8", errors="replace")
-    return {f"P-{n}" for n in PITFALL_HEADING.findall(text, re.MULTILINE)}
+    return {f"P-{int(n):03d}" for n in PITFALL_HEADING.findall(text)}
 
 
 def hard_rules_in_doc() -> set[str]:

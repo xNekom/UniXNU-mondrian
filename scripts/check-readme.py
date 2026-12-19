@@ -92,7 +92,13 @@ def check_dates():
     problems = []
     if README.exists() and STATUS.exists():
         zh = _find_line(read(README), '最后更新', 'README date')
-        st = _find_line(read(STATUS), '本轮更新时间', 'STATUS date')
+        # STATUS.md is English since 2026-11-18; the Chinese label is still
+        # accepted so an older checkout keeps passing.
+        st = ''
+        for _marker in ('本轮更新时间', 'Updated this round'):
+            st = _find_line(read(STATUS), _marker, 'STATUS date')
+            if st:
+                break
         d_zh, d_st = _date_from(zh), _date_from(st)
         if d_zh is None:
             problems.append('README.md 的「最后更新」行没有 YYYY-MM-DD 日期')

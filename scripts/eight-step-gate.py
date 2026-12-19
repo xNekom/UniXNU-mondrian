@@ -228,17 +228,25 @@ if __name__ == '__main__':
 sec('W', 'STATUS.md 与 EIGHT-STEPS.toml 硬件覆盖一致')
 
 # STATUS.md 的中文硬件名 -> EIGHT-STEPS.toml 的 key
+# 2026-11-18: STATUS.md 翻成英文时加了英文标签；两种写法都认，否则翻译一次
+# 这一项就会静默变成「0 项」，看起来通过而实际什么都没比对。
 _MAP = {
     'Boot chain': 'bootchain',
     'UFS': 'storage',
     '显示': 'display',
+    'Display': 'display',
     '背光': 'display',
+    'Backlight': 'display',
     '实体键': 'buttons',
+    'Buttons': 'buttons',
     '触摸': 'touch',
+    'Touch': 'touch',
     'GPU': 'gpu',
     'WiFi': 'wifi',
     '音频': 'audio',
+    'Audio': 'audio',
     '电池': 'battery',
+    'Battery': 'battery',
 }
 
 _tracked = set()
@@ -266,6 +274,10 @@ except Exception as _e:
 if _missing:
     bad('W', 'STATUS.md 的硬件都有八步记录',
         '缺: ' + ', '.join(sorted(_missing)) + '（见 docs/research/EIGHT-STEPS.toml）')
+elif not _seen:
+    bad('W', 'STATUS.md 的硬件都有八步记录',
+        'STATUS.md 里一个硬件标签都没认出来（_MAP 失效？）——这项本该比对，'
+        '认不出来就是没比对')
 else:
     ok('W', 'STATUS.md 的硬件都有八步记录', '%d 项' % len(_seen))
 
