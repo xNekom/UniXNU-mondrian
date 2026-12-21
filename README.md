@@ -1,5 +1,10 @@
 # UniXNU-mondrian
 
+> **Deprecated (2026-12-21).** This UniXNU iOS 27 line is frozen and kept for its research record
+> only; it never reached Home on mondrian with an iPhone 27 profile. Active iOS 27 work for mondrian
+> lives in the HakiOS route: device package [`hakios-mondrian`](https://github.com/xNekom/hakios-mondrian),
+> kernel `hackios-xnu-kernel` (branch `opencore`) and loader `xnu-uefi` (branch `feat/mondrian`).
+
 Redmi K60（代号 **mondrian**，高通 **SM8475**）的 UniXNU 设备支持仓库。
 
 > **Branch `feat/ios27`:** iOS **27.0.1 (24A446)** as an **iPhone 16 Pro Max (iPhone17,2)**, arm64e, on xnu-12377 with the Darwin 26 calls. `main` remains the iOS 16.6.1 (20G81) port. Read
